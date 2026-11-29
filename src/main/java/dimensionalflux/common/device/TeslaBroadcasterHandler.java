@@ -85,19 +85,42 @@ public class TeslaBroadcasterHandler extends TransferHandler {
             mDesired = 0;
             return;
         }
-        long machines = sendToMachines(getLimit(), true);
+        long machines = sendToMachines(getLimit(), true, false);
         mDesired = machines + chargePlayers(Math.max(0, getLimit() - machines), true);
     }
 
     @Override
     public void onCycleEnd() {
         long budget = isHalted() ? 0 : Math.min(mBuffer, getLimit());
-        long sent = sendToMachines(budget, false);
+        long sent = sendToMachines(budget, false, false);
         long inventory = chargePlayers(budget - sent, false);
         if (inventory > 0 && mDevice != null) mDevice.getNetwork().getStatistics().recordInventoryConsumption(inventory);
         mBuffer += mChange = -(sent + inventory);
         lastInput = pendingInput;
         pendingInput = 0;
+    }
+
+    /** What is left of the limit after this cycle's delivery. */
+    private long remainingLimit() {
+        long limit = getLimit();
+        long used = Math.max(0, -mChange);
+        return limit == Long.MAX_VALUE ? limit : Math.max(0, limit - used);
+    }
+
+    @Override
+    public long backupDemand(long shortfall) {
+        if (isHalted() || shortfall <= 0) return 0;
+        return sendToMachines(Math.min(shortfall, remainingLimit()), true, true);
+    }
+
+    @Override
+    public long deliverFromBackup(long energy) {
+        if (energy <= 0) return 0;
+        mBuffer += energy;
+        long sent = sendToMachines(Math.min(mBuffer, remainingLimit()), false, true);
+        mBuffer -= sent;
+        mChange -= sent;
+        return sent;
     }
 
     @Override
@@ -131,8 +154,8 @@ public class TeslaBroadcasterHandler extends TransferHandler {
      * Demand is measured without dividing it: sharing is a delivery policy, not a reduction in demand. By default
      * machines take what they accept in priority order. Equal sharing must be enabled on the broadcaster.
      */
-    private long sendToMachines(long energy, boolean simulate) {
-        if (!simulate) {
+    private long sendToMachines(long energy, boolean simulate, boolean adding) {
+        if (!simulate && !adding) {
             mDelivered.replaceAll((pos, amount) -> 0L);
         }
         if (energy <= 0 || mTargets.isEmpty()) {
@@ -164,7 +187,8 @@ public class TeslaBroadcasterHandler extends TransferHandler {
                 long sent = offer <= 0 ? 0 : MachineEnergy.insert(t.handler(), offer, simulate);
                 remaining -= sent;
                 if (!simulate) {
-                    mDelivered.put(t.entity().getBlockPos(), sent);
+                    if (adding) mDelivered.merge(t.entity().getBlockPos(), sent, Long::sum);
+                    else mDelivered.put(t.entity().getBlockPos(), sent);
                     if (mDevice != null && sent > 0) {
                         mDevice.getNetwork().getStatistics().recordTeslaConsumption(mDevice, t.entity(), sent);
                     }

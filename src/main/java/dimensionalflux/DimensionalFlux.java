@@ -27,6 +27,7 @@ public final class DimensionalFlux {
     public DimensionalFlux(IEventBus bus) {
         sCuriosLoaded = ModList.get().isLoaded("curios");
         DimensionalConfig.init();
+        // client-only setup (the config screen) lives in client.DimensionalFluxClient: this class loads on servers
         DataAttachments.REGISTER.register(bus);
         DimensionalDataComponents.REGISTRY.register(bus);
     }

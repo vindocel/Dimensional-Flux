@@ -80,7 +80,8 @@ final class GuideContent {
         Builder b = new Builder("receiver");
         b.item(RegistryItems.DIMENSIONAL_RECEIVER.get(), "about").crafting("dimensional_receiver");
         b.heading("mounting").text("mounting");
-        b.heading("delivery").text("delivery");
+        b.heading("delivery").text("delivery").text("pull");
+        b.heading("chain").text("chain");
         b.tip("antenna");
         return b.chapter(RegistryItems.DIMENSIONAL_RECEIVER.get());
     }
@@ -139,6 +140,7 @@ final class GuideContent {
         Builder b = new Builder("configurator");
         b.item(RegistryItems.DIMENSIONAL_CONFIGURATOR.get(), "about").crafting("dimensional_configurator");
         b.heading("copy").text("copy");
+        b.heading("wrench").text("wrench");
         b.heading("hud").text("hud");
         b.heading("hidden").text("hidden");
         return b.chapter(RegistryItems.DIMENSIONAL_CONFIGURATOR.get());

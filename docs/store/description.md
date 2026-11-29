@@ -13,6 +13,19 @@ Every network has a name, a color, its own members and full statistics. Around i
 >
 > [![Visit the showcase](https://img.shields.io/badge/Visit%20the%20showcase-vindocel.github.io%2FShowcase--DFM-8A5CF5?style=for-the-badge)](https://vindocel.github.io/Showcase-DFM/dimensional-flux.html)
 
+💬 Join [Dimensional Labs on Discord](https://discord.gg/YT2yQt4uPW), the shared community for BiggerReactors-Rework, Dimensional Flux Miner and Dimensional Flux. Ask questions, report bugs and share your builds with other players.
+
+> ### 🤖 Transparency notice: AI use
+>
+> We want to be upfront about how AI tools were used in this project:
+>
+> - 🖼️ **Illustrations:** the images are real in-game screenshots. AI was used only to edit them, adding text and visual effects.
+> - 📝 **Descriptions:** AI helped structure and write longer texts like this one.
+> - 🧪 **Testing:** AI ran automated tests to find bugs and check that everything works.
+> - 💻 **Code:** AI assisted with some parts of the programming.
+>
+> 🎨 **Every idea, texture, model and sound in this mod was created from scratch by people.** AI was only a tool to help speed up the process.
+
 ---
 
 ## ✨ Highlights
@@ -25,7 +38,7 @@ Every network has a name, a color, its own members and full statistics. Around i
 | 🔋 **Batteries that matter** | Device buffers never hold a stock: the Dimensional Battery keeps the reserve. |
 | 📊 **Full statistics** | Input and output now, over a minute and an hour, with the top machines. |
 | 🧲 **Wireless charging** | Armor, hands, hot bar and Curios slots, everywhere or inside an area. |
-| 🔁 **Backup network** | A Receiver switches to a backup network when its own runs dry. |
+| 🔁 **Backup network** | A backup network covers whatever the main one cannot supply. |
 | 📖 **An animated guide** | A 3D book that opens in your hand. |
 
 ![Wireless energy across dimensions](https://cdn.modrinth.com/data/ufMZiRnE/images/e59ba1fa64fe5d5df40d8e46f12476156bbcb29f.png)
@@ -53,7 +66,7 @@ The way in. Mount it on any face of a generator or battery and it sends that ene
 The way out. Mount it on a machine and it hands over exactly what the machine asks for, from any dimension.
 
 - 📶 Its antenna moves while energy flows.
-- 🔁 A backup network takes over when the main one runs dry.
+- 🔁 A backup network helps as soon as the main one falls short.
 - 🔢 Priority and FE/t limit per device: the higher number is served first.
 
 > ⛏️ **Need resources?** The **[Dimensional Flux Miner](https://www.curseforge.com/minecraft/mc-mods/dimensional-flux-miner)** makes the ores of its dimension appear out of nothing. Its Crusher and Electric Furnace love a Receiver, and the Miner can even produce Dimensional Flux Ore.
@@ -93,6 +106,7 @@ Powers every machine inside its area, with no cables and no connectors.
 - 📐 Area from 9 to 32 blocks, offset on each axis.
 - 🧊 Live 3D preview of the covered machines.
 - ✅ Turn each machine on or off, rename it, give it its own priority and limit.
+- 📋 Sort machines by name or current consumption, and enable **Share equally** when equal sharing is wanted.
 - ⚡ Electric arcs while it works.
 
 ---
@@ -121,32 +135,36 @@ Pick one of the sixteen dye colors or create your own. The devices, the screens,
 
 Every device opens a screen with side tabs; each tab opens a window you can move, and several stay open together.
 
-![Device screen and its settings](https://cdn.modrinth.com/data/ufMZiRnE/images/a8bfd23a1fed3174ca9d731b8a83e3e917a37443.png)
+![Device screen and its settings](https://cdn.modrinth.com/data/ufMZiRnE/images/cf4efdea2f27ef477f7a592af2478ae36912fe9e.png)
 
 - 🌗 **Light or dark look**, particles on or off, for one device or all of them.
 - 🔴 **Redstone tab**: always on, only with a signal or only without one.
 - 🗺️ **Load Chunk** keeps a far generator working.
 
-![Choosing and creating networks](https://cdn.modrinth.com/data/ufMZiRnE/images/ffb8d076dcb632874a2873cc1da8d85243c434e8.png)
+![Choosing and creating networks](https://cdn.modrinth.com/data/ufMZiRnE/images/3cd6378f9aa1ac2fee2cd06056640fc79f1893c1.png)
 
 - 🔐 **Public**, **Private** or **Locked** with a password.
+- ✏️ Hold **Shift** and click the pencil to edit another network directly from the list, or its trash button to delete it, when permitted.
 - 🔁 Right click a network to make it the **backup**.
 
-![Statistics and connections](https://cdn.modrinth.com/data/ufMZiRnE/images/267ae33b0816b9145f8411deebf70a8d04933d93.png)
+![Statistics and connections](https://cdn.modrinth.com/data/ufMZiRnE/images/b32051b048be2c127c99452f1f0820e4a2113aad.png)
 
 - 📈 Input in green, output in red, the balance and the storage gauge.
 - 🔦 Light any machine up through the walls from the connections list.
+- 🔢 **Connections** and **Machines in area** offer **Automatic**, **Name**, **Highest consumption** and **Lowest consumption** ordering.
 
-![Members and network options](https://cdn.modrinth.com/data/ufMZiRnE/images/e5e302ae9673bcebdb653b6ab859b11cc7cb0327.png)
+![Tesla Broadcaster and machines in area](https://cdn.modrinth.com/data/ufMZiRnE/images/a11734a3f0d33909b3218c06bc953a181ef146b2.png)
+
+![Members and network options](https://cdn.modrinth.com/data/ufMZiRnE/images/837aa187263b52c90e31606d527a3d26c39367a5.png)
 
 - 👥 Users, administrators and blocks; share with your FTB Teams party or your `/team`.
 - ⚖️ **Distribution**: serve by priority, or share what is left in proportion to what each machine asks for.
 
-![Charging items](https://cdn.modrinth.com/data/ufMZiRnE/images/fbed8346538cc39c484a3216e87d12ae275d4cfc.png)
+![Charging items](https://cdn.modrinth.com/data/ufMZiRnE/images/7093595892f44aada27163211a96814c6e7f7f60.png)
 
 - 🧲 Choose which slots charge and the total FE/t they may take.
 
-![The dark look](https://cdn.modrinth.com/data/ufMZiRnE/images/1657630667de837944037d668c1d1f225045775f.png)
+![The dark look](https://cdn.modrinth.com/data/ufMZiRnE/images/b63da3ebbc0eaf21c2436fb0d787f898e44da553.png)
 
 ---
 
@@ -154,7 +172,7 @@ Every device opens a screen with side tabs; each tab opens a window you can move
 
 ![Dimensional Flux Guide](https://cdn.modrinth.com/data/ufMZiRnE/images/fbb76165d88c25d55a59064687b037aa3bab7b91.png)
 
-Pick up your first **Dimensional Flux Shard** and the guide is yours. The book opens in your hand and turns its pages as you read.
+Craft the guide with a **Book** and a **Dimensional Flux Shard**. The book opens in your hand and turns its pages as you read.
 
 - 📚 Every device, priorities, limits, batteries and monitoring, chapter by chapter.
 - 🧾 Crafting grids read live from your server.
@@ -165,11 +183,11 @@ Pick up your first **Dimensional Flux Shard** and the guide is yours. The book o
 
 | | |
 |---|---|
-| Minecraft | 26.1.2 |
-| Loader | NeoForge 26.1.2.126+ |
+| Minecraft | 26.1.2 or 26.3 |
+| Loader | NeoForge 26.1.2.126+ (Minecraft 26.1.2), NeoForge 26.3.0.115+ (Minecraft 26.3) |
 | Java | 25 |
 | Required mods | none |
-| Optional | Jade, Curios, FTB Teams, FTB Chunks, JEI, REI |
+| Optional | Jade, Curios, FTB Teams, FTB Chunks, JEI, REI, KubeJS (KubeJS on Minecraft 26.1.2 only) |
 
 ---
 
@@ -185,7 +203,7 @@ No. Any Forge Energy (FE) source and machine works.
 Yes. A network reaches every dimension, as long as the devices' chunks are loaded (Load Chunk helps).
 
 **Can I use it in a modpack?**
-Yes.
+Yes. Client preferences and local-world server rules have an in-game configuration screen. Server owners can configure battery capacity, transfer defaults, network limits, chunk loading and ore generation. Optional KubeJS server events customize these rules and block/item filters without rewriting the server configuration file; recipes and tags use the normal KubeJS APIs.
 
 ---
 

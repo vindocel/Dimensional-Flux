@@ -1,12 +1,12 @@
 package dimensionalflux.client.gui.tab;
 
+import dimensionalflux.client.ClientCompat;
 import dimensionalflux.client.gui.SteelframePaint;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
 import dimensionalflux.api.DimensionalConstants;
 import dimensionalflux.api.DimensionalDataComponents;
 import dimensionalflux.api.DimensionalTranslate;
@@ -16,11 +16,14 @@ import dimensionalflux.api.network.WirelessType;
 import dimensionalflux.client.ClientCache;
 import dimensionalflux.client.gui.DfStyle;
 import dimensionalflux.client.gui.EnumNavigationTab;
-import dimensionalflux.client.gui.TextColors;
 import dimensionalflux.client.gui.basic.GuiButtonCore;
 import dimensionalflux.client.gui.list.GuiListTab;
 import dimensionalflux.client.gui.list.ListSort;
 import dimensionalflux.client.gui.list.RowGrid;
+import dimensionalflux.client.gui.list.PageBar;
+import dimensionalflux.client.gui.button.SimpleButton;
+import dimensionalflux.register.ClientMessages;
+import com.mojang.blaze3d.platform.InputConstants;
 import dimensionalflux.client.gui.button.EditButton;
 import dimensionalflux.client.gui.popup.PopupNetworkPassword;
 import dimensionalflux.common.connection.DimensionalMenu;
@@ -37,11 +40,16 @@ import java.util.List;
 /**
  * Network Selection: every network the client knows, each in its own color, with the linked one marked. A click
  * links the device (or the configurator) to a network, asking for its password when needed; the button at the top
- * unlinks it. The sort label switches between id and name order.
+ * unlinks it. Row actions edit or delete a network without changing the device's link.
  */
 public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
 
+    private static final int DELETE_BUTTON_SIZE = 14;
+    private static final int BACKUP_EXTRA_HEIGHT = 4;
     private EditButton mDisconnect;
+    private SimpleButton mSortButton;
+    private int mDeletingNetwork = DimensionalConstants.INVALID_NETWORK_ID;
+    private int mRowMouseX, mRowMouseY;
     /** The network a link was asked for, until the server answers. */
     @Nullable
     public DimensionalNetwork mSelectedNetwork;
@@ -56,36 +64,60 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
     }
 
     @Override
+    public int panelWidth() {
+        return 208;
+    }
+
+    @Override
+    public int panelHeight() {
+        return 183;
+    }
+
+    @Override
     public void init() {
         super.init();
-        mGrid = new RowGrid(leftPos + 15, topPos + 36, 13, 9, 146, 12);
+        mGrid = new RowGrid(contentLeft(12), topPos + 54, 22, 5, 184, 21);
+        mPageBar = new PageBar(this, mGrid.x(), topPos + 169, mGrid.width(), getNetwork().getNetworkColor());
         setRows(ClientCache.getAllNetworks());
+        mDisconnect = null;
+        mSortButton = null;
         if (!mRows.isEmpty()) {
-            mDisconnect = new EditButton(this, leftPos + 142, topPos + 10, 8, 8, DfStyle.Icon.DISCONNECT, DfStyle.Icon.DISCONNECT,
+            mDisconnect = new EditButton(this, contentLeft(178), topPos + 15, 8, 8, DfStyle.Icon.DISCONNECT, DfStyle.Icon.DISCONNECT,
                     DimensionalTranslate.BATCH_DISCONNECT_BUTTON.get(), DimensionalTranslate.BATCH_DISCONNECT_BUTTON.get());
             mDisconnect.setClickable(getNetwork().isValid());
             mButtons.add(mDisconnect);
+            updateSortButton();
         }
     }
 
-    /** The sort label, which switches the order when clicked. */
-    private boolean overSortLabel(double mouseX, double mouseY) {
-        return mouseX >= leftPos + 45 && mouseX < leftPos + 75 && mouseY >= topPos + 24 && mouseY < topPos + 32;
+    private void updateSortButton() {
+        if (mSortButton != null) mButtons.remove(mSortButton);
+        mSortButton = new SimpleButton(this, contentLeft(94), topPos + 33, 102, 17,
+                DimensionalTranslate.SORT_BY.get() + ": " + mSort.getTranslatedName());
+        mButtons.add(mSortButton);
+    }
+
+    @Override
+    @Nullable
+    protected EnumNavigationTab emptyStateTab() {
+        return dimensionalflux.client.ClientCache.getAllNetworks().isEmpty() ? EnumNavigationTab.TAB_CREATE : null;
     }
 
     @Override
     protected void drawBackgroundLayer(GuiGraphicsExtractor gr, int mouseX, int mouseY, float deltaTicks) {
         super.drawBackgroundLayer(gr, mouseX, mouseY, deltaTicks);
         if (mRows.isEmpty()) {
-            renderNavigationPrompt(gr, DimensionalTranslate.ERROR_NO_NETWORK, EnumNavigationTab.TAB_CREATE);
+            renderNavigationPrompt(gr, DimensionalTranslate.ERROR_NO_NETWORK, EnumNavigationTab.TAB_CREATE, mouseX, mouseY);
             return;
         }
         String total = DimensionalTranslate.TOTAL.get() + ": " + mRows.size();
-        int totalWidth = Math.min(60, font.width(total));
-        DfStyle.scrollingPanelText(gr, font, total, leftPos + 158 - totalWidth, topPos + 24, totalWidth, 0xFFFFFFFF);
-        String sortBy = DimensionalTranslate.SORT_BY.get() + ": " + ChatFormatting.AQUA + mSort.getTranslatedName();
-        DfStyle.scrollingPanelText(gr, font, sortBy, leftPos + 19, topPos + 24, 135 - totalWidth, 0xFFFFFFFF);
-        renderNetwork(gr, getNetwork().getNetworkName(), getNetwork().getNetworkColor(), topPos + 8);
+        DfStyle.scrollingPanelText(gr, font, total, mGrid.x(), topPos + 38, 78, DfStyle.TEXT);
+        DfStyle.glass(gr, mGrid.x(), topPos + 10, mGrid.width(), 19);
+        SteelframePaint.fill(gr, mGrid.x() + 3, topPos + 13, mGrid.x() + 6, topPos + 26,
+                0xFF000000 | getNetwork().getNetworkColor());
+        String linkedName = getNetwork().isValid() ? getNetwork().getNetworkName() : DimensionalTranslate.ERROR_NO_SELECTED.get();
+        DfStyle.scrollingText(gr, font, linkedName, mGrid.x() + 12, topPos + 16, mGrid.width() - 38,
+                DfStyle.screenTextColor());
     }
 
     /**
@@ -93,27 +125,93 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
      * marking the linked one.
      */
     @Override
+    protected void drawForegroundLayer(GuiGraphicsExtractor gr, int mouseX, int mouseY, float deltaTicks) {
+        mRowMouseX = mouseX;
+        mRowMouseY = mouseY;
+        super.drawForegroundLayer(gr, mouseX, mouseY, deltaTicks);
+    }
+
+    @Override
     public void drawRow(GuiGraphicsExtractor gr, DimensionalNetwork network, int x, int y) {
         boolean linked = getNetwork() == network;
-        DfStyle.networkRow(gr, x, y, mGrid.width(), mGrid.height(), network);
+        int height = rowHeight(network);
+        DfStyle.networkRow(gr, x, y, mGrid.width(), height, network);
         var device = backupDevice();
-        boolean backup = device != null && device.getBackupNetworkID() == network.getNetworkID();
-        String name = backup ? network.getNetworkName() + " · " + DimensionalTranslate.BACKUP.get() : network.getNetworkName();
-        DfStyle.scrollingPanelText(gr, font, name, x + 4, y + 2, mGrid.width() - 20,
-                TextColors.opaque(linked ? 0x202020 : 0x606060));
-        // a closed lock for private and locked networks, an open one for public networks, in the grey of the other
-        // small icons at rest
+        boolean backup = isBackup(network);
+        boolean canDelete = network.getPlayerAccess(mPlayer).canDelete();
+        int textWidth = mGrid.width() - 26 - (canDelete ? 20 : 0) - (canEditRow(network) ? 20 : 0);
+        DfStyle.scrollingPanelText(gr, font, network.getNetworkName(), x + 19, y + (backup ? 2 : 3), textWidth, DfStyle.TEXT);
+        if (backup) {
+            var primary = ClientCache.getNetwork(device.getPrimaryNetworkID());
+            int primaryColor = primary.isValid() ? primary.getNetworkColor() : 0x798488;
+            // the device stays on its own network: the backup row shows whether the backup helps or feeds it alone
+            boolean active = device.isOnBackup();
+            String status = !active ? DimensionalTranslate.BACKUP.get()
+                    : Component.translatable(device.getBackupState() == dimensionalflux.common.device.TileDimensionalDevice.BACKUP_ONLY
+                    ? "gui.dimensionalflux.network.backup.in_use" : "gui.dimensionalflux.network.backup.helping").getString();
+            int labelWidth = Math.min(font.width(status), Math.max(1, textWidth - 24));
+            int iconX = x + 19 + labelWidth + 3;
+            int ink = DfStyle.networkInk(primaryColor);
+            DfStyle.scrollingPanelText(gr, font, status, x + 19, y + 11, labelWidth,
+                    active ? 0xFFFFD966 : DfStyle.TEXT);
+            DfStyle.icon(gr, DfStyle.Icon.BACKUP_LINK, iconX, y + 12,
+                    DfStyle.onPanel(DfStyle.mixNetworkColors(network.getNetworkColor(), primaryColor)));
+            DfStyle.scrollingPanelText(gr, font, primary.isValid() ? primary.getNetworkName() : DimensionalTranslate.ERROR_NO_SELECTED.get(),
+                    iconX + 9, y + 11, textWidth - labelWidth - 12, ink);
+            int left = x + 5, right = x + mGrid.width() - 4, middle = (left + right) / 2;
+            SteelframePaint.fill(gr, left, y + height - 4, middle, y + height - 2,
+                    0xFF000000 | network.getNetworkColor());
+            SteelframePaint.fill(gr, middle, y + height - 4, right, y + height - 2,
+                    0xFF000000 | primaryColor);
+        } else {
+            String details = network.getSecurityLevel().getName() + " · " + network.getPlayerAccess(mPlayer).getName();
+            DfStyle.scrollingPanelText(gr, font, details, x + 19, y + 12, textWidth, DfStyle.TEXT);
+        }
+        // Keep each network's hue with enough contrast against either panel theme.
         DfStyle.icon(gr, network.getSecurityLevel() == SecurityLevel.PUBLIC ? DfStyle.Icon.LOCK_OPEN : DfStyle.Icon.LOCK,
-                x + 134, y + 2, 8, 0xFFB3B3B3);
+                x + 6, y + (height - 8) / 2, 8, DfStyle.networkInk(network.getNetworkColor()));
+        if (canEditRow(network)) {
+            int editY = y + deleteInsetY(network);
+            boolean armed = shiftHeld();
+            DfStyle.button(gr, editX(network), editY, DELETE_BUTTON_SIZE, DELETE_BUTTON_SIZE,
+                    armed && overEdit(network, mRowMouseX, mRowMouseY), false, !armed);
+            int inset = (DELETE_BUTTON_SIZE - DfStyle.ACTION_ICON_SIZE) / 2;
+            DfStyle.icon(gr, DfStyle.Icon.EDIT, editX(network) + inset, editY + inset,
+                    DfStyle.ACTION_ICON_SIZE, armed ? 0xFFFFFFFF : 0xFF8A9499);
+        }
+        if (canDelete) {
+            int deleteX = deleteX(), deleteY = y + deleteInsetY(network);
+            boolean armed = shiftHeld() && mDeletingNetwork == DimensionalConstants.INVALID_NETWORK_ID;
+            DfStyle.button(gr, deleteX, deleteY, DELETE_BUTTON_SIZE, DELETE_BUTTON_SIZE,
+                    armed && overDelete(deleteX, deleteY, mRowMouseX, mRowMouseY), false, !armed);
+            int inset = (DELETE_BUTTON_SIZE - DfStyle.ACTION_ICON_SIZE) / 2;
+            DfStyle.icon(gr, DfStyle.Icon.TRASH, deleteX + inset, deleteY + inset,
+                    DfStyle.ACTION_ICON_SIZE, armed ? 0xFFFF5555 : 0xFF8A9499);
+        }
         if (linked) {
-            SteelframePaint.fill(gr, x - 3, y, x - 1, y + mGrid.height(), DfStyle.TEXT);
-            SteelframePaint.fill(gr, x + mGrid.width() + 1, y, x + mGrid.width() + 3, y + mGrid.height(), DfStyle.TEXT);
+            int marker = 0xFF000000 | ((network.getNetworkColor() & 0xFEFEFE) >>> 1);
+            SteelframePaint.fill(gr, x - 3, y, x - 1, y + height, marker);
+            SteelframePaint.fill(gr, x + mGrid.width() + 1, y, x + mGrid.width() + 3, y + height, marker);
         }
     }
 
     @Override
     public void drawRowTooltip(GuiGraphicsExtractor gr, DimensionalNetwork network, int mouseX, int mouseY) {
         List<Component> lines = new ArrayList<>();
+        if (canEditRow(network) && overEdit(network, mouseX, mouseY)) {
+            lines.add(DimensionalTranslate.EDIT_NETWORK.makeComponent());
+            lines.add(Component.literal(network.getNetworkName()));
+            lines.add(DimensionalTranslate.HOLD_SHIFT_EDIT.makeComponent().withStyle(ChatFormatting.GRAY));
+            gr.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY, ItemStack.EMPTY);
+            return;
+        }
+        if (network.getPlayerAccess(mPlayer).canDelete() && overDelete(deleteX(), rowY(network) + deleteInsetY(network), mouseX, mouseY)) {
+            lines.add(DimensionalTranslate.DELETE_NETWORK.makeComponent().withStyle(ChatFormatting.RED));
+            lines.add(Component.literal(network.getNetworkName()));
+            lines.add(DimensionalTranslate.HOLD_SHIFT_DELETE.makeComponent().withStyle(ChatFormatting.GRAY));
+            gr.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY, ItemStack.EMPTY);
+            return;
+        }
         lines.add(Component.literal("ID: " + network.getNetworkID()));
         lines.add(DimensionalTranslate.NETWORK_NAME.makeComponent().append(": " + ChatFormatting.AQUA + network.getNetworkName()));
         lines.add(DimensionalTranslate.NETWORK_SECURITY.makeComponent()
@@ -127,6 +225,15 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
         }
         var device = backupDevice();
         if (device != null) {
+            if (isBackup(network)) {
+                var primary = ClientCache.getNetwork(device.getPrimaryNetworkID());
+                lines.add(Component.translatable("gui.dimensionalflux.network.backup.primary",
+                        primary.isValid() ? primary.getNetworkName() : DimensionalTranslate.ERROR_NO_SELECTED.get()));
+                lines.add(Component.translatable(!device.isOnBackup() ? "gui.dimensionalflux.network.backup.standby"
+                        : device.getBackupState() == dimensionalflux.common.device.TileDimensionalDevice.BACKUP_ONLY
+                        ? "gui.dimensionalflux.network.backup.running" : "gui.dimensionalflux.network.backup.helping_tip")
+                        .withStyle(ChatFormatting.GOLD));
+            }
             lines.add((device.getBackupNetworkID() == network.getNetworkID() ? DimensionalTranslate.BACKUP_CLEAR
                     : DimensionalTranslate.BACKUP_SET).makeComponent().withStyle(ChatFormatting.GRAY));
         }
@@ -139,10 +246,40 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
         return menu.mProvider instanceof dimensionalflux.common.device.TileDimensionalDevice device && device.usesBackup() ? device : null;
     }
 
+    private boolean isBackup(DimensionalNetwork network) {
+        var device = backupDevice();
+        return device != null && device.getBackupNetworkID() == network.getNetworkID();
+    }
+
+    private int rowHeight(DimensionalNetwork network) {
+        return mGrid.height() + (isBackup(network) ? BACKUP_EXTRA_HEIGHT : 0);
+    }
+
+    @Override
+    protected int rowTop(int slot) {
+        int extra = 0;
+        for (int i = 0; i < slot && i < mPageRows.size(); i++) {
+            if (isBackup(mPageRows.get(i))) extra += BACKUP_EXTRA_HEIGHT;
+        }
+        return super.rowTop(slot) + extra;
+    }
+
+    @Override
+    @Nullable
+    protected DimensionalNetwork rowAt(double mouseX, double mouseY) {
+        if (mouseX < mGrid.x() || mouseX >= mGrid.x() + mGrid.width()) return null;
+        for (int slot = 0; slot < mPageRows.size(); slot++) {
+            var network = mPageRows.get(slot);
+            int top = rowTop(slot);
+            if (mouseY >= top && mouseY < top + rowHeight(network)) return network;
+        }
+        return null;
+    }
+
     @Override
     protected void onRowClicked(DimensionalNetwork network, int mouseButton) {
         var device = backupDevice();
-        if (mouseButton == GLFW.GLFW_MOUSE_BUTTON_RIGHT && device != null) {
+        if (mouseButton == InputConstants.MOUSE_BUTTON_RIGHT && device != null) {
             // a right click makes the network the backup, or clears it when it already is
             int backup = device.getBackupNetworkID() == network.getNetworkID() ? DimensionalConstants.INVALID_NETWORK_ID
                     : network.getNetworkID();
@@ -151,7 +288,7 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
             dimensionalflux.register.ClientMessages.editTile(getToken(), device, tag);
             return;
         }
-        if (mouseButton == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT) {
             mSelectedNetwork = network;
             setConnectedNetwork(network, ClientCache.getRecentPassword(network.getNetworkID()));
         }
@@ -159,16 +296,29 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
 
     @Override
     public boolean onMouseClicked(double mouseX, double mouseY, int mouseButton) {
+        DimensionalNetwork row = rowAt(mouseX, mouseY);
+        if (row != null && canEditRow(row) && overEdit(row, mouseX, mouseY)) {
+            if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT && shiftHeld()) {
+                DfStyle.playClick();
+                windowHost().openNetworkEditor(row);
+            }
+            return true;
+        }
+        if (row != null && row.getPlayerAccess(mPlayer).canDelete()
+                && overDelete(deleteX(), rowY(row) + deleteInsetY(row), mouseX, mouseY)) {
+            if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT && shiftHeld()
+                    && mDeletingNetwork == DimensionalConstants.INVALID_NETWORK_ID) {
+                DfStyle.playClick();
+                mDeletingNetwork = row.getNetworkID();
+                ClientMessages.deleteNetwork(getToken(), row);
+            }
+            // An unarmed trash click must never fall through to linking or selecting a backup network.
+            return true;
+        }
         if (super.onMouseClicked(mouseX, mouseY, mouseButton)) {
             return true;
         }
-        boolean right = mouseButton == GLFW.GLFW_MOUSE_BUTTON_RIGHT;
-        if ((right || mouseButton == GLFW.GLFW_MOUSE_BUTTON_LEFT) && overSortLabel(mouseX, mouseY)) {
-            DfStyle.playClick();
-            cycleSort(right);
-            return true;
-        }
-        if (mouseButton != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (mouseButton != InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
         }
         return mRows.isEmpty() && redirectNavigationPrompt(mouseX, mouseY, mouseButton, EnumNavigationTab.TAB_CREATE);
@@ -177,15 +327,22 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
     @Override
     public void onButtonClicked(GuiButtonCore button, float mouseX, float mouseY, int mouseButton) {
         super.onButtonClicked(button, mouseX, mouseY, mouseButton);
-        if (mouseButton == GLFW.GLFW_MOUSE_BUTTON_LEFT && button == mDisconnect) {
+        if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT && button == mDisconnect) {
             setConnectedNetwork(DimensionalNetwork.INVALID, "");
+        } else if (button == mSortButton && (mouseButton == InputConstants.MOUSE_BUTTON_LEFT || mouseButton == InputConstants.MOUSE_BUTTON_RIGHT)) {
+            if (mouseButton == InputConstants.MOUSE_BUTTON_RIGHT) DfStyle.playClick();
+            cycleSort(mouseButton == InputConstants.MOUSE_BUTTON_RIGHT);
+            updateSortButton();
         }
     }
 
     @Override
     protected void onResponseAction(int key, int code) {
         super.onResponseAction(key, code);
-        if (code == DimensionalConstants.RESPONSE_REJECT) {
+        if (key == DimensionalConstants.REQUEST_DELETE_NETWORK) {
+            mDeletingNetwork = DimensionalConstants.INVALID_NETWORK_ID;
+            setRows(ClientCache.getAllNetworks());
+        } else if (code == DimensionalConstants.RESPONSE_REJECT) {
             closeTabWindow();
         } else if (key == DimensionalConstants.REQUEST_TILE_NETWORK) {
             if (code == DimensionalConstants.RESPONSE_REQUIRE_PASSWORD) {
@@ -196,6 +353,41 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
         } else if (key == DimensionalConstants.REQUEST_UPDATE_NETWORK) {
             setRows(ClientCache.getAllNetworks());
         }
+    }
+
+    private int deleteX() {
+        return mGrid.x() + mGrid.width() - DELETE_BUTTON_SIZE - 4;
+    }
+
+    private boolean canEditRow(DimensionalNetwork network) {
+        return network.getNetworkID() != menu.mProvider.getNetworkID() && network.getPlayerAccess(mPlayer).canEdit();
+    }
+
+    private int editX(DimensionalNetwork network) {
+        return network.getPlayerAccess(mPlayer).canDelete() ? deleteX() - DELETE_BUTTON_SIZE - 4 : deleteX();
+    }
+
+    private boolean overEdit(DimensionalNetwork network, double mouseX, double mouseY) {
+        int x = editX(network), y = rowY(network) + deleteInsetY(network);
+        return mouseX >= x && mouseX < x + DELETE_BUTTON_SIZE
+                && mouseY >= y && mouseY < y + DELETE_BUTTON_SIZE;
+    }
+
+    private int deleteInsetY(DimensionalNetwork network) {
+        return (rowHeight(network) - DELETE_BUTTON_SIZE) / 2;
+    }
+
+    private int rowY(DimensionalNetwork network) {
+        return rowTop(mPageRows.indexOf(network));
+    }
+
+    private static boolean overDelete(int x, int y, double mouseX, double mouseY) {
+        return mouseX >= x && mouseX < x + DELETE_BUTTON_SIZE
+                && mouseY >= y && mouseY < y + DELETE_BUTTON_SIZE;
+    }
+
+    protected boolean shiftHeld() {
+        return ClientCompat.shiftDown();
     }
 
     /** The link was accepted: remember the password and, for the configurator, show the stored network at once. */

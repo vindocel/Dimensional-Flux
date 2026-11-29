@@ -16,6 +16,7 @@ import dimensionalflux.common.connection.*;
 import dimensionalflux.register.ClientMessages;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 public class GuiTabStatistics extends GuiTabCore {
 
@@ -121,13 +122,14 @@ public class GuiTabStatistics extends GuiTabCore {
         int[] counts = {stats.emitterCount, stats.receiverCount, stats.batteryCount, stats.controllerCount};
         String[] names = {DimensionalTranslate.EMITTERS.get(), DimensionalTranslate.RECEIVERS.get(),
                 DimensionalTranslate.STORAGES.get(), DimensionalTranslate.CONTROLLERS.get()};
-        int cell = w / 4;
+        int gap = 4, cell = (w - 3 * gap) / 4;
+        int groupLeft = x + (w - (4 * cell + 3 * gap)) / 2;
         for (int i = 0; i < 4; i++) {
-            int cx = x + i * cell;
-            dimensionalflux.client.gui.DfStyle.slot(gr, cx, y, cell - 3, 18);
+            int cx = groupLeft + i * (cell + gap);
+            dimensionalflux.client.gui.DfStyle.slot(gr, cx, y, cell, 18);
             gr.item(icons[i], cx + 1, y + 1);
             dimensionalflux.client.gui.DfStyle.text(gr, font, "× " + counts[i], cx + 20, y + 5, dimensionalflux.client.gui.DfStyle.onPanel(dimensionalflux.client.gui.DfStyle.TEXT));
-            if (mouseX >= cx && mouseX < cx + cell - 3 && mouseY >= y && mouseY < y + 18) {
+            if (mouseX >= cx && mouseX < cx + cell && mouseY >= y && mouseY < y + 18) {
                 gr.setTooltipForNextFrame(font, java.util.List.of(net.minecraft.network.chat.Component.literal(
                         names[i] + ": " + counts[i]).getVisualOrderText()), mouseX, mouseY);
             }
@@ -142,15 +144,15 @@ public class GuiTabStatistics extends GuiTabCore {
         dimensionalflux.client.gui.DfStyle.slot(gr, x, y, w, h);
         if (capacity > 0) {
             dimensionalflux.client.gui.DfStyle.segmentedGauge(gr, x + 1, y + 1, w - 2, h - 2, stats.totalEnergy / (double) capacity,
-                    (dimensionalflux.client.gui.DfStyle.statAccent() & 0x00FFFFFF) | 0xA0000000, 0x18000000);
+                    (dimensionalflux.client.gui.DfStyle.statAccent() & 0x00FFFFFF) | 0x70000000, 0x18000000);
         }
         String text = (stats.batteryCount > 0
                 ? DimensionalTranslate.HUD_BATTERIES.get() + " " + dimensionalflux.common.util.EnergyFormat.stored(stats.totalEnergy) + " / " + dimensionalflux.common.util.EnergyFormat.stored(capacity)
                 : DimensionalTranslate.STAT_NO_BATTERIES.get())
                 + " · " + DimensionalTranslate.BUFFER.get() + " " + dimensionalflux.common.util.EnergyFormat.stored(stats.totalBuffer)
                 + " / " + dimensionalflux.common.util.EnergyFormat.stored(stats.bufferCapacity);
-        dimensionalflux.client.gui.DfStyle.scrollingCentered(gr, font, text, x + 4, y + 2, w - 8,
-                dimensionalflux.client.gui.DfStyle.TEXT);
+        // the figures in the network color, deep in the light look and bright in the dark one, so they stay readable
+        centered(gr, text, x + 4, y + 2, w - 8, dimensionalflux.client.gui.DfStyle.networkInk(getNetwork().getNetworkColor()));
     }
 
     /** Text centered in a cell of {@code width} from {@code left}, scrolling when it is wider, in its own color. */
@@ -166,7 +168,7 @@ public class GuiTabStatistics extends GuiTabCore {
 
     /** Left edge and width of the content inside the panel. */
     private int contentX() {
-        return leftPos + dimensionalflux.client.gui.DfStyle.PANEL_X + 6;
+        return contentLeft(6);
     }
 
     private int contentW() {
@@ -256,7 +258,7 @@ public class GuiTabStatistics extends GuiTabCore {
             drawRankingButtons(gr, mouseX, mouseY);
 
         } else {
-            renderNavigationPrompt(gr, DimensionalTranslate.ERROR_NO_SELECTED, EnumNavigationTab.TAB_SELECTION);
+            renderNavigationPrompt(gr, DimensionalTranslate.ERROR_NO_SELECTED, EnumNavigationTab.TAB_SELECTION, mouseX, mouseY);
         }
     }
 
@@ -271,6 +273,13 @@ public class GuiTabStatistics extends GuiTabCore {
         }
         if (device() != null) return net.minecraft.util.Mth.clamp(available() - CHART_Y - 4, CHART_MIN, CHART_H);
         return net.minecraft.util.Mth.clamp(available() - CHART_Y_NETWORK - SWITCH_H - 8, CHART_MIN, CHART_H_NETWORK);
+    }
+
+    @Override
+    @Nullable
+    protected EnumNavigationTab emptyStateTab() {
+        // a device shows its own figures with or without a network; only the network view needs one
+        return device() != null || getNetwork().isValid() ? null : EnumNavigationTab.TAB_SELECTION;
     }
 
     @Override
@@ -303,7 +312,7 @@ public class GuiTabStatistics extends GuiTabCore {
     public boolean onMouseClicked(double mouseX, double mouseY, int mouseButton) {
         if (super.onMouseClicked(mouseX, mouseY, mouseButton)) return true;
         if (!getNetwork().isValid()) return redirectNavigationPrompt(mouseX, mouseY, mouseButton, EnumNavigationTab.TAB_SELECTION);
-        if (device() == null && tesla() == null && mouseButton == org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (device() == null && tesla() == null && mouseButton == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
             int y = topPos + rankingY(), half = contentW() / 2 - 1;
             for (int i = 0; i < 2; i++) {
                 if (mouseX >= switchX(i) && mouseX < switchX(i) + half && mouseY >= y && mouseY < y + SWITCH_H) {

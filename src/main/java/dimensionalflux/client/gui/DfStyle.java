@@ -93,6 +93,7 @@ public final class DfStyle {
      * is kept dark enough for white icons; the hover outline and the glass accent are kept light enough to stand out.
      */
     public static void setAccent(int rgb) {
+        sBackupBand = -1;
         sBandColor = rgb;
         setGlass(rgb);
         if (rgb < 0) {
@@ -233,6 +234,27 @@ public final class DfStyle {
         return sScreenAccent;
     }
 
+    /**
+     * Ink in the network color for text drawn over a gauge on the panel: a deep shade of the color in the light look and
+     * a bright one in the dark look, so it stands out from both the filled and the empty segments. Grey, black and white
+     * networks keep the panel text color.
+     */
+    public static int networkInk(int rgb) {
+        float[] c = hsl(rgb);
+        if (c[1] < 0.15f) {
+            return chrome(TEXT);
+        }
+        return 0xFF000000 | withLightness(rgb, sDark ? 0.82f : 0.18f);
+    }
+
+    /** Equal RGB mixture, with an opaque result and each channel rounded to the nearest integer. */
+    public static int mixNetworkColors(int first, int second) {
+        int red = ((first >> 16 & 255) + (second >> 16 & 255) + 1) / 2;
+        int green = ((first >> 8 & 255) + (second >> 8 & 255) + 1) / 2;
+        int blue = ((first & 255) + (second & 255) + 1) / 2;
+        return 0xFF000000 | red << 16 | green << 8 | blue;
+    }
+
     /** {@code rgb} with its hue and saturation, at the given HSL lightness. */
     private static int withLightness(int rgb, float lightness) {
         float r = (rgb >> 16 & 0xFF) / 255f, g = (rgb >> 8 & 0xFF) / 255f, b = (rgb & 0xFF) / 255f;
@@ -283,15 +305,35 @@ public final class DfStyle {
      * lighter toward the bottom with a faint diagonal reflection.
      */
     public static void glass(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-        cfill(g, x + 1, y, x + w - 1, y + 1, EDGE_SHADE);
-        cfill(g, x, y + 1, x + 1, y + h - 1, EDGE_SHADE);
-        cfill(g, x + 1, y + h - 1, x + w - 1, y + h, EDGE_LIGHT);
-        cfill(g, x + w - 1, y + 1, x + w, y + h - 1, EDGE_LIGHT);
-        cpixel(g, x + w - 1, y, EDGE_CORNER);
-        cpixel(g, x, y + h - 1, EDGE_CORNER);
+        glassEdge(g, x, y, w, h, chrome(EDGE_SHADE), chrome(EDGE_LIGHT), chrome(EDGE_CORNER));
+        glassBody(g, x, y, w, h);
+    }
+
+    /**
+     * A glass display whose inset edge is drawn in shades of the glass itself, a darker one on the top and left and a
+     * lighter one on the bottom and right, for glass that does not sit in the light or dark panel (the configurator
+     * HUD fills its whole panel with glass, so a grey edge would look detached).
+     */
+    public static void glassInOwnHue(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        int shade = 0xFF000000 | mix(sGlassRim, 0x000000, 0.35f);
+        int light = 0xFF000000 | mix(sGlassBottom, 0xFFFFFF, 0.3f);
+        glassEdge(g, x, y, w, h, shade, light, 0xFF000000 | mix(shade, light, 0.5f));
+        glassBody(g, x, y, w, h);
+    }
+
+    private static void glassEdge(GuiGraphicsExtractor g, int x, int y, int w, int h, int shade, int light, int corner) {
+        SteelframePaint.fill(g, x + 1, y, x + w - 1, y + 1, shade);
+        SteelframePaint.fill(g, x, y + 1, x + 1, y + h - 1, shade);
+        SteelframePaint.fill(g, x + 1, y + h - 1, x + w - 1, y + h, light);
+        SteelframePaint.fill(g, x + w - 1, y + 1, x + w, y + h - 1, light);
+        pixel(g, x + w - 1, y, corner);
+        pixel(g, x, y + h - 1, corner);
         // close the frame: the shaded corner at the top left, the lit one at the bottom right
-        cpixel(g, x, y, EDGE_SHADE);
-        cpixel(g, x + w - 1, y + h - 1, EDGE_LIGHT);
+        pixel(g, x, y, shade);
+        pixel(g, x + w - 1, y + h - 1, light);
+    }
+
+    private static void glassBody(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         SteelframePaint.fill(g, x + 1, y + 1, x + w - 1, y + h - 1, 0xFF000000 | sGlassRim);
         int gx = x + 2, gy = y + 2, gw = w - 4, gh = h - 4;
         if (gw <= 0 || gh <= 0) {
@@ -350,7 +392,7 @@ public final class DfStyle {
         STATISTICS("statistics", 16), MEMBERS("members", 16), SETTINGS("settings", 16), CREATE("create", 16),
         AREA("area", 16), CLOSE("close", 6), EDIT("edit", 8), SELECT_OFF("select_off", 8), SELECT_ON("select_on", 8),
         DISCONNECT("disconnect", 8), LOCK("lock", 8), LOCK_OPEN("lock_open", 8), TRASH("trash", 8), NETWORK_SETTINGS("network_settings", 16), HIGHLIGHT("highlight", 8),
-        MACHINES("machines", 16), USER("user", 8), INFINITY("infinity", 8),
+        MACHINES("machines", 16), USER("user", 8), INFINITY("infinity", 8), BACKUP_LINK("backup_link", 6),
         REDSTONE_IGNORE("redstone_ignore", 16), REDSTONE_WITH_SIGNAL("redstone_with_signal", 16),
         REDSTONE_WITHOUT_SIGNAL("redstone_without_signal", 16);
 
@@ -429,6 +471,25 @@ public final class DfStyle {
 
     /** The light panel at (x, y, width, height) with the riveted metal band around it. */
     public static void panel(GuiGraphicsExtractor g, int x, int y, int width, int height) {
+        if (sBackupBand < 0) {
+            sSplitX = Integer.MAX_VALUE;
+            panelPart(g, x, y, width, height);
+            return;
+        }
+        // split down the middle: the network color on the left, the backup color on the right
+        sSplitX = x + width / 2;
+        int primary = sBandColor;
+        sClipX1 = sSplitX;
+        panelPart(g, x, y, width, height);
+        sBandColor = sBackupBand;
+        sClipX0 = sSplitX;
+        sClipX1 = Integer.MAX_VALUE;
+        panelPart(g, x, y, width, height);
+        sClipX0 = Integer.MIN_VALUE;
+        sBandColor = primary;
+    }
+
+    private static void panelPart(GuiGraphicsExtractor g, int x, int y, int width, int height) {
         int x0 = x - BAND, y0 = y - BAND, x1 = x + width + BAND, y1 = y + height + BAND;
         cfill(g, x0 + 2, y1, x1 - 2, y1 + 1, SHADOW);
         cfill(g, x0 + 3, y1 + 1, x1 - 3, y1 + 2, SHADOW);
@@ -462,6 +523,61 @@ public final class DfStyle {
      * the band. Draw it after the panel.
      */
     public static void ear(GuiGraphicsExtractor g, int x, int y, int height, boolean leftSide) {
+        // while a backup network helps, the ears on the right take its color
+        int primary = sBandColor;
+        if (sBackupBand >= 0 && !leftSide) sBandColor = sBackupBand;
+        earPart(g, x, y, height, leftSide);
+        sBandColor = primary;
+    }
+
+    // While a backup network helps the device of the open screen: its color, the accents taken from it, and the
+    // screen column where the right half of the window being drawn starts.
+    private static int sBackupBand = -1;
+    private static int sBackupFill, sBackupTop, sBackupBottom, sBackupHover;
+    private static int sSplitX = Integer.MAX_VALUE;
+    // Columns a chrome fill is kept within, so each half of a split window takes its own color.
+    private static int sClipX0 = Integer.MIN_VALUE, sClipX1 = Integer.MAX_VALUE;
+
+    /**
+     * While a backup network helps the device of the open screen, every window is split down the middle: the left half
+     * keeps the network color and the right half takes the backup color ({@code rgb}), with its band, its side tab
+     * ears and the buttons, switches and fields drawn on it. Call after {@link #setAccent}; a negative {@code rgb}
+     * draws everything in the network color.
+     */
+    public static void setBackupBand(int rgb) {
+        if (rgb < 0) {
+            sBackupBand = -1;
+            return;
+        }
+        sBackupBand = rgb & 0xFFFFFF;
+        sBackupFill = withLightness(sBackupBand, 0.36f);
+        sBackupTop = withLightness(sBackupBand, 0.50f);
+        sBackupBottom = withLightness(sBackupBand, 0.24f);
+        sBackupHover = withLightness(sBackupBand, 0.58f);
+    }
+
+    /** Whether a control at screen column {@code x} lies on the backup half of a split window. */
+    private static boolean onBackupHalf(int x) {
+        return sBackupBand >= 0 && x >= sSplitX;
+    }
+
+    private static int accentFill(int x) {
+        return onBackupHalf(x) ? sBackupFill : sAccentFill;
+    }
+
+    private static int accentTop(int x) {
+        return onBackupHalf(x) ? sBackupTop : sAccentTop;
+    }
+
+    private static int accentBottom(int x) {
+        return onBackupHalf(x) ? sBackupBottom : sAccentBottom;
+    }
+
+    private static int accentHover(int x) {
+        return onBackupHalf(x) ? sBackupHover : sAccentHover;
+    }
+
+    private static void earPart(GuiGraphicsExtractor g, int x, int y, int height, boolean leftSide) {
         int last = height - 1;
         int open = TAB_SIZE - BAND;
         column(g, x, leftSide, 0, y + 2, y + last - 1, band(OUTLINE));
@@ -488,7 +604,7 @@ public final class DfStyle {
      */
     public static void button(GuiGraphicsExtractor g, int x, int y, int width, int height,
                               boolean hovered, boolean active, boolean disabled) {
-        int outline = hovered && !disabled ? sAccentHover : BUTTON_OUTLINE;
+        int outline = hovered && !disabled ? accentHover(x) : BUTTON_OUTLINE;
         cfill(g, x, y, x + width, y + 1, outline);
         cfill(g, x, y + height - 1, x + width, y + height, outline);
         cfill(g, x, y + 1, x + 1, y + height - 1, outline);
@@ -499,23 +615,84 @@ public final class DfStyle {
         cfill(g, x + 1, y + 2, x + 2, y + height - 2, border);
         cfill(g, x + width - 2, y + 2, x + width - 1, y + height - 2, border);
         cfill(g, x + 2, y + 2, x + width - 2, y + height - 2,
-                disabled ? BUTTON_FILL_DISABLED : active ? sAccentFill : BUTTON_FILL);
+                disabled ? BUTTON_FILL_DISABLED : active ? accentFill(x) : BUTTON_FILL);
     }
 
     /**
      * On/off switch, 31x14: the knob sits on the left when off; when on it sits on the right, after a lit block.
      */
     public static void toggleSwitch(GuiGraphicsExtractor g, int x, int y, boolean on, boolean hovered, boolean disabled) {
-        cfill(g, x, y, x + SWITCH_WIDTH, y + SWITCH_HEIGHT, hovered && !disabled ? sAccentHover : TOGGLE_OUTLINE);
+        cfill(g, x, y, x + SWITCH_WIDTH, y + SWITCH_HEIGHT, hovered && !disabled ? accentHover(x) : TOGGLE_OUTLINE);
         cfill(g, x + 1, y + 1, x + SWITCH_WIDTH - 1, y + SWITCH_HEIGHT - 1, disabled ? TOGGLE_BORDER_DISABLED : TOGGLE_BORDER);
         cfill(g, x + 2, y + 2, x + SWITCH_WIDTH - 2, y + SWITCH_HEIGHT - 2, TOGGLE_INSET);
         cfill(g, x + 3, y + 3, x + SWITCH_WIDTH - 3, y + SWITCH_HEIGHT - 3, TOGGLE_TRACK);
         if (on) {
-            cfill(g, x + 12, y + 3, x + 20, y + 4, disabled ? LIT_TOP_DISABLED : sAccentTop);
-            cfill(g, x + 12, y + 4, x + 20, y + 10, disabled ? LIT_FILL_DISABLED : sAccentFill);
-            cfill(g, x + 12, y + 10, x + 20, y + 11, sAccentBottom);
+            cfill(g, x + 12, y + 3, x + 20, y + 4, disabled ? LIT_TOP_DISABLED : accentTop(x));
+            cfill(g, x + 12, y + 4, x + 20, y + 10, disabled ? LIT_FILL_DISABLED : accentFill(x));
+            cfill(g, x + 12, y + 10, x + 20, y + 11, accentBottom(x));
         }
         knob(g, x + (on ? 20 : 3), y + 3, disabled);
+    }
+
+    /** Width of a selector of {@code cells} cells, as wide as the switches for two. */
+    public static int cellsWidth(int cells) {
+        return 6 + 14 * cells - 2;
+    }
+
+    // cells of a selector, drawn as in the Bigger Reactors Rework selectors
+    private static final int CELL_FRAME = 0xFF111B22;
+    private static final int CELL_TOP = 0xFF465259;
+    private static final int CELL_LEFT = 0xFF404C54;
+    private static final int CELL_FILL = 0xFF36434B;
+    private static final int CELL_LIT_TOP_DISABLED = 0xFF889298;
+    private static final int CELL_LIT_LEFT_DISABLED = 0xFF7D888F;
+    private static final int CELL_LIT_FILL_DISABLED = 0xFF627078;
+    /** The neutral lit cell (a default choice): the silver of Bigger Reactors Rework. */
+    private static final int CELL_NEUTRAL_TOP = 0xFFB5C1C7, CELL_NEUTRAL_LEFT = 0xFFAEBBC2, CELL_NEUTRAL_FILL = 0xFF9EADB5;
+
+    /**
+     * A selector of square cells in the switch frame, as in Bigger Reactors Rework: unlit cells are dark wells; the
+     * chosen cell is lit in the network accent when {@code accent} marks it, otherwise in the neutral silver of a
+     * default choice.
+     */
+    public static void selectorCells(GuiGraphicsExtractor g, int x, int y, int selected, boolean[] accent, boolean hovered,
+                                     boolean disabled) {
+        int width = cellsWidth(accent.length);
+        cfill(g, x, y, x + width, y + SWITCH_HEIGHT, hovered && !disabled ? accentHover(x) : TOGGLE_OUTLINE);
+        cfill(g, x + 1, y + 1, x + width - 1, y + SWITCH_HEIGHT - 1, disabled ? TOGGLE_BORDER_DISABLED : TOGGLE_BORDER);
+        cfill(g, x + 2, y + 2, x + width - 2, y + SWITCH_HEIGHT - 2, TOGGLE_INSET);
+        cfill(g, x + 3, y + 3, x + width - 3, y + SWITCH_HEIGHT - 3, TOGGLE_TRACK);
+        for (int i = 0; i < accent.length; i++) {
+            int cx = x + 3 + 14 * i;
+            cfill(g, cx, y + 3, cx + 12, y + 11, CELL_FRAME);
+            int top, left, fill;
+            if (i != selected) {
+                top = chrome(CELL_TOP);
+                left = chrome(CELL_LEFT);
+                fill = chrome(CELL_FILL);
+            } else if (disabled) {
+                top = chrome(CELL_LIT_TOP_DISABLED);
+                left = chrome(CELL_LIT_LEFT_DISABLED);
+                fill = chrome(CELL_LIT_FILL_DISABLED);
+            } else if (accent[i]) {
+                top = accentTop(x);
+                fill = accentFill(x);
+                left = mixColors(accentTop(x), accentFill(x));
+            } else {
+                top = CELL_NEUTRAL_TOP;
+                left = CELL_NEUTRAL_LEFT;
+                fill = CELL_NEUTRAL_FILL;
+            }
+            SteelframePaint.fill(g, cx + 1, y + 4, cx + 11, y + 10, fill);
+            SteelframePaint.fill(g, cx + 1, y + 4, cx + 11, y + 5, top);
+            SteelframePaint.fill(g, cx + 1, y + 5, cx + 2, y + 9, left);
+        }
+    }
+
+    /** The color halfway between two opaque colors. */
+    private static int mixColors(int a, int b) {
+        int r = ((a >> 16 & 0xFF) + (b >> 16 & 0xFF)) / 2, gr = ((a >> 8 & 0xFF) + (b >> 8 & 0xFF)) / 2, bl = ((a & 0xFF) + (b & 0xFF)) / 2;
+        return 0xFF000000 | r << 16 | gr << 8 | bl;
     }
 
     private static void knob(GuiGraphicsExtractor g, int x, int y, boolean disabled) {
@@ -530,7 +707,7 @@ public final class DfStyle {
     /** Knob of a slider, 8 px wide and {@code height} tall, centered on {@code centerX}. */
     public static void sliderKnob(GuiGraphicsExtractor g, int centerX, int y, int height, boolean hovered) {
         int x = centerX - 4;
-        cfill(g, x - 1, y - 1, x + 9, y + height + 1, hovered ? sAccentHover : TOGGLE_OUTLINE);
+        cfill(g, x - 1, y - 1, x + 9, y + height + 1, hovered ? accentHover(x) : TOGGLE_OUTLINE);
         cfill(g, x, y, x + 8, y + height, KNOB_FILL);
         cfill(g, x + 1, y, x + 7, y + 1, KNOB_TOP);
         cfill(g, x + 1, y + 1, x + 2, y + height - 2, KNOB_SHINE);
@@ -543,14 +720,14 @@ public final class DfStyle {
         cfill(g, x, y, x + width, y + 6, TOGGLE_OUTLINE);
         cfill(g, x + 1, y + 1, x + width - 1, y + 5, TOGGLE_TRACK);
         if (fillTo > x + 1) {
-            cfill(g, x + 1, y + 1, Math.min(fillTo, x + width - 1), y + 5, sAccentFill);
-            cfill(g, x + 1, y + 1, Math.min(fillTo, x + width - 1), y + 2, sAccentTop);
+            cfill(g, x + 1, y + 1, Math.min(fillTo, x + width - 1), y + 5, accentFill(x));
+            cfill(g, x + 1, y + 1, Math.min(fillTo, x + width - 1), y + 2, accentTop(x));
         }
     }
 
     /** Sunken dark field for text input, with light edges at the bottom and right like a Vanilla text box. */
     public static void field(GuiGraphicsExtractor g, int x, int y, int width, int height, boolean focused) {
-        cfill(g, x - 1, y - 1, x + width + 1, y + height + 1, focused ? sAccentHover : FIELD_LIGHT);
+        cfill(g, x - 1, y - 1, x + width + 1, y + height + 1, focused ? accentHover(x) : FIELD_LIGHT);
         cfill(g, x - 1, y - 1, x + width, y, FIELD_SHADOW);
         cfill(g, x - 1, y - 1, x, y + height, FIELD_SHADOW);
         cfill(g, x, y, x + width, y + height, FIELD_FILL);
@@ -563,7 +740,7 @@ public final class DfStyle {
     public static void inputField(GuiGraphicsExtractor g, int x, int y, int width, int height, boolean focused) {
         glass(g, x, y, width, height);
         if (focused) {
-            int c = sAccentHover;
+            int c = accentHover(x);
             SteelframePaint.fill(g, x, y, x + width, y + 1, c);
             SteelframePaint.fill(g, x, y + height - 1, x + width, y + height, c);
             SteelframePaint.fill(g, x, y + 1, x + 1, y + height - 1, c);
@@ -747,6 +924,8 @@ public final class DfStyle {
         cfill(g, c, fromY, c + 1, toY, color);
     }
 
+
+
     private static void rivet(GuiGraphicsExtractor g, int x, int y) {
         cpixel(g, x, y, band(RIVET_LIGHT));
         cpixel(g, x + 1, y, band(RIVET_MID));
@@ -759,12 +938,13 @@ public final class DfStyle {
     }
 
     private static void cpixel(GuiGraphicsExtractor g, int x, int y, int color) {
-        SteelframePaint.fill(g, x, y, x + 1, y + 1, chrome(color));
+        cfill(g, x, y, x + 1, y + 1, color);
     }
 
     /** A fill of the screen chrome (panel, band, buttons, switches, fields): darkened in the dark look. */
     private static void cfill(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int color) {
-        SteelframePaint.fill(g, x0, y0, x1, y1, chrome(color));
+        int left = Math.max(x0, sClipX0), right = Math.min(x1, sClipX1);
+        if (right > left) SteelframePaint.fill(g, left, y0, right, y1, chrome(color));
     }
 
     // ---- light and dark look, as in Dimensional Flux Miner ----

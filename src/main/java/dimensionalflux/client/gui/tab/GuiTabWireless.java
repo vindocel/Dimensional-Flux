@@ -16,9 +16,10 @@ import dimensionalflux.register.ClientMessages;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 public class GuiTabWireless extends GuiTabCore {
     public SimpleButton mApply;
@@ -47,18 +48,24 @@ public class GuiTabWireless extends GuiTabCore {
     public int panelHeight() { return DfStyle.PANEL_H; }
 
     @Override
+    @Nullable
+    protected EnumNavigationTab emptyStateTab() {
+        return getNetwork().isValid() ? null : EnumNavigationTab.TAB_SELECTION;
+    }
+
+    @Override
     protected void drawForegroundLayer(GuiGraphicsExtractor gr, int mouseX, int mouseY, float deltaTicks) {
         if (getNetwork().isValid()) {
             renderNetwork(gr, getNetwork().getNetworkName(), getNetwork().getNetworkColor(),
-                    leftPos + 12, topPos + 8, 148);
+                    contentLeft(12), topPos + 8, 148);
             var scope = menu.mProvider instanceof TileTeslaBroadcaster
                     ? DimensionalTranslate.WIRELESS_LOCAL : DimensionalTranslate.WIRELESS_GLOBAL;
-            DfStyle.scrollingPanelText(gr, font, scope.get(), leftPos + 12, topPos + 25, 148, DfStyle.statAccent());
+            DfStyle.scrollingPanelText(gr, font, scope.get(), contentLeft(12), topPos + 25, 148, DfStyle.statAccent());
             DfStyle.statHeading(gr, font, Component.translatable("gui.dimensionalflux.wireless.limit_heading").getString(),
-                    leftPos + 12, topPos + 113, 148);
+                    contentLeft(12), topPos + 113, 148);
             if (unlimited) mLimit.drawPlaceholder(gr, DimensionalTranslate.UNLIMITED.get(), DfStyle.screenLabelColor());
         } else {
-            renderNavigationPrompt(gr, DimensionalTranslate.ERROR_NO_SELECTED, EnumNavigationTab.TAB_SELECTION);
+            renderNavigationPrompt(gr, DimensionalTranslate.ERROR_NO_SELECTED, EnumNavigationTab.TAB_SELECTION, mouseX, mouseY);
         }
         super.drawForegroundLayer(gr, mouseX, mouseY, deltaTicks);
     }
@@ -68,13 +75,13 @@ public class GuiTabWireless extends GuiTabCore {
         super.init();
         if (!getNetwork().isValid()) return;
         InventoryButton.reloadIcons();
-        mButtons.add(new InventoryButton(this, leftPos + 32, topPos + 37, 16, 52, WirelessType.CURIOS));
-        mButtons.add(new InventoryButton(this, leftPos + 80, topPos + 37, 16, 52, WirelessType.ARMOR));
-        mButtons.add(new InventoryButton(this, leftPos + 62, topPos + 73, 16, 16, WirelessType.MAIN_HAND));
-        mButtons.add(new InventoryButton(this, leftPos + 98, topPos + 73, 16, 16, WirelessType.OFF_HAND));
-        mButtons.add(new InventoryButton(this, leftPos + 32, topPos + 91, 112, 16, WirelessType.HOT_BAR));
+        mButtons.add(new InventoryButton(this, contentLeft(30), topPos + 37, 16, 52, WirelessType.CURIOS));
+        mButtons.add(new InventoryButton(this, contentLeft(78), topPos + 37, 16, 52, WirelessType.ARMOR));
+        mButtons.add(new InventoryButton(this, contentLeft(60), topPos + 73, 16, 16, WirelessType.MAIN_HAND));
+        mButtons.add(new InventoryButton(this, contentLeft(96), topPos + 73, 16, 16, WirelessType.OFF_HAND));
+        mButtons.add(new InventoryButton(this, contentLeft(30), topPos + 91, 112, 16, WirelessType.HOT_BAR));
 
-        mLimit = DimensionalEditBox.create("FE/t: ", font, leftPos + 12, topPos + 129, 128, 16)
+        mLimit = DimensionalEditBox.create("FE/t: ", font, contentLeft(12), topPos + 129, 128, 16)
                 .setDigitsOnly();
         mLimit.setMaxLength(19);
         mLimit.setMaxValue(Long.MAX_VALUE);
@@ -83,7 +90,7 @@ public class GuiTabWireless extends GuiTabCore {
             syncControls();
         });
         addRenderableWidget(mLimit);
-        mUnlimited = new GuiButtonCore(this, leftPos + 144, topPos + 129, 16, 16) {
+        mUnlimited = new GuiButtonCore(this, contentLeft(144), topPos + 129, 16, 16) {
             @Override
             protected void drawButton(GuiGraphicsExtractor gr, int mouseX, int mouseY, float deltaTicks) {
                 boolean hovered = isMouseHovered(mouseX, mouseY);
@@ -96,7 +103,7 @@ public class GuiTabWireless extends GuiTabCore {
                 }
             }
         };
-        mApply = new SimpleButton(this, leftPos + 44, topPos + 151, 84, 16, DimensionalTranslate.APPLY.get());
+        mApply = new SimpleButton(this, contentLeft(44), topPos + 151, 84, 16, DimensionalTranslate.APPLY.get());
         mButtons.add(mUnlimited);
         mButtons.add(mApply);
         if (!dirty && pendingTicks == 0) loadSaved();
@@ -163,7 +170,7 @@ public class GuiTabWireless extends GuiTabCore {
 
     @Override
     public void onButtonClicked(GuiButtonCore button, float mouseX, float mouseY, int mouseButton) {
-        if (mouseButton != GLFW.GLFW_MOUSE_BUTTON_LEFT || !button.isClickable()) return;
+        if (mouseButton != InputConstants.MOUSE_BUTTON_LEFT || !button.isClickable()) return;
         if (button instanceof InventoryButton slot) {
             int mask = slot.isHand() ? 1 << WirelessType.MAIN_HAND.ordinal() | 1 << WirelessType.OFF_HAND.ordinal()
                     : 1 << slot.mType.ordinal();

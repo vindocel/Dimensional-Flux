@@ -115,9 +115,9 @@ public class DimensionalBatteryBlock extends DimensionalDeviceBlock {
     }
 
     /**
-     * On a network only, and only at the well on top: energy drawn in like the Receiver (portal particles falling
-     * into the well) and sent out like the Emitter (particles rising from it), both lightly. While energy flows in
-     * or out, that side shows a little more.
+     * On a network only, and only at the well on top, following the flow: while energy flows in, it is drawn in like
+     * the Receiver (portal particles falling into the well); while energy flows out, it is sent out like the Emitter
+     * (particles rising from it). A battery with no flow gives off no particles.
      */
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
@@ -125,14 +125,13 @@ public class DimensionalBatteryBlock extends DimensionalDeviceBlock {
             return;
         }
         double cx = pos.getX() + 0.5, top = pos.getY() + 15.0 / 16.0, cz = pos.getZ() + 0.5;
-        int inChance = state.getValue(CHARGING) ? 3 : 6;
-        int outChance = state.getValue(DISCHARGING) ? 2 : 4;
-        if (random.nextInt(inChance) == 0) {
+        boolean in = state.getValue(CHARGING), out = state.getValue(DISCHARGING);
+        if (in && random.nextInt(3) == 0) {
             // in: portal particles start above the well and drift down into it
             dimensionalflux.client.render.DeviceParticles.portal(level, pos, false, cx, top, cz, (random.nextDouble() - 0.5) * 0.4,
                     0.5 + (random.nextDouble() - 0.5) * 0.4, (random.nextDouble() - 0.5) * 0.4);
         }
-        if (random.nextInt(outChance) == 0) {
+        if (out && random.nextInt(2) == 0) {
             // out: particles leave the well, then rise and fade
             dimensionalflux.client.render.DeviceParticles.portal(level, pos, true, cx + (random.nextDouble() - 0.5) * 0.15, top,
                     cz + (random.nextDouble() - 0.5) * 0.15, (random.nextDouble() - 0.5) * 0.01,

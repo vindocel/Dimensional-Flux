@@ -1,5 +1,6 @@
 package dimensionalflux.client.gui.basic;
 
+import dimensionalflux.client.ClientCompat;
 import dimensionalflux.client.gui.SteelframePaint;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -7,7 +8,7 @@ import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import dimensionalflux.DimensionalFlux;
 import dimensionalflux.api.DimensionalTranslate;
 import dimensionalflux.api.device.IDimensionalDevice;
@@ -82,9 +83,8 @@ public abstract class GuiDimensionalCore extends GuiPopupHost {
     private void onResponse(DimensionalMenu menu, int key, int code) {
         DimensionalTranslate message = DimensionalTranslate.fromResponseCode(code);
         if (message != null) {
-            getMinecraft().getToastManager().addToast(SystemToast.multiline(getMinecraft(),
-                    SystemToast.SystemToastId.WORLD_ACCESS_FAILURE, Component.literal(DimensionalFlux.NAME),
-                    message.getComponent()));
+            ClientCompat.toast(SystemToast.SystemToastId.WORLD_ACCESS_FAILURE, Component.literal(DimensionalFlux.NAME),
+                    message.getComponent());
         }
         dispatchResponseAction(key, code);
     }
@@ -128,11 +128,19 @@ public abstract class GuiDimensionalCore extends GuiPopupHost {
     @Override
     protected void drawBackgroundLayer(GuiGraphicsExtractor gr, int mouseX, int mouseY, float deltaTicks) {
         super.drawBackgroundLayer(gr, mouseX, mouseY, deltaTicks);
-        DfStyle.setAccent(mNetwork.isValid() ? mNetwork.getNetworkColor() & 0xFFFFFF : -1);
+        int backup = backupColor();
+        if (backup >= 0 && backupOnly()) {
+            // the backup feeds the device alone: the whole screen takes its color
+            DfStyle.setAccent(backup);
+        } else {
+            DfStyle.setAccent(mNetwork.isValid() ? mNetwork.getNetworkColor() & 0xFFFFFF : -1);
+            // while it helps, every window of the screen is split: network color on the left, backup on the right
+            DfStyle.setBackupBand(backup);
+        }
         DfStyle.setDark(DeviceSettings.dark(menu.mProvider instanceof TileDimensionalDevice device ? device.getBlockPos() : null));
         if (!isEmbedded()) {
             // a screen shown in a window has the window as its panel
-            int height = this instanceof GuiTabCore tab ? tab.panelHeight() : DfStyle.PANEL_H;
+            int height = this instanceof GuiTabCore tab ? tab.shownPanelHeight() : DfStyle.PANEL_H;
             DfStyle.panel(gr, leftPos + DfStyle.PANEL_X, topPos + DfStyle.PANEL_Y, DfStyle.PANEL_W, height);
         }
     }
@@ -149,7 +157,7 @@ public abstract class GuiDimensionalCore extends GuiPopupHost {
     public boolean onMouseClicked(double mouseX, double mouseY, int mouseButton) {
         for (GuiButtonCore button : mButtons) {
             if (button.mClickable && button.isMouseHovered(mouseX, mouseY)) {
-                if (mouseButton == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+                if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT) {
                     DfStyle.playClick();
                 }
                 onButtonClicked(button, (float) mouseX, (float) mouseY, mouseButton);
@@ -164,24 +172,51 @@ public abstract class GuiDimensionalCore extends GuiPopupHost {
 
     // shared drawing
 
+    protected static final int HOME_DISPLAY_X = DfStyle.PANEL_X + 8;
+    protected static final int HOME_DISPLAY_WIDTH = DfStyle.PANEL_W - 16;
+
     /** The network name in the standard bar at the top of a screen. */
     protected void renderNetwork(GuiGraphicsExtractor gr, String name, int color, int y) {
-        renderNetwork(gr, name, color, leftPos + 20, y, 135);
+        renderNetwork(gr, name, color, leftPos + HOME_DISPLAY_X, y, HOME_DISPLAY_WIDTH);
     }
 
-    /** The network name in a sunken well with a stripe in the network color. */
+    /**
+     * The color of the backup network while it feeds the device of this screen, alone or next to its own network;
+     * -1 otherwise.
+     */
+    protected int backupColor() {
+        if (menu.mProvider instanceof TileDimensionalDevice device && device.usesBackup() && device.isOnBackup()) {
+            var backup = ClientCache.getNetwork(device.getBackupNetworkID());
+            if (backup.isValid()) return backup.getNetworkColor() & 0xFFFFFF;
+        }
+        return -1;
+    }
+
+    /** Whether the backup network feeds the device of this screen alone. */
+    protected boolean backupOnly() {
+        return menu.mProvider instanceof TileDimensionalDevice device && device.getBackupState() == TileDimensionalDevice.BACKUP_ONLY;
+    }
+
+    /**
+     * The network name in a sunken well with a stripe in the network color, or in the backup color while the backup
+     * feeds the device alone.
+     */
     protected void renderNetwork(GuiGraphicsExtractor gr, String name, int color, int x, int y, int width) {
         DfStyle.slot(gr, x, y, width, 12);
         SteelframePaint.fill(gr, x + 1, y + 1, x + 5, y + 11, color | 0xFF000000);
+        int backup = backupColor();
+        if (backup >= 0 && backupOnly()) {
+            SteelframePaint.fill(gr, x + 1, y + 1, x + 5, y + 11, backup | 0xFF000000);
+        }
         DfStyle.scrollingPanelText(gr, font, name, x + 8, y + 2, width - 12, DfStyle.TEXT);
     }
 
     /** A glass display with the device item, its last transfer and its buffer or stored energy. */
     protected void renderTransfer(GuiGraphicsExtractor gr, IDimensionalDevice device, int x, int y) {
-        DfStyle.glass(gr, leftPos + 10, y - 5, 156, 29);
-        int itemX = leftPos + 14;
+        DfStyle.glass(gr, leftPos + HOME_DISPLAY_X, y - 5, HOME_DISPLAY_WIDTH, 29);
+        int itemX = leftPos + HOME_DISPLAY_X + 4;
         int textX = Math.max(x, itemX + 20);
-        int textW = leftPos + 162 - textX;
+        int textW = leftPos + HOME_DISPLAY_X + HOME_DISPLAY_WIDTH - 4 - textX;
         int color = DfStyle.screenLabelColor();
         DfStyle.scrollingText(gr, font, EnergyFormat.transferInfo(device), textX, y, textW, color);
         DimensionalTranslate label = device.getDeviceType().isStorage() ? DimensionalTranslate.ENERGY : DimensionalTranslate.BUFFER;

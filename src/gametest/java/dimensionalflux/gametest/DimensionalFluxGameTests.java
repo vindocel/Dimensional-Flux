@@ -8,6 +8,7 @@ import dimensionalflux.api.network.SecurityLevel;
 import dimensionalflux.common.connection.DimensionalNetworkData;
 import dimensionalflux.common.device.TileDimensionalEmitter;
 import dimensionalflux.common.device.TileDimensionalReceiver;
+import dimensionalflux.common.util.MachineEnergy;
 import dimensionalflux.common.device.TileDimensionalBattery;
 import dimensionalflux.register.RegistryBlocks;
 import net.minecraft.core.BlockPos;
@@ -82,6 +83,22 @@ final class DimensionalFluxGameTests {
     private static final Identifier SCOREBOARD_TEAM = DimensionalFlux.location("port_scoreboard_team");
     private static final Identifier FAILOVER = DimensionalFlux.location("port_failover");
     private static final Identifier CURIOS_CHARGING = DimensionalFlux.location("port_curios_charging");
+    private static final Identifier RECEIVER_PULL = DimensionalFlux.location("port_receiver_pull");
+    private static final Identifier NETWORK_BRIDGE = DimensionalFlux.location("port_network_bridge");
+    private static final Identifier BRIDGE_LOOP = DimensionalFlux.location("port_bridge_loop");
+    private static final Identifier LOGISTICS_NODE = DimensionalFlux.location("port_logistics_node");
+    private static final Identifier HOME_MACHINE_NAME = DimensionalFlux.location("port_home_machine_name");
+    private static final Identifier TESLA_BACKUP = DimensionalFlux.location("port_tesla_backup");
+    private static final Identifier TESLA_PER_TICK_INPUT = DimensionalFlux.location("port_tesla_per_tick_input");
+    private static final Identifier STEADY_PULL = DimensionalFlux.location("port_steady_pull");
+    private static final Identifier GREEDY_PULL = DimensionalFlux.location("port_greedy_pull");
+    private static final Identifier BATTERY_POOL = DimensionalFlux.location("port_battery_pool");
+    private static final Identifier RESERVE_ESTIMATE = DimensionalFlux.location("port_reserve_estimate");
+    private static final Identifier CROSS_DIMENSION_PRIORITY = DimensionalFlux.location("port_cross_dimension_priority");
+    private static final Identifier CHUNK_ONLINE_RULE = DimensionalFlux.location("port_chunk_online_rule");
+    private static final Identifier WRENCH_PICKUP = DimensionalFlux.location("port_wrench_pickup");
+    private static final Identifier SPACED_PULL = DimensionalFlux.location("port_spaced_pull");
+    private static final Identifier CONFIGURATION = DimensionalFlux.location("configuration");
     /** The energy store of the stick used as a charged curio. */
     private static final SimpleEnergyHandler CURIO_BATTERY = new SimpleEnergyHandler(1_000_000);
     private static final Map<BlockPos, SimpleEnergyHandler> EMITTERS = new HashMap<>();
@@ -135,6 +152,22 @@ final class DimensionalFluxGameTests {
             registry.register(SCOREBOARD_TEAM, DimensionalFluxGameTests::scoreboardTeam);
             registry.register(FAILOVER, DimensionalFluxGameTests::failover);
             registry.register(CURIOS_CHARGING, DimensionalFluxGameTests::curiosCharging);
+            registry.register(RECEIVER_PULL, DimensionalFluxGameTests::receiverPull);
+            registry.register(NETWORK_BRIDGE, DimensionalFluxGameTests::networkBridge);
+            registry.register(BRIDGE_LOOP, DimensionalFluxGameTests::bridgeLoop);
+            registry.register(LOGISTICS_NODE, DimensionalFluxGameTests::logisticsNode);
+            registry.register(TESLA_BACKUP, DimensionalFluxGameTests::teslaBackup);
+            registry.register(HOME_MACHINE_NAME, DimensionalFluxGameTests::homeMachineName);
+            registry.register(TESLA_PER_TICK_INPUT, DimensionalFluxGameTests::teslaPerTickInput);
+            registry.register(STEADY_PULL, DimensionalFluxGameTests::steadyPull);
+            registry.register(GREEDY_PULL, DimensionalFluxGameTests::greedyPull);
+            registry.register(BATTERY_POOL, DimensionalFluxGameTests::batteryPool);
+            registry.register(RESERVE_ESTIMATE, DimensionalFluxGameTests::reserveEstimate);
+            registry.register(CROSS_DIMENSION_PRIORITY, DimensionalFluxGameTests::crossDimensionPriority);
+            registry.register(CHUNK_ONLINE_RULE, DimensionalFluxGameTests::chunkOnlineRule);
+            registry.register(WRENCH_PICKUP, DimensionalFluxGameTests::wrenchPickup);
+            registry.register(SPACED_PULL, DimensionalFluxGameTests::spacedPull);
+            registry.register(CONFIGURATION, DimensionalFluxGameTests::configuration);
         });
     }
 
@@ -142,16 +175,83 @@ final class DimensionalFluxGameTests {
     static void tests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(STRUCTURE, new TestEnvironmentDefinition.AllOf(List.of()));
         var data = new TestData<>(environment, STRUCTURE, 200, 0, true, Rotation.NONE);
-        for (Identifier id : List.of(TELEMETRY, TRANSFER, STORAGE, SECURITY, CELL, MATERIALS, PLUG_PRIORITY, POINT_PRIORITY, PLACEMENT_ACCESS, CONFIGURATOR_PASTE, CONFIGURATOR_WAND, DEVICE_RECIPES, MONITORING, ORE_GENERATION, MAP_COLORS, SATURATION, SHARD_RECIPES, MOUNTING_FACE, CONNECTOR_ORIENTATION, ACTIVE_STATE, TESLA_AREA, TESLA_OFFSET, TESLA_PREVIEW, HIDE_BLOCK, TESLA_TARGETS, TESLA_INPUTS, MACHINE_EDIT, STAGING_CEILING, REDSTONE_MODE, SHARE_BY_DEMAND, SCOREBOARD_TEAM)) {
+        event.registerTest(CONFIGURATION, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, CONFIGURATION), data));
+        for (Identifier id : List.of(TELEMETRY, TRANSFER, STORAGE, SECURITY, CELL, MATERIALS, PLUG_PRIORITY, POINT_PRIORITY, PLACEMENT_ACCESS, CONFIGURATOR_PASTE, CONFIGURATOR_WAND, DEVICE_RECIPES, MONITORING, ORE_GENERATION, MAP_COLORS, SATURATION, SHARD_RECIPES, MOUNTING_FACE, CONNECTOR_ORIENTATION, ACTIVE_STATE, TESLA_AREA, TESLA_OFFSET, TESLA_PREVIEW, HIDE_BLOCK, TESLA_TARGETS, TESLA_INPUTS, MACHINE_EDIT, STAGING_CEILING, REDSTONE_MODE, SHARE_BY_DEMAND, SCOREBOARD_TEAM, RECEIVER_PULL, NETWORK_BRIDGE, BRIDGE_LOOP, STEADY_PULL, GREEDY_PULL, BATTERY_POOL, CHUNK_ONLINE_RULE, WRENCH_PICKUP, SPACED_PULL, TESLA_BACKUP, HOME_MACHINE_NAME)) {
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
         // the deficit alert waits 30 seconds, so its test runs longer
         var slow = new TestData<>(environment, STRUCTURE, 900, 0, true, Rotation.NONE);
         event.registerTest(DEFICIT_ALERT, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, DEFICIT_ALERT), slow));
         event.registerTest(FAILOVER, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, FAILOVER), slow));
+        event.registerTest(RESERVE_ESTIMATE, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, RESERVE_ESTIMATE), slow));
+        event.registerTest(CROSS_DIMENSION_PRIORITY, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, CROSS_DIMENSION_PRIORITY), slow));
+        if (net.neoforged.fml.ModList.get().isLoaded("logisticsnetworks")) {
+            event.registerTest(LOGISTICS_NODE, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, LOGISTICS_NODE), data));
+        }
+        if (net.neoforged.fml.ModList.get().isLoaded("biggerreactorsrework")) {
+            event.registerTest(TESLA_PER_TICK_INPUT, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TESLA_PER_TICK_INPUT), data));
+        }
         if (net.neoforged.fml.ModList.get().isLoaded("curios")) {
             event.registerTest(CURIOS_CHARGING, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, CURIOS_CHARGING), data));
         }
+    }
+
+    /** Configuration overrides affect real handlers and filters without changing the saved file. */
+    private static void configuration(GameTestHelper helper) {
+        var before = dimensionalflux.DimensionalConfig.overrides();
+        var file = dimensionalflux.DimensionalConfig.fileValues(false);
+        var furnace = new BlockPos(1, 2, 1);
+        helper.setBlock(furnace, Blocks.FURNACE);
+        EMITTERS.put(helper.absolutePos(furnace), new SimpleEnergyHandler(1000));
+        var receiver = new dimensionalflux.common.device.DimensionalReceiverHandler(() -> {});
+        helper.assertTrue(receiver.bindMachine(helper.getLevel().getBlockEntity(helper.absolutePos(furnace)), Direction.DOWN), "Could not bind the cached test receiver");
+        receiver.onCycleStart();
+        helper.assertTrue(receiver.getRequest() > 0, "The unblocked cached receiver had no demand");
+        try {
+            dimensionalflux.DimensionalConfig.setOverrides(Map.of(
+                    "energy.batteryCapacity", "9007199254740993", "energy.batteryTransfer", 1234,
+                    "worldgen.enableOreGeneration", false,
+                    "blacklist.blockBlacklistStrings", List.of("#minecraft:mineable/pickaxe"),
+                    "blacklist.itemBlackListStrings", List.of("#minecraft:logs")));
+            var battery = new dimensionalflux.common.device.DimensionalBatteryHandler();
+            helper.assertTrue(battery.getMaxEnergyStorage() == 9007199254740993L && battery.getLimit() == 1234,
+                    "Configured battery capacity or initial transfer lost precision");
+            helper.assertTrue(MachineEnergy.isItemBlacklisted(new ItemStack(net.minecraft.world.item.Items.OAK_LOG)), "Item tag blacklist was ignored");
+            helper.assertTrue(MachineEnergy.machine(helper.getLevel().getBlockEntity(helper.absolutePos(furnace)), Direction.UP) == null,
+                    "Block tag blacklist did not block the furnace capability");
+            receiver.onCycleStart();
+            helper.assertTrue(receiver.getRequest() == 0, "A cached receiver ignored the updated blacklist");
+            //? if >=26.3 {
+            /*helper.assertTrue(!dimensionalflux.common.level.FluxShardVeinFeature.INSTANCE.place(null, null, null, null),
+                    "Disabled worldgen accessed the world");
+            *///?} else {
+            helper.assertTrue(!new dimensionalflux.common.level.FluxShardVeinFeature().place(null), "Disabled worldgen accessed the world");
+            //?}
+            var active = dimensionalflux.DimensionalConfig.overrides();
+            for (var bad : List.of(Map.of("energy.batteryCapacity", "9223372036854775808"),
+                    Map.of("energy.batteryCapacity", "1.5"), Map.of("worldgen.enableOreGeneration", "false"), Map.of("unknown.option", 1))) {
+                boolean rejected = false;
+                try { dimensionalflux.DimensionalConfig.setOverrides(bad); }
+                catch (IllegalArgumentException expected) { rejected = true; }
+                helper.assertTrue(rejected && dimensionalflux.DimensionalConfig.overrides().equals(active), "Invalid override changed the active configuration");
+            }
+            boolean locked = false;
+            try { dimensionalflux.DimensionalConfig.saveValues(false, Map.of("energy.batteryCapacity", 100)); }
+            catch (IllegalStateException expected) { locked = true; }
+            helper.assertTrue(locked && file.equals(dimensionalflux.DimensionalConfig.fileValues(false)), "Scripted configuration changed the saved file");
+            var buffer = io.netty.buffer.Unpooled.buffer();
+            try {
+                var payload = dimensionalflux.network.s2c.ConfigStatePayload.current();
+                dimensionalflux.network.s2c.ConfigStatePayload.STREAM_CODEC.encode(buffer, payload);
+                helper.assertTrue(dimensionalflux.network.s2c.ConfigStatePayload.STREAM_CODEC.decode(buffer).equals(payload), "Configuration payload round trip failed");
+            } finally { buffer.release(); }
+        } finally {
+            dimensionalflux.DimensionalConfig.setOverrides(before);
+        }
+        helper.assertTrue(file.equals(dimensionalflux.DimensionalConfig.fileValues(false)), "Configuration overrides changed TOML values");
+        receiver.onCycleStart();
+        helper.assertTrue(receiver.getRequest() > 0, "The cached receiver did not resume after the filter was cleared");
+        helper.succeed();
     }
 
     /**
@@ -480,27 +580,743 @@ final class DimensionalFluxGameTests {
         helper.succeed();
     }
 
-    /** A Receiver moves to its backup network when its own has no energy, and back once it has energy again. */
+    /**
+     * A backup network covers what a Receiver's own network cannot, in the same tick: with 100 FE/t of its own and a
+     * machine that takes 600 FE/t, the machine gets a steady 600 every tick and the Receiver shows Shared; with no
+     * energy of its own for the switch delay it shows Backup only; once its own network covers the demand again the
+     * backup stops by itself. The Receiver never leaves its own network.
+     */
     private static void failover(GameTestHelper helper) {
         var player = tester(helper, "PortFailover");
         var data = DimensionalNetworkData.getInstance();
         var own = data.createNetwork(player, "Own", 0xAA8833, SecurityLevel.PUBLIC, "");
         var backup = data.createNetwork(player, "Backup", 0x3388AA, SecurityLevel.PUBLIC, "");
-        machine(helper, new BlockPos(1, 2, 1), 10_000_000, 0, 1000);
+        machine(helper, new BlockPos(1, 2, 4), 10_000_000, 0, 100);
+        var ownEmitter = connector(helper, new BlockPos(2, 2, 4), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST,
+                TileDimensionalEmitter.class, player, own);
+        var backupSource = machine(helper, new BlockPos(1, 2, 1), 10_000_000, 0, 1000);
         connector(helper, new BlockPos(2, 2, 1), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, backup);
-        var sink = machine(helper, new BlockPos(6, 2, 2), 0, Integer.MAX_VALUE, 0);
+        var sink = machine(helper, new BlockPos(6, 2, 2), 0, 600, 0);
         var receiver = connector(helper, new BlockPos(5, 2, 2), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
                 TileDimensionalReceiver.class, player, own);
         receiver.applySettings(setting(DimensionalConstants.BACKUP_NETWORK, backup.getNetworkID()));
-        helper.runAfterDelay(220, () -> {
-            helper.assertTrue(receiver.getNetwork() == backup && receiver.isOnBackup(), "The Receiver did not move to its backup");
-            helper.assertTrue(sink.getAmountAsLong() > 0, "The backup network delivered nothing");
-            // the own network gets energy again
-            machine(helper, new BlockPos(1, 2, 4), 10_000_000, 0, 1000);
-            connector(helper, new BlockPos(2, 2, 4), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, own);
+        long start = helper.getTick();
+        long[] last = {-1};
+        List<Long> shared = new java.util.ArrayList<>(), alone = new java.util.ArrayList<>();
+        helper.onEachTick(() -> {
+            long tick = helper.getTick() - start, now = sink.getAmountAsLong();
+            if (last[0] >= 0 && tick > 40 && tick <= 80) shared.add(now - last[0]);
+            if (last[0] >= 0 && tick > 250 && tick <= 270) alone.add(now - last[0]);
+            last[0] = now;
         });
-        helper.runAfterDelay(420, () -> {
-            helper.assertTrue(receiver.getNetwork() == own && !receiver.isOnBackup(), "The Receiver did not return to its own network");
+        helper.runAfterDelay(85, () -> {
+            DimensionalFlux.LOGGER.info("VALIDATION backup shared: {} state={}", shared, receiver.getBackupState());
+            helper.assertTrue(shared.stream().allMatch(v -> v == 600), "The backup did not complete the demand every tick: " + shared);
+            helper.assertTrue(receiver.getNetwork() == own, "The Receiver left its own network");
+            helper.assertTrue(receiver.getBackupState() == dimensionalflux.common.device.TileDimensionalDevice.BACKUP_SHARED,
+                    "The Receiver does not show Shared while both networks feed it");
+            // the own network stops giving anything
+            ownEmitter.getTransferHandler().setLimit(0);
+        });
+        helper.runAfterDelay(275, () -> {
+            DimensionalFlux.LOGGER.info("VALIDATION backup alone: {} state={}", alone, receiver.getBackupState());
+            helper.assertTrue(alone.stream().allMatch(v -> v == 600), "The backup alone did not feed the machine: " + alone);
+            helper.assertTrue(receiver.getNetwork() == own, "The Receiver left its own network");
+            helper.assertTrue(receiver.getBackupState() == dimensionalflux.common.device.TileDimensionalDevice.BACKUP_ONLY,
+                    "The Receiver does not show Backup only after its own network gave nothing");
+            // the own network covers the demand again
+            machine(helper, new BlockPos(1, 2, 6), 10_000_000, 0, 1000);
+            connector(helper, new BlockPos(2, 2, 6), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, own);
+        });
+        long[] backupStored = new long[1];
+        helper.runAfterDelay(320, () -> backupStored[0] = backupSource.getAmountAsLong());
+        helper.runAfterDelay(360, () -> {
+            helper.assertTrue(receiver.getBackupState() == dimensionalflux.common.device.TileDimensionalDevice.BACKUP_IDLE,
+                    "The Receiver still shows its backup after its own network covered the demand");
+            helper.assertTrue(backupSource.getAmountAsLong() == backupStored[0], "The backup kept giving while it was not needed");
+            releaseMachines(helper);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A Tesla Broadcaster whose own network gives 100 FE/t takes the rest from its backup network in the same tick,
+     * so two machines that take 300 FE/t each get a steady 600 FE/t in all, within the broadcaster limit. The backup
+     * source only pushes energy, which the backup network stages for the broadcaster.
+     */
+    private static void teslaBackup(GameTestHelper helper) {
+        var player = tester(helper, "PortTeslaBackup");
+        var data = DimensionalNetworkData.getInstance();
+        var own = data.createNetwork(player, "Tesla own", 0xAA8833, SecurityLevel.PUBLIC, "");
+        var backup = data.createNetwork(player, "Tesla backup", 0x33AA55, SecurityLevel.PUBLIC, "");
+        machine(helper, new BlockPos(1, 1, 1), 10_000_000, 0, 100);
+        connector(helper, new BlockPos(2, 1, 1), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, own);
+        // the backup source only pushes, so the backup network must stage energy for the broadcaster
+        helper.setBlock(new BlockPos(1, 1, 3), RegistryBlocks.CREATIVE_DIMENSIONAL_BATTERY.get());
+        connector(helper, new BlockPos(2, 1, 3), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, backup);
+        var a = machine(helper, new BlockPos(4, 1, 6), 0, 300, 0);
+        var b = machine(helper, new BlockPos(8, 1, 6), 0, 300, 0);
+        var lower = RegistryBlocks.TESLA_BROADCASTER.get().defaultBlockState();
+        helper.setBlock(new BlockPos(6, 1, 6), lower);
+        helper.setBlock(new BlockPos(6, 2, 6), lower.setValue(dimensionalflux.common.block.TeslaBroadcasterBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        var tesla = helper.getBlockEntity(new BlockPos(6, 1, 6), dimensionalflux.common.device.TileTeslaBroadcaster.class);
+        tesla.setOwnerUUID(player.getUUID());
+        tesla.getTransferHandler().setLimit(10_000);
+        helper.assertTrue(tesla.connect(own), "Broadcaster did not link");
+        tesla.applySettings(setting(DimensionalConstants.BACKUP_NETWORK, backup.getNetworkID()));
+        long start = helper.getTick();
+        long[] last = {-1};
+        List<Long> totals = new java.util.ArrayList<>();
+        helper.onEachTick(() -> {
+            long tick = helper.getTick() - start, now = a.getAmountAsLong() + b.getAmountAsLong();
+            if (last[0] >= 0 && tick > 40 && tick <= 80) totals.add(now - last[0]);
+            last[0] = now;
+        });
+        helper.runAfterDelay(85, () -> {
+            DimensionalFlux.LOGGER.info("VALIDATION tesla backup: {} state={}", totals, tesla.getBackupState());
+            helper.assertTrue(totals.stream().allMatch(v -> v == 600), "The backup did not complete the Tesla demand every tick: " + totals);
+            helper.assertTrue(tesla.getNetwork() == own, "The broadcaster left its own network");
+            helper.assertTrue(tesla.getBackupState() == dimensionalflux.common.device.TileDimensionalDevice.BACKUP_SHARED,
+                    "The broadcaster does not show Shared");
+            releaseMachines(helper);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * The Name field on the Home screen of a Receiver mounted on a machine renames the machine, not the Receiver: the
+     * connections list shows the new machine name and the Receiver keeps its own name.
+     */
+    private static void homeMachineName(GameTestHelper helper) {
+        var player = tester(helper, "PortHomeName");
+        var network = DimensionalNetworkData.getInstance().createNetwork(player, "Names", 0x6444BA, SecurityLevel.PUBLIC, "");
+        machine(helper, new BlockPos(6, 2, 2), 0, 1000, 0);
+        var receiver = connector(helper, new BlockPos(5, 2, 2), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
+                TileDimensionalReceiver.class, player, network);
+        receiver.applySettings(setting(DimensionalConstants.CUSTOM_NAME, "Old"));
+        var tag = new net.minecraft.nbt.CompoundTag();
+        tag.putString(dimensionalflux.common.device.TileDimensionalDevice.MACHINE_NAME_KEY, " Forno ");
+        tag.putString(DimensionalConstants.CUSTOM_NAME, "");
+        receiver.applySettings(tag);
+        var machines = receiver.attachedMachines();
+        helper.assertTrue(machines.size() == 1 && machines.getFirst().customName().equals("Forno"),
+                "The machine was not renamed from Home: " + machines);
+        helper.assertTrue(receiver.getCustomName().isEmpty(), "The Receiver did not keep its own name");
+        releaseMachines(helper);
+        helper.succeed();
+    }
+
+    /**
+     * A neighbor pulls from a Receiver through its base only: the first pull starts the demand, later pulls get
+     * what they ask for every tick, other faces and queries without a side get nothing, and once the pulls stop the
+     * Receiver keeps at most one tick of energy.
+     */
+    private static void receiverPull(GameTestHelper helper) {
+        var player = tester(helper, "PortPull");
+        var network = DimensionalNetworkData.getInstance().createNetwork(player, "Pull", 0x33AA88, SecurityLevel.PUBLIC, "");
+        machine(helper, new BlockPos(1, 2, 2), 10_000_000, 0, 100_000);
+        connector(helper, new BlockPos(2, 2, 2), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, network);
+        helper.setBlock(new BlockPos(6, 2, 2), Blocks.STONE);
+        var receiver = connector(helper, new BlockPos(5, 2, 2), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
+                TileDimensionalReceiver.class, player, network);
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(5, 2, 2));
+        long[] pulled = new long[2];
+        for (int tick = 5; tick <= 40; tick++) {
+            int t = tick;
+            helper.runAfterDelay(tick, () -> {
+                var base = level.getCapability(Capabilities.Energy.BLOCK, at, Direction.EAST);
+                helper.assertTrue(base != null, "The Receiver base exposes no energy");
+                helper.assertTrue(level.getCapability(Capabilities.Energy.BLOCK, at, Direction.WEST) == null,
+                        "A face other than the base exposes energy");
+                helper.assertTrue(level.getCapability(Capabilities.Energy.BLOCK, at, Direction.UP) == null,
+                        "The top exposes energy");
+                helper.assertTrue(level.getCapability(Capabilities.Energy.BLOCK, at, null) == null,
+                        "A query without a side got energy");
+                helper.assertTrue(MachineEnergy.insert(base, 1000, false) == 0, "The Receiver accepted energy");
+                long got = MachineEnergy.extract(base, 500, false);
+                if (t >= 20) {
+                    helper.assertTrue(got == 500, "A steady pull got " + got + " instead of 500 FE");
+                    pulled[1] += got;
+                }
+                pulled[0] += got;
+            });
+        }
+        helper.runAfterDelay(80, () -> {
+            helper.assertTrue(pulled[1] == 500L * 21, "Steady pulls got " + pulled[1] + " FE");
+            helper.assertTrue(receiver.getTransferBuffer() <= 500,
+                    "The Receiver kept " + receiver.getTransferBuffer() + " FE after the pulls stopped");
+            releaseMachines(helper);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A puller that asks for everything it could ever move (as Logistics Network nodes do) but whose destination
+     * takes 3,000,000 FE a tick, on a Receiver that ignores its limit: the Receiver settles above the 1,000,000 FE
+     * ceiling at what is really taken, and the source gives only that, so no energy is pulled out and thrown away.
+     */
+    private static void greedyPull(GameTestHelper helper) {
+        var player = tester(helper, "PortGreedy");
+        var network = DimensionalNetworkData.getInstance().createNetwork(player, "Greedy", 0xAA33AA, SecurityLevel.PUBLIC, "");
+        var source = machine(helper, new BlockPos(1, 2, 2), Integer.MAX_VALUE, 0, Integer.MAX_VALUE);
+        var emitter = connector(helper, new BlockPos(2, 2, 2), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST,
+                TileDimensionalEmitter.class, player, network);
+        emitter.applySettings(setting(DimensionalConstants.DISABLE_LIMIT, true));
+        helper.setBlock(new BlockPos(6, 2, 2), Blocks.STONE);
+        var receiver = connector(helper, new BlockPos(5, 2, 2), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
+                TileDimensionalReceiver.class, player, network);
+        receiver.applySettings(setting(DimensionalConstants.DISABLE_LIMIT, true));
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(5, 2, 2));
+        long[] pulled = new long[1];
+        for (int tick = 4; tick <= 100; tick++) {
+            int t = tick;
+            helper.runAfterDelay(tick, () -> {
+                var base = level.getCapability(Capabilities.Energy.BLOCK, at, Direction.EAST);
+                MachineEnergy.extract(base, Integer.MAX_VALUE, true);
+                long moved = MachineEnergy.extract(base, 3_000_000, false);
+                pulled[0] += moved;
+                if (t >= 60) {
+                    helper.assertTrue(moved == 3_000_000, "A steady greedy pull got " + moved + " FE on tick " + t);
+                    helper.assertTrue(emitter.getTransferBuffer() <= 1_000_000,
+                            "The Emitter holds " + emitter.getTransferBuffer() + " FE");
+                }
+            });
+        }
+        helper.runAfterDelay(101, () -> {
+            long given = Integer.MAX_VALUE - source.getAmountAsLong();
+            long inFlight = given - pulled[0];
+            helper.assertTrue(inFlight <= 12_000_000, "The source gave " + inFlight + " FE more than was pulled");
+            releaseMachines(helper);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A puller that comes only every other tick, on a network with a battery, still finds its full amount each time:
+     * the energy a Receiver holds for its pullers is not moved into the battery as an idle reserve.
+     */
+    private static void steadyPull(GameTestHelper helper) {
+        var player = tester(helper, "PortSteady");
+        var network = DimensionalNetworkData.getInstance().createNetwork(player, "Steady", 0x33AAAA, SecurityLevel.PUBLIC, "");
+        machine(helper, new BlockPos(1, 2, 2), 100_000_000, 0, 1_000_000);
+        connector(helper, new BlockPos(2, 2, 2), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, network);
+        helper.setBlock(new BlockPos(1, 2, 4), RegistryBlocks.DIMENSIONAL_BATTERY.get());
+        var battery = helper.getBlockEntity(new BlockPos(1, 2, 4), TileDimensionalBattery.class);
+        battery.setOwnerUUID(player.getUUID());
+        helper.assertTrue(battery.connect(network), "The battery did not link");
+        helper.setBlock(new BlockPos(6, 2, 2), Blocks.STONE);
+        connector(helper, new BlockPos(5, 2, 2), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST, TileDimensionalReceiver.class, player, network);
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(5, 2, 2));
+        long[] got = new long[2];
+        for (int tick = 4; tick <= 80; tick += 2) {
+            int t = tick;
+            helper.runAfterDelay(tick, () -> {
+                long moved = MachineEnergy.extract(level.getCapability(Capabilities.Energy.BLOCK, at, Direction.EAST), 400_000, false);
+                if (t >= 30) {
+                    got[0] += moved;
+                    got[1]++;
+                    helper.assertTrue(moved == 400_000, "A pull every other tick got " + moved + " FE on tick " + t);
+                }
+            });
+        }
+        helper.runAfterDelay(82, () -> {
+            releaseMachines(helper);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Batteries of one priority work as one battery: three empty ones charged with 30,000 FE/t take 10,000 FE/t
+     * each, and three full ones limited to 70,000 FE/t feed a 210,000 FE/t machine together, 70,000 FE/t each.
+     */
+    private static void batteryPool(GameTestHelper helper) {
+        var player = tester(helper, "PortPool");
+        var data = DimensionalNetworkData.getInstance();
+        var draining = data.createNetwork(player, "PoolOut", 0x33AA33, SecurityLevel.PUBLIC, "");
+        var charging = data.createNetwork(player, "PoolIn", 0xAA33AA, SecurityLevel.PUBLIC, "");
+        var full = new TileDimensionalBattery[3];
+        var empty = new TileDimensionalBattery[3];
+        for (int i = 0; i < 3; i++) {
+            full[i] = pooledBattery(helper, new BlockPos(1 + i, 2, 1), player, draining);
+            full[i].fillUp();
+            full[i].applySettings(setting(DimensionalConstants.LIMIT, 70_000L));
+            empty[i] = pooledBattery(helper, new BlockPos(4 + i, 2, 4), player, charging);
+        }
+        var sink = machine(helper, new BlockPos(6, 2, 1), 0, 210_000, 0);
+        var receiver = connector(helper, new BlockPos(5, 2, 1), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
+                TileDimensionalReceiver.class, player, draining);
+        receiver.applySettings(setting(DimensionalConstants.DISABLE_LIMIT, true));
+        machine(helper, new BlockPos(1, 2, 4), 100_000_000, 0, 30_000);
+        connector(helper, new BlockPos(2, 2, 4), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, charging);
+        long[] start = new long[1];
+        helper.runAfterDelay(30, () -> start[0] = sink.getAmountAsLong());
+        helper.runAfterDelay(40, () -> {
+            for (int i = 0; i < 3; i++) {
+                helper.assertTrue(full[i].getTransferChange() == -70_000,
+                        "Pooled battery " + i + " gave " + -full[i].getTransferChange() + " FE/t instead of 70,000");
+                helper.assertTrue(empty[i].getTransferChange() == 10_000,
+                        "Pooled battery " + i + " took " + empty[i].getTransferChange() + " FE/t instead of 10,000");
+                helper.assertTrue(full[i].getTransferBuffer() == full[0].getTransferBuffer()
+                        && empty[i].getTransferBuffer() == empty[0].getTransferBuffer(), "Pooled battery levels drifted apart");
+            }
+            long fed = sink.getAmountAsLong() - start[0];
+            helper.assertTrue(fed == 2_100_000, "The pool fed " + fed + " FE in 10 ticks instead of 2,100,000");
+            releaseMachines(helper);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A puller that takes energy only every third tick, as a Logistics Network node backing off does, asking for
+     * 10,000 FE each time: the pull demand reaches it within a few pulls (growing up to four times what was taken),
+     * and the transfer the screens show is the one-second average, about -3,333 FE/t, instead of 0 or -10,000.
+     */
+    private static void spacedPull(GameTestHelper helper) {
+        var player = tester(helper, "PortSpaced");
+        var network = DimensionalNetworkData.getInstance().createNetwork(player, "Spaced", 0x3388AA, SecurityLevel.PUBLIC, "");
+        machine(helper, new BlockPos(1, 2, 2), 100_000_000, 0, 100_000);
+        connector(helper, new BlockPos(2, 2, 2), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, network);
+        helper.setBlock(new BlockPos(6, 2, 2), Blocks.STONE);
+        var receiver = connector(helper, new BlockPos(5, 2, 2), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
+                TileDimensionalReceiver.class, player, network);
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(5, 2, 2));
+        long start = helper.getTick();
+        long[] firstFull = {-1};
+        long[] firstPull = {-1};
+        long[] shown = {Long.MAX_VALUE, Long.MIN_VALUE};
+        helper.onEachTick(() -> {
+            long t = helper.getTick() - start;
+            if (t % 3 == 0) {
+                long got = MachineEnergy.extract(level.getCapability(Capabilities.Energy.BLOCK, at, Direction.EAST), 10_000, false);
+                if (got > 0 && firstPull[0] < 0) firstPull[0] = t;
+                if (got >= 10_000 && firstFull[0] < 0) firstFull[0] = t;
+            }
+            if (t >= 50 && t < 80) {
+                long display = receiver.getTransferHandler().getDisplayChange();
+                shown[0] = Math.min(shown[0], display);
+                shown[1] = Math.max(shown[1], display);
+            }
+        });
+        helper.runAfterDelay(82, () -> {
+            releaseMachines(helper);
+            DimensionalFlux.LOGGER.info("VALIDATION spaced pull: first pull {} full {} shown {}..{}", firstPull[0], firstFull[0], shown[0], shown[1]);
+            helper.assertTrue(firstPull[0] >= 0 && firstFull[0] >= 0 && firstFull[0] - firstPull[0] <= 9,
+                    "Full rate came " + (firstFull[0] - firstPull[0]) + " ticks after the first pull, expected at most 9");
+            helper.assertTrue(shown[0] >= -3_700 && shown[1] <= -3_000,
+                    "The shown transfer moved between " + shown[0] + " and " + shown[1] + " instead of about -3,333 FE/t");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * The wrench picks a device up with its network and settings: refused for a player who may not edit the network,
+     * both halves of a Tesla Broadcaster from its upper half, and the Configurator switches into wrench mode.
+     */
+    private static void wrenchPickup(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = tester(helper, "PortWrenchOwner");
+        var stranger = tester(helper, "PortWrenchStranger");
+        var network = DimensionalNetworkData.getInstance().createNetwork(owner, "Wrench", 0xAA8833, SecurityLevel.PRIVATE, "");
+        var receiver = connector(helper, new BlockPos(2, 2, 2), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
+                TileDimensionalReceiver.class, owner, network);
+        receiver.applySettings(setting(DimensionalConstants.PRIORITY, 42));
+        BlockPos at = helper.absolutePos(new BlockPos(2, 2, 2));
+        helper.assertTrue(!dimensionalflux.common.item.WrenchPickup.pickUp((net.minecraft.server.level.ServerPlayer) stranger, level, at),
+                "A player outside the network picked the Receiver up");
+        helper.assertTrue(level.getBlockEntity(at) instanceof TileDimensionalReceiver, "A refused pickup removed the Receiver");
+        helper.assertTrue(dimensionalflux.common.item.WrenchPickup.pickUp((net.minecraft.server.level.ServerPlayer) owner, level, at),
+                "The owner could not pick the Receiver up");
+        helper.assertTrue(level.getBlockState(at).isAir(), "The picked-up Receiver is still in the world");
+        ItemStack item = ItemStack.EMPTY;
+        for (int i = 0; i < owner.getInventory().getContainerSize(); i++) {
+            if (owner.getInventory().getItem(i).is(RegistryBlocks.DIMENSIONAL_RECEIVER.get().asItem())) item = owner.getInventory().getItem(i);
+        }
+        var config = item.get(dimensionalflux.api.DimensionalDataComponents.DIMENSIONAL_CONFIG);
+        helper.assertTrue(config != null && config.networkId() == network.getNetworkID() && config.priority().orElse(0) == 42,
+                "The picked-up Receiver lost its network or priority: " + config);
+        // a Tesla Broadcaster, taken by its upper half
+        BlockPos tesla = new BlockPos(4, 2, 4);
+        var lower = RegistryBlocks.TESLA_BROADCASTER.get().defaultBlockState();
+        helper.setBlock(tesla, lower);
+        helper.setBlock(tesla.above(), lower.setValue(dimensionalflux.common.block.TeslaBroadcasterBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        helper.getBlockEntity(tesla, dimensionalflux.common.device.TileTeslaBroadcaster.class).setOwnerUUID(owner.getUUID());
+        helper.assertTrue(dimensionalflux.common.item.WrenchPickup.pickUp((net.minecraft.server.level.ServerPlayer) owner, level,
+                helper.absolutePos(tesla.above())), "The Tesla Broadcaster could not be picked up by its upper half");
+        helper.assertTrue(level.getBlockState(helper.absolutePos(tesla)).isAir() && level.getBlockState(helper.absolutePos(tesla.above())).isAir(),
+                "A half of the Tesla Broadcaster stayed in the world");
+        helper.assertTrue(owner.getInventory().countItem(RegistryBlocks.TESLA_BROADCASTER.get().asItem()) == 1,
+                "The Tesla Broadcaster did not reach the inventory once");
+        // the Configurator switches to wrench mode and back
+        var wand = new ItemStack(dimensionalflux.register.RegistryItems.DIMENSIONAL_CONFIGURATOR.get());
+        dimensionalflux.common.item.ItemDimensionalConfigurator.toggleMode((net.minecraft.server.level.ServerPlayer) owner, wand);
+        helper.assertTrue(dimensionalflux.common.item.ItemDimensionalConfigurator.isWrench(wand), "The Configurator did not enter wrench mode");
+        dimensionalflux.common.item.ItemDimensionalConfigurator.toggleMode((net.minecraft.server.level.ServerPlayer) owner, wand);
+        helper.assertTrue(!dimensionalflux.common.item.ItemDimensionalConfigurator.isWrench(wand), "The Configurator did not leave wrench mode");
+        helper.succeed();
+    }
+
+    /**
+     * With the online rule of chunk loading, a network whose owner and members are all offline may not hold chunks,
+     * while the Load Chunk switch of its device keeps its value; without the rule it may. Network membership counts
+     * the owner and listed members, not anyone a public network lets in.
+     */
+    private static void chunkOnlineRule(GameTestHelper helper) {
+        var player = tester(helper, "PortChunkRule");
+        var network = DimensionalNetworkData.getInstance().createNetwork(player, "ChunkRule", 0x55AA55, SecurityLevel.PUBLIC, "");
+        var device = connector(helper, new BlockPos(2, 2, 2), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
+                TileDimensionalReceiver.class, player, network);
+        var server = helper.getLevel().getServer();
+        var before = dimensionalflux.DimensionalConfig.overrides();
+        try {
+            helper.assertTrue(network.hasMember(player), "The owner is not a member of the network");
+            helper.assertTrue(!network.hasMember(tester(helper, "PortStranger")), "A stranger counts as a member of a public network");
+            helper.assertTrue(dimensionalflux.common.level.DimensionalChunkLoading.mayLoad(server, network),
+                    "Without the online rule a network may not hold its chunks");
+            var rule = new java.util.HashMap<String, Object>(before);
+            rule.put("general.chunkLoadingOnlyOnline", true);
+            dimensionalflux.DimensionalConfig.setOverrides(rule);
+            device.applySettings(setting(DimensionalConstants.FORCED_LOADING, true));
+            helper.assertTrue(device.isForcedLoading(), "The Load Chunk switch lost its value under the online rule");
+            // the switch is saved with the block and with the network's copy of an unloaded device, so released
+            // chunks load again after a restart
+            helper.assertTrue(device.saveWithoutMetadata(helper.getLevel().registryAccess()).getBooleanOr("forced_loading", false),
+                    "The Load Chunk switch is not saved with the device");
+            var saved = dimensionalflux.common.connection.DeviceSnapshot.CODEC.encodeStart(
+                    net.minecraft.nbt.NbtOps.INSTANCE, device.snapshot().unloaded()).getOrThrow();
+            helper.assertTrue(dimensionalflux.common.connection.DeviceSnapshot.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, saved)
+                    .getOrThrow().forcedLoading(), "The network forgets the Load Chunk switch of an unloaded device");
+            helper.assertTrue(!dimensionalflux.common.level.DimensionalChunkLoading.mayLoad(server, network),
+                    "A network with nobody online may hold its chunks under the online rule");
+            dimensionalflux.common.level.DimensionalChunkLoading.refresh(server);
+            device.applySettings(setting(DimensionalConstants.FORCED_LOADING, false));
+        } finally {
+            dimensionalflux.DimensionalConfig.setOverrides(before);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Priority holds across dimensions and with a battery on the network: an Emitter in the Nether limited to
+     * 500 FE/t feeds a priority 700 Receiver in the Overworld, while a priority 0 Receiver in the Nether and a
+     * priority -10 battery in the Overworld get nothing; raising the Nether Receiver to 900 moves the supply to it.
+     */
+    private static void crossDimensionPriority(GameTestHelper helper) {
+        var player = tester(helper, "PortDimensions");
+        var network = DimensionalNetworkData.getInstance().createNetwork(player, "Dimensions", 0x3377AA, SecurityLevel.PUBLIC, "");
+        var nether = helper.getLevel().getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        helper.assertTrue(nether != null, "The test server has no Nether");
+        // a spot of the Nether near its center, held loaded the way a device with Load Chunk holds its chunk
+        BlockPos base = new BlockPos(2_000, 64, 2_000);
+        BlockPos farMachine = base.offset(4, 0, 0);
+        dimensionalflux.common.level.DimensionalChunkLoading.setLoaded(nether, base, true);
+        var farSink = new SimpleEnergyHandler(Integer.MAX_VALUE, 500, 0);
+        TileDimensionalReceiver[] far = new TileDimensionalReceiver[1];
+        // the high-priority Receiver and a low-priority battery in the Overworld
+        var nearSink = machine(helper, new BlockPos(5, 2, 2), 0, 500, 0);
+        var near = connector(helper, new BlockPos(4, 2, 2), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
+                TileDimensionalReceiver.class, player, network);
+        near.applySettings(setting(DimensionalConstants.PRIORITY, 700));
+        var battery = pooledBattery(helper, new BlockPos(1, 2, 1), player, network);
+        battery.applySettings(setting(DimensionalConstants.PRIORITY, -10));
+        Runnable cleanup = () -> {
+            EMITTERS.remove(farMachine);
+            EMITTERS.remove(base);
+            for (BlockPos p : BlockPos.betweenClosed(base.offset(-1, -1, -1), base.offset(4, 2, 1))) {
+                nether.setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
+            }
+            dimensionalflux.common.level.DimensionalChunkLoading.setLoaded(nether, base, false);
+            releaseMachines(helper);
+        };
+        // the test server does not load the entities of a Nether chunk in time for its block entities to tick, so
+        // the Nether devices bind to their machines here as their first tick would; the network cycle runs for
+        // every dimension from the server tick
+        long[] mark = new long[3];
+        long[] start = {-1};
+        helper.onEachTick(() -> {
+            long now = helper.getTick();
+            if (start[0] < 0) {
+                if (now < 10) return;
+                start[0] = now;
+                for (BlockPos p : BlockPos.betweenClosed(base.offset(-1, -1, -1), base.offset(4, 2, 1))) {
+                    nether.setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
+                }
+                // source in the Nether: a generator with plenty of energy under an Emitter limited to 500 FE/t
+                EMITTERS.put(base, new SimpleEnergyHandler(Integer.MAX_VALUE, 0, 100_000, 1_000_000_000));
+                nether.setBlockAndUpdate(base, Blocks.FURNACE.defaultBlockState());
+                nether.setBlockAndUpdate(base.east(), mounted(RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST));
+                var emitter = (TileDimensionalEmitter) nether.getBlockEntity(base.east());
+                emitter.setOwnerUUID(player.getUUID());
+                emitter.getTransferHandler().setLimit(500);
+                helper.assertTrue(emitter.connect(network), "The Nether Emitter did not link");
+                emitter.refreshMountingSide();
+                // the low-priority Receiver in the Nether, on a machine that accepts 500 FE/t
+                EMITTERS.put(farMachine, farSink);
+                nether.setBlockAndUpdate(farMachine, Blocks.FURNACE.defaultBlockState());
+                nether.setBlockAndUpdate(farMachine.west(), mounted(RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST));
+                far[0] = (TileDimensionalReceiver) nether.getBlockEntity(farMachine.west());
+                far[0].setOwnerUUID(player.getUUID());
+                helper.assertTrue(far[0].connect(network), "The Nether Receiver did not link");
+                far[0].refreshMountingSide();
+                return;
+            }
+            long t = now - start[0];
+            if (t == 40 || t == 180) {
+                mark[0] = nearSink.getAmountAsLong();
+                mark[1] = farSink.getAmountAsLong();
+                mark[2] = battery.getTransferBuffer();
+            } else if (t == 140) {
+                long nearGot = nearSink.getAmountAsLong() - mark[0];
+                long farGot = farSink.getAmountAsLong() - mark[1];
+                long stored = battery.getTransferBuffer() - mark[2];
+                DimensionalFlux.LOGGER.info("VALIDATION cross-dimension priority: overworld={} nether={} battery={}", nearGot, farGot, stored);
+                if (nearGot < 500L * 95 || farGot * 20 > nearGot + farGot || stored * 20 > nearGot + farGot) {
+                    cleanup.run();
+                    helper.fail("Priority across dimensions: Overworld 700 got " + nearGot + ", Nether 0 got " + farGot
+                            + ", battery -10 stored " + stored);
+                }
+                // as from the screen: the setting also reorders the network
+                far[0].applySettings(setting(DimensionalConstants.PRIORITY, 900));
+            } else if (t == 280) {
+                long nearGot = nearSink.getAmountAsLong() - mark[0];
+                long farGot = farSink.getAmountAsLong() - mark[1];
+                DimensionalFlux.LOGGER.info("VALIDATION cross-dimension priority swapped: overworld={} nether={}", nearGot, farGot);
+                cleanup.run();
+                helper.assertTrue(farGot >= 500L * 95, "The priority 900 Receiver in the Nether got only " + farGot + " FE in 100 ticks");
+                helper.assertTrue(nearGot * 20 <= nearGot + farGot, "The priority 700 Receiver still got " + nearGot + " FE");
+                helper.succeed();
+            }
+        });
+    }
+
+    /**
+     * A battery draining at a steady 500 FE/t: the time left matches the stored energy over that drain and counts
+     * down one second per second.
+     */
+    private static void reserveEstimate(GameTestHelper helper) {
+        var player = tester(helper, "PortReserve");
+        var network = DimensionalNetworkData.getInstance().createNetwork(player, "Reserve", 0xAA7733, SecurityLevel.PUBLIC, "");
+        var battery = pooledBattery(helper, new BlockPos(1, 2, 1), player, network);
+        battery.fillUp();
+        machine(helper, new BlockPos(6, 2, 1), 0, 500, 0);
+        connector(helper, new BlockPos(5, 2, 1), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
+                TileDimensionalReceiver.class, player, network);
+        var stats = network.getStatistics();
+        long[] first = new long[1];
+        helper.runAfterDelay(30 * 20 + 10, () -> {
+            helper.assertTrue(stats.deficit, "A battery-only network shows no deficit");
+            long stored = stats.totalEnergy + stats.totalBuffer;
+            long expected = (stored + 9_999) / 10_000;
+            helper.assertTrue(Math.abs(stats.reserveSeconds - expected) <= 2,
+                    "Reserve shows " + stats.reserveSeconds + " s, expected about " + expected + " s");
+            first[0] = stats.reserveSeconds;
+        });
+        helper.runAfterDelay(40 * 20 + 10, () -> {
+            long fell = first[0] - stats.reserveSeconds;
+            helper.assertTrue(fell >= 9 && fell <= 11, "In 10 s the reserve time fell by " + fell + " s");
+            releaseMachines(helper);
+            helper.succeed();
+        });
+    }
+
+    private static TileDimensionalBattery pooledBattery(GameTestHelper helper, BlockPos pos,
+            net.minecraft.world.entity.player.Player owner, dimensionalflux.common.connection.DimensionalNetwork network) {
+        helper.setBlock(pos, RegistryBlocks.DIMENSIONAL_BATTERY.get());
+        var battery = helper.getBlockEntity(pos, TileDimensionalBattery.class);
+        battery.setOwnerUUID(owner.getUUID());
+        helper.assertTrue(battery.connect(network), "A battery did not link");
+        return battery;
+    }
+
+    /**
+     * A Receiver of network A mounted base to base on an Emitter of network B carries A's energy into B, where a
+     * Receiver delivers it; on the same network the pair moves nothing.
+     */
+    private static void networkBridge(GameTestHelper helper) {
+        var player = tester(helper, "PortBridge");
+        var data = DimensionalNetworkData.getInstance();
+        var a = data.createNetwork(player, "BridgeA", 0xAA3333, SecurityLevel.PUBLIC, "");
+        var b = data.createNetwork(player, "BridgeB", 0x3333AA, SecurityLevel.PUBLIC, "");
+        machine(helper, new BlockPos(1, 2, 1), 10_000_000, 0, 1000);
+        connector(helper, new BlockPos(2, 2, 1), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, a);
+        var bridgeIn = connector(helper, new BlockPos(4, 2, 1), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST,
+                TileDimensionalEmitter.class, player, b);
+        var bridgeOut = connector(helper, new BlockPos(3, 2, 1), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
+                TileDimensionalReceiver.class, player, a);
+        var sink = machine(helper, new BlockPos(6, 2, 1), 0, Integer.MAX_VALUE, 0);
+        connector(helper, new BlockPos(5, 2, 1), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST, TileDimensionalReceiver.class, player, b);
+        helper.runAfterDelay(40, () -> {
+            helper.assertTrue(bridgeOut.getBridgeState() == TileDimensionalReceiver.BRIDGE_OPEN, "The bridge is paused");
+            helper.assertTrue(sink.getAmountAsLong() > 0, "Energy from network A did not reach network B");
+            helper.assertTrue(bridgeIn.getTransferBuffer() <= 1_000_000, "The bridge Emitter stores energy");
+            helper.assertTrue(bridgeIn.connect(a), "The bridge Emitter did not relink");
+        });
+        helper.runAfterDelay(60, () -> {
+            helper.assertTrue(bridgeOut.getBridgeState() == TileDimensionalReceiver.BRIDGE_SAME_NETWORK,
+                    "A pair on one network is not paused");
+        });
+        helper.runAfterDelay(80, () -> {
+            helper.assertTrue(bridgeOut.getTransferChange() == 0, "A pair on one network still moves energy");
+            releaseMachines(helper);
+            helper.succeed();
+        });
+    }
+
+    /** Bridges from A to B and from B to A form a loop and both pause; breaking one lets the other carry energy. */
+    private static void bridgeLoop(GameTestHelper helper) {
+        var player = tester(helper, "PortLoop");
+        var data = DimensionalNetworkData.getInstance();
+        var a = data.createNetwork(player, "LoopA", 0xAA3333, SecurityLevel.PUBLIC, "");
+        var b = data.createNetwork(player, "LoopB", 0x3333AA, SecurityLevel.PUBLIC, "");
+        machine(helper, new BlockPos(1, 2, 1), 10_000_000, 0, 1000);
+        connector(helper, new BlockPos(2, 2, 1), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, a);
+        connector(helper, new BlockPos(4, 2, 1), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, b);
+        var forward = connector(helper, new BlockPos(3, 2, 1), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
+                TileDimensionalReceiver.class, player, a);
+        connector(helper, new BlockPos(4, 2, 3), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, a);
+        var back = connector(helper, new BlockPos(3, 2, 3), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
+                TileDimensionalReceiver.class, player, b);
+        helper.runAfterDelay(50, () -> {
+            helper.assertTrue(forward.getBridgeState() == TileDimensionalReceiver.BRIDGE_LOOP
+                    && back.getBridgeState() == TileDimensionalReceiver.BRIDGE_LOOP, "A loop of bridges is not paused");
+            helper.assertTrue(forward.getTransferChange() == 0 && back.getTransferChange() == 0, "A paused bridge moves energy");
+            helper.setBlock(new BlockPos(3, 2, 3), Blocks.AIR);
+        });
+        helper.runAfterDelay(100, () -> {
+            helper.assertTrue(forward.getBridgeState() == TileDimensionalReceiver.BRIDGE_OPEN, "The bridge stayed paused after the loop broke");
+            releaseMachines(helper);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A Tesla Broadcaster feeding a machine whose input is capped per game tick (a Bigger Reactors Rework battery,
+     * 300,000 FE/t with one cell) delivers the same amount every tick: the area scan, which runs while the input is
+     * still full from the last delivery, keeps the machine as a target. The broadcaster's own limit caps the delivery.
+     * Registered only when Bigger Reactors Rework is present.
+     */
+    private static void teslaPerTickInput(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "PortTeslaTick"));
+        var owner = new ServerPlayerRef(player.getUUID());
+        var network = DimensionalNetworkData.getInstance().createNetwork(player, "Tesla tick", 0x6444BA, SecurityLevel.PUBLIC, "");
+        helper.setBlock(new BlockPos(1, 1, 1), RegistryBlocks.CREATIVE_DIMENSIONAL_BATTERY.get());
+        device(helper, new BlockPos(2, 1, 1), RegistryBlocks.DIMENSIONAL_EMITTER.get(), TileDimensionalEmitter.class, network, owner, 0, Long.MAX_VALUE / 4);
+        java.util.function.Function<String, net.minecraft.world.level.block.Block> brr = name ->
+                net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("biggerreactorsrework", name));
+        for (int x = 3; x <= 5; x++) for (int y = 1; y <= 3; y++) for (int z = 2; z <= 4; z++)
+            helper.setBlock(new BlockPos(x, y, z), brr.apply(x == 4 && y == 2 && z == 3 ? "battery_cell" : "battery_casing"));
+        helper.setBlock(new BlockPos(3, 2, 3), brr.apply("battery_terminal"));
+        BlockPos port = new BlockPos(4, 2, 4);
+        helper.setBlock(port, brr.apply("battery_energy_port"));
+        // a battery needs two energy ports; both start as inputs
+        helper.setBlock(new BlockPos(4, 2, 2), brr.apply("battery_energy_port"));
+        var lower = RegistryBlocks.TESLA_BROADCASTER.get().defaultBlockState();
+        helper.setBlock(new BlockPos(6, 1, 6), lower);
+        helper.setBlock(new BlockPos(6, 2, 6), lower.setValue(dimensionalflux.common.block.TeslaBroadcasterBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        var tesla = helper.getBlockEntity(new BlockPos(6, 1, 6), dimensionalflux.common.device.TileTeslaBroadcaster.class);
+        tesla.setOwnerUUID(owner.uuid());
+        tesla.getTransferHandler().setLimit(800_000);
+        helper.assertTrue(tesla.connect(network), "Broadcaster did not link");
+        java.util.function.LongSupplier stored = () -> {
+            var handler = level.getCapability(Capabilities.Energy.BLOCK, helper.absolutePos(port), Direction.SOUTH);
+            return handler == null ? -1 : handler.getAmountAsLong();
+        };
+        long[] last = {-1};
+        List<Long> fast = new java.util.ArrayList<>(), capped = new java.util.ArrayList<>();
+        long start = helper.getTick();
+        helper.onEachTick(() -> {
+            long now = stored.getAsLong();
+            long tick = helper.getTick() - start;
+            if (last[0] >= 0 && now >= 0) {
+                if (tick > 60 && tick <= 100) fast.add(now - last[0]);
+                if (tick > 140 && tick <= 180) capped.add(now - last[0]);
+            }
+            last[0] = now;
+            if (tick == 110) tesla.getTransferHandler().setLimit(80_000);
+        });
+        helper.runAfterDelay(185, () -> {
+            DimensionalFlux.LOGGER.info("VALIDATION tesla per-tick input: limit 800000 {} | limit 80000 {}", fast, capped);
+            helper.assertTrue(fast.size() >= 30 && fast.stream().allMatch(v -> v == 300_000),
+                    "The battery did not take a steady 300,000 FE every tick: " + fast);
+            helper.assertTrue(capped.size() >= 30 && capped.stream().allMatch(v -> v == 80_000),
+                    "The Tesla limit of 80,000 FE/t was not a steady cap: " + capped);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A Logistics Network node attached to a Receiver encloses it: while the node is there every face can be pulled
+     * from, and an Emitter with a node takes energy in on every face; without it only the base works. Needs the
+     * Logistics Networks mod on the test server.
+     */
+    private static void logisticsNode(GameTestHelper helper) {
+        var player = tester(helper, "PortNode");
+        var network = DimensionalNetworkData.getInstance().createNetwork(player, "Node", 0x88AA33, SecurityLevel.PUBLIC, "");
+        machine(helper, new BlockPos(1, 2, 2), 10_000_000, 0, 100_000);
+        connector(helper, new BlockPos(2, 2, 2), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, network);
+        helper.setBlock(new BlockPos(6, 2, 2), Blocks.STONE);
+        connector(helper, new BlockPos(5, 2, 2), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST, TileDimensionalReceiver.class, player, network);
+        helper.setBlock(new BlockPos(3, 2, 4), Blocks.STONE);
+        connector(helper, new BlockPos(4, 2, 4), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, network);
+        var level = helper.getLevel();
+        BlockPos receiverAt = helper.absolutePos(new BlockPos(5, 2, 2));
+        BlockPos emitterAt = helper.absolutePos(new BlockPos(4, 2, 4));
+        helper.assertTrue(level.getCapability(Capabilities.Energy.BLOCK, receiverAt, Direction.UP) == null,
+                "A Receiver without a node exposes its top");
+        var nodes = new java.util.ArrayList<net.minecraft.world.entity.Entity>();
+        for (BlockPos at : List.of(receiverAt, emitterAt)) {
+            var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
+                    .getValue(Identifier.fromNamespaceAndPath("logisticsnetworks", "logistics_node"));
+            var node = type.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+            helper.assertTrue(node != null, "The Logistics Network node could not be created");
+            try {
+                node.getClass().getMethod("setAttachedPos", BlockPos.class).invoke(node, at);
+                node.getClass().getMethod("setValid", boolean.class).invoke(node, true);
+            } catch (ReflectiveOperationException e) {
+                helper.fail("The node API changed: " + e);
+            }
+            node.setPos(net.minecraft.world.phys.Vec3.atBottomCenterOf(at));
+            helper.assertTrue(level.addFreshEntity(node), "The node was not added to the level");
+            nodes.add(node);
+        }
+        var receiverDevice = helper.getBlockEntity(new BlockPos(5, 2, 2), TileDimensionalReceiver.class);
+        helper.runAfterDelay(29, () -> {
+            var node = nodes.get(0);
+            var found = level.getEntities((net.minecraft.world.entity.Entity) null,
+                    new net.minecraft.world.phys.AABB(receiverAt).inflate(1), e -> true);
+            helper.assertTrue(receiverDevice.isWrappedByNode(), "The Receiver did not see its node: alive=" + node.isAlive()
+                    + " added=" + node.isAddedToLevel() + " pos=" + node.position() + " block=" + node.blockPosition()
+                    + " receiver=" + receiverAt + " box=" + node.getBoundingBox() + " found=" + found);
+        });
+        long[] pulled = new long[1];
+        for (int tick = 30; tick <= 50; tick++) {
+            helper.runAfterDelay(tick, () -> {
+                helper.assertTrue(nodes.stream().allMatch(net.minecraft.world.entity.Entity::isAlive), "A node was removed");
+                for (Direction side : Direction.values()) {
+                    helper.assertTrue(level.getCapability(Capabilities.Energy.BLOCK, receiverAt, side) != null,
+                            "The Receiver with a node hides its " + side + " face");
+                    helper.assertTrue(level.getCapability(Capabilities.Energy.BLOCK, emitterAt, side) != null,
+                            "The Emitter with a node hides its " + side + " face");
+                }
+                pulled[0] += MachineEnergy.extract(level.getCapability(Capabilities.Energy.BLOCK, receiverAt, Direction.UP), 300, false);
+            });
+        }
+        helper.runAfterDelay(52, () -> {
+            helper.assertTrue(pulled[0] >= 300L * 15, "The node pulled only " + pulled[0] + " FE through the top");
+            nodes.forEach(n -> n.discard());
+        });
+        helper.runAfterDelay(80, () -> {
+            helper.assertTrue(level.getCapability(Capabilities.Energy.BLOCK, receiverAt, Direction.UP) == null,
+                    "The Receiver still exposes its top after the node left");
+            helper.assertTrue(level.getCapability(Capabilities.Energy.BLOCK, receiverAt, Direction.EAST) != null,
+                    "The Receiver base closed");
             releaseMachines(helper);
             helper.succeed();
         });
@@ -514,8 +1330,12 @@ final class DimensionalFluxGameTests {
         // a real player gets its slots when it joins; a test player builds them here
         curios.get().reset();
         var ring = curios.get().getStacksHandler("ring");
+        //? if >=26.3 {
+        /*helper.assertTrue(ring.isPresent(), "The player has no ring slot; slots: " + curios.get().getCurios().keySet());
+        *///?} else {
         helper.assertTrue(ring.isPresent(), "The player has no ring slot; slots: " + curios.get().getCurios().keySet()
                 + ", player slots: " + top.theillusivec4.curios.api.CuriosApi.getPlayerSlots(player).keySet());
+        //?}
         ring.get().getStacks().setStackInSlot(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK));
         long before = CURIO_BATTERY.getAmountAsLong();
         long simulated = dimensionalflux.common.integration.CuriosIntegration.charge(player, 5000, true);
@@ -881,8 +1701,13 @@ final class DimensionalFluxGameTests {
                 helper.assertTrue(has, "Biome " + biomeKey.identifier() + " does not generate " + id);
             }
         }
+        //? if >=26.3 {
+        /*var vein = level.registryAccess().lookupOrThrow(Registries.FEATURE)
+                .getOrThrow(ResourceKey.create(Registries.FEATURE, DimensionalFlux.location("dimensional_flux_shard_vein")));
+        *///?} else {
         var vein = level.registryAccess().lookupOrThrow(Registries.CONFIGURED_FEATURE)
                 .getOrThrow(ResourceKey.create(Registries.CONFIGURED_FEATURE, DimensionalFlux.location("dimensional_flux_shard_vein")));
+        //?}
         int[] counts = new int[2];
         var hosts = new net.minecraft.world.level.block.Block[]{Blocks.STONE, Blocks.DEEPSLATE};
         // stone ore forms from Y -16 to 16 and deepslate ore from Y -64 to 0, as in the world: test each at its height
@@ -972,6 +1797,10 @@ final class DimensionalFluxGameTests {
                 null, "dimensional_flux_shard", "dimensional_core",
                 null, "minecraft:copper_block", "dimensional_flux_shard",
                 "minecraft:copper_block", null, null});
+        var core = recipes.byKey(ResourceKey.create(Registries.RECIPE, DimensionalFlux.location("dimensional_core")));
+        helper.assertTrue(core.isPresent() && core.get().value() instanceof net.minecraft.world.item.crafting.ShapedRecipe shaped
+                && shaped.assemble(net.minecraft.world.item.crafting.CraftingInput.EMPTY).getCount() <= 1,
+                "The Dimensional Core recipe makes more than one core");
         expectGrid(helper, recipes, "tesla_broadcaster", new String[]{
                 "minecraft:copper_block", "minecraft:copper_block", "minecraft:copper_block",
                 "dimensional_receiver", "minecraft:redstone_block", "dimensional_emitter",
@@ -1287,7 +2116,7 @@ final class DimensionalFluxGameTests {
     }
 
     private static int TileTeslaBroadcaster_MAX_REACH() {
-        return dimensionalflux.common.device.TileTeslaBroadcaster.MAX_REACH;
+        return dimensionalflux.common.device.TileTeslaBroadcaster.maxReach();
     }
 
     /**

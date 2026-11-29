@@ -3,7 +3,7 @@ package dimensionalflux.client.gui.tab;
 import dimensionalflux.client.gui.SteelframePaint;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.player.Player;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import dimensionalflux.api.DimensionalConstants;
 import dimensionalflux.api.DimensionalTranslate;
 import dimensionalflux.api.gui.EnumNetworkColor;
@@ -22,6 +22,7 @@ import dimensionalflux.common.util.NetworkNames;
 import dimensionalflux.register.ClientMessages;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import java.util.EnumMap;
 import java.util.Locale;
 
@@ -50,6 +51,8 @@ public class GuiTabNetworkForm extends GuiTabCore {
     private static final SecurityLevel[] SECURITY_CHOICES = {SecurityLevel.PUBLIC, SecurityLevel.PRIVATE, SecurityLevel.ENCRYPTED};
 
     private final Purpose mPurpose;
+    @Nullable
+    private final Integer mTargetNetworkId;
     private final EnumMap<SecurityLevel, SimpleButton> mSecurityButtons = new EnumMap<>(SecurityLevel.class);
     private final ColorButton[] mSwatches = new ColorButton[EnumNetworkColor.VALUES.length];
     private SimpleButton mCustomColor;
@@ -69,8 +72,13 @@ public class GuiTabNetworkForm extends GuiTabCore {
     private int mShiftPresses;
 
     public GuiTabNetworkForm(@Nonnull DimensionalMenu menu, @Nonnull Player player, Purpose purpose) {
+        this(menu, player, purpose, null);
+    }
+
+    public GuiTabNetworkForm(@Nonnull DimensionalMenu menu, @Nonnull Player player, Purpose purpose, @Nullable Integer networkId) {
         super(menu, player);
         mPurpose = purpose;
+        mTargetNetworkId = networkId;
         if (purpose == Purpose.CREATE) {
             mSecurity = SecurityLevel.PRIVATE;
             mColor = EnumNetworkColor.WHITE.getRGB();
@@ -79,6 +87,16 @@ public class GuiTabNetworkForm extends GuiTabCore {
             mColor = getNetwork().getNetworkColor();
             mShareByDemand = getNetwork().isShareByDemand();
         }
+    }
+
+    @Override
+    public DimensionalNetwork getNetwork() {
+        return mTargetNetworkId == null ? super.getNetwork() : dimensionalflux.client.ClientCache.getNetwork(mTargetNetworkId);
+    }
+
+    @Override
+    public dimensionalflux.api.network.AccessLevel getAccessLevel() {
+        return getNetwork().getPlayerAccess(mPlayer);
     }
 
     @Override
@@ -97,11 +115,11 @@ public class GuiTabNetworkForm extends GuiTabCore {
     }
 
     private int left() {
-        return leftPos + INSET;
+        return contentLeft(INSET);
     }
 
     private int right() {
-        return leftPos + panelWidth() - INSET;
+        return contentRight(INSET);
     }
 
     /** Settings has nothing to show without a linked network. */
@@ -237,6 +255,12 @@ public class GuiTabNetworkForm extends GuiTabCore {
     // drawing
 
     @Override
+    @Nullable
+    protected EnumNavigationTab emptyStateTab() {
+        return hasForm() ? null : EnumNavigationTab.TAB_SELECTION;
+    }
+
+    @Override
     protected void drawForegroundLayer(GuiGraphicsExtractor gr, int mouseX, int mouseY, float deltaTicks) {
         if (hasForm() && mNetworkName != null) {
             drawLabels(gr);
@@ -244,7 +268,7 @@ public class GuiTabNetworkForm extends GuiTabCore {
         super.drawForegroundLayer(gr, mouseX, mouseY, deltaTicks);
         if (mPurpose == Purpose.EDIT) {
             if (!hasForm() || mDelete == null) {
-                renderNavigationPrompt(gr, DimensionalTranslate.ERROR_NO_SELECTED, EnumNavigationTab.TAB_SELECTION);
+                renderNavigationPrompt(gr, DimensionalTranslate.ERROR_NO_SELECTED, EnumNavigationTab.TAB_SELECTION, mouseX, mouseY);
             } else if (mDelete.isMouseHovered(mouseX, mouseY)) {
                 // what the button does, and while it is not armed, how to arm it
                 var lines = new java.util.ArrayList<net.minecraft.network.chat.Component>();
@@ -281,8 +305,8 @@ public class GuiTabNetworkForm extends GuiTabCore {
     @Override
     public void onButtonClicked(GuiButtonCore button, float mouseX, float mouseY, int mouseButton) {
         super.onButtonClicked(button, mouseX, mouseY, mouseButton);
-        if (button == mDistribution && (mouseButton == GLFW.GLFW_MOUSE_BUTTON_LEFT || mouseButton == GLFW.GLFW_MOUSE_BUTTON_RIGHT)) {
-            if (mouseButton == GLFW.GLFW_MOUSE_BUTTON_RIGHT) DfStyle.playClick();
+        if (button == mDistribution && (mouseButton == InputConstants.MOUSE_BUTTON_LEFT || mouseButton == InputConstants.MOUSE_BUTTON_RIGHT)) {
+            if (mouseButton == InputConstants.MOUSE_BUTTON_RIGHT) DfStyle.playClick();
             // two values: both clicks switch to the other one
             mShareByDemand = !mShareByDemand;
             updateSubmit();
@@ -291,13 +315,13 @@ public class GuiTabNetworkForm extends GuiTabCore {
         if (button instanceof ColorButton swatch) {
             // a right click also opens the picker, starting from that swatch
             applyCustomColor(swatch.mColor);
-            if (mouseButton == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+            if (mouseButton == InputConstants.MOUSE_BUTTON_RIGHT) {
                 DfStyle.playClick();
                 openColorPicker();
             }
             return;
         }
-        if (mouseButton != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (mouseButton != InputConstants.MOUSE_BUTTON_LEFT) {
             return;
         }
         if (button == mCustomColor) {
@@ -340,7 +364,7 @@ public class GuiTabNetworkForm extends GuiTabCore {
         if (mDelete != null) {
             // count the Shift key itself: its modifier bit is not reported on every platform, and a focused name
             // field must not block deleting
-            boolean shift = keyCode == GLFW.GLFW_KEY_LEFT_SHIFT || keyCode == GLFW.GLFW_KEY_RIGHT_SHIFT;
+            boolean shift = keyCode == InputConstants.KEY_LSHIFT || keyCode == InputConstants.KEY_RSHIFT;
             mShiftPresses = shift ? mShiftPresses + 1 : 0;
             mDelete.setClickable(mShiftPresses >= SHIFTS_TO_DELETE);
         }
@@ -353,9 +377,15 @@ public class GuiTabNetworkForm extends GuiTabCore {
         if (mPurpose == Purpose.CREATE) {
             if (key == DimensionalConstants.REQUEST_CREATE_NETWORK && code == DimensionalConstants.RESPONSE_SUCCESS) {
                 switchTab(EnumNavigationTab.TAB_SELECTION, false);
+                if (isEmbedded()) {
+                    closeTabWindow();
+                }
+            } else if (key == DimensionalConstants.REQUEST_CREATE_NETWORK) {
+                updateSubmit();
             }
         } else if (code == DimensionalConstants.RESPONSE_REJECT
-                || code == DimensionalConstants.RESPONSE_SUCCESS && key == DimensionalConstants.REQUEST_DELETE_NETWORK) {
+                || key == DimensionalConstants.REQUEST_DELETE_NETWORK
+                && !dimensionalflux.client.ClientCache.getNetwork(getNetwork().getNetworkID()).isValid()) {
             closeTabWindow();
         }
     }

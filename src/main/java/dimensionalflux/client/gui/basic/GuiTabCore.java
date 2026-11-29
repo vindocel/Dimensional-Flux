@@ -1,9 +1,9 @@
 package dimensionalflux.client.gui.basic;
 
-import net.minecraft.ChatFormatting;
+import dimensionalflux.client.ClientCompat;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.player.Player;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import dimensionalflux.api.DimensionalTranslate;
 import dimensionalflux.client.gui.*;
 import dimensionalflux.client.gui.button.NavigationButton;
@@ -79,6 +79,15 @@ public abstract class GuiTabCore extends GuiDimensionalCore {
         return dimensionalflux.client.gui.DfStyle.PANEL_W;
     }
 
+    /** Content coordinates are relative to the panel body, including inside floating tab windows. */
+    protected final int contentLeft(int inset) {
+        return leftPos + DfStyle.PANEL_X + inset;
+    }
+
+    protected final int contentRight(int inset) {
+        return contentLeft(0) + panelWidth() - inset;
+    }
+
     /**
      * Whether this screen offers a tab. Each device keeps the tabs that make sense for it: Wireless charging only on
      * the Dimensional Controller (everywhere) and the Tesla Broadcaster (inside its area), and the Connections list of the
@@ -143,6 +152,11 @@ public abstract class GuiTabCore extends GuiDimensionalCore {
         return (mRightTabs + extraRightTabs()) * dimensionalflux.client.gui.DfStyle.TAB_STEP + 4;
     }
 
+    /** Top inset and bottom cap keep either navigation ear inside the main panel. */
+    protected final int minimumNavigationHeight() {
+        return 4 + Math.max(leftEarHeight(), rightEarHeight()) + 2;
+    }
+
     @Override
     protected void collectExtraAreas(java.util.List<net.minecraft.client.renderer.Rect2i> areas) {
         if (isEmbedded()) {
@@ -167,7 +181,7 @@ public abstract class GuiTabCore extends GuiDimensionalCore {
         // the tab of the open window stays selected, like the tabs of Bigger Reactors Rework and Dimensional Flux Miner
         for (GuiButtonCore button : mButtons) {
             if (button instanceof NavigationButton nav) {
-                nav.setSelected(findPopup(popup -> popup instanceof GuiTabPopup tab && tab.getTab() == nav.getTab()) != null);
+                nav.setSelected(findPopup(popup -> popup instanceof GuiTabPopup tab && tab.isNavigationTab(nav.getTab())) != null);
             } else if (button instanceof dimensionalflux.client.gui.button.IconTabButton icon) {
                 icon.setSelected(findPopup(popup -> isWindowOfTab(popup, icon)) != null);
             }
@@ -186,7 +200,7 @@ public abstract class GuiTabCore extends GuiDimensionalCore {
     @Override
     public void onButtonClicked(GuiButtonCore button, float mouseX, float mouseY, int mouseButton) {
         super.onButtonClicked(button, mouseX, mouseY, mouseButton);
-        if (mouseButton == GLFW.GLFW_MOUSE_BUTTON_LEFT && button == mSettingsTab &&
+        if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT && button == mSettingsTab &&
                 menu.mProvider instanceof TileDimensionalDevice device) {
             GuiPopupCore<?> existing = findPopup(popup -> popup instanceof dimensionalflux.client.gui.popup.PopupDeviceSettings);
             if (existing != null) {
@@ -196,8 +210,8 @@ public abstract class GuiTabCore extends GuiDimensionalCore {
             }
             return;
         }
-        if (mouseButton == GLFW.GLFW_MOUSE_BUTTON_LEFT && button instanceof NavigationButton nav) {
-            GuiPopupCore<?> existing = findPopup(popup -> popup instanceof GuiTabPopup tab && tab.getTab() == nav.getTab());
+        if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT && button instanceof NavigationButton nav) {
+            GuiPopupCore<?> existing = findPopup(popup -> popup instanceof GuiTabPopup tab && tab.isNavigationTab(nav.getTab()));
             if (existing != null) {
                 // clicking the selected tab again closes its window
                 closePopup(existing);
@@ -207,25 +221,119 @@ public abstract class GuiTabCore extends GuiDimensionalCore {
         }
     }
 
-    protected void renderNavigationPrompt(GuiGraphicsExtractor gr, @Nonnull DimensionalTranslate error,
-                                          @Nonnull EnumNavigationTab tab) {
-        int centerX = leftPos + imageWidth / 2;
-        dimensionalflux.client.gui.DfStyle.centered(gr, font, error.get(), centerX, topPos + 16, 0xff808080);
-        gr.pose().pushMatrix();
-        gr.pose().scale(0.75f, 0.75f);
-        dimensionalflux.client.gui.DfStyle.centered(gr, font,
-                DimensionalTranslate.CLICK_ABOVE.format(ChatFormatting.AQUA + tab.getTranslatedName() + ChatFormatting.RESET),
-                (int) (centerX / 0.75f), (int) ((topPos + 28f) / 0.75f), dimensionalflux.client.gui.TextColors.opaque(0x808080));
-        gr.pose().popMatrix();
+    // ---- empty state: no network yet, or none linked ----
+
+    private static final int PROMPT_X = 12, PROMPT_Y = 22, PROMPT_W = 148, PROMPT_TEXT_W = PROMPT_W - 10;
+    private static final int PROMPT_BUTTON_H = 20, PROMPT_GAP = 4;
+
+    /**
+     * The tab that solves the empty state: Choose Network when there are networks to choose from, New Network when the
+     * player sees none at all.
+     */
+    private static EnumNavigationTab promptTab(EnumNavigationTab wanted) {
+        return wanted == EnumNavigationTab.TAB_SELECTION && dimensionalflux.client.ClientCache.getAllNetworks().isEmpty()
+                ? EnumNavigationTab.TAB_CREATE : wanted;
     }
 
+    /**
+     * The tab whose button solves this tab's empty state (no network yet, or none linked), or null while the tab has
+     * content to show. A tab in its empty state takes the standard panel width and only the height its card needs,
+     * whatever size it has with content.
+     */
+    @Nullable
+    protected EnumNavigationTab emptyStateTab() {
+        return null;
+    }
+
+    /** Width of the panel as shown now: the standard width in the empty state. */
+    public final int shownPanelWidth() {
+        return emptyStateTab() != null ? dimensionalflux.client.gui.DfStyle.PANEL_W : panelWidth();
+    }
+
+    /** Height of the panel as shown now: just the card and its button in the empty state. */
+    public final int shownPanelHeight() {
+        EnumNavigationTab wanted = emptyStateTab();
+        if (wanted == null) {
+            return panelHeight();
+        }
+        return PROMPT_Y + promptCardHeight(promptTab(wanted)) + PROMPT_GAP + PROMPT_BUTTON_H + 10;
+    }
+
+    /** The hint under the message, wrapped to the card. */
+    private java.util.List<net.minecraft.util.FormattedCharSequence> promptHint(EnumNavigationTab tab) {
+        DimensionalTranslate hint = tab == EnumNavigationTab.TAB_CREATE ? DimensionalTranslate.PROMPT_CREATE_HINT
+                : DimensionalTranslate.PROMPT_SELECT_HINT;
+        // before the screen is laid out there is no font yet: count on two lines
+        if (font == null) {
+            return java.util.List.of(net.minecraft.util.FormattedCharSequence.EMPTY, net.minecraft.util.FormattedCharSequence.EMPTY);
+        }
+        var lines = font.split(hint.makeComponent(), PROMPT_TEXT_W);
+        return lines.size() > 2 ? lines.subList(0, 2) : lines;
+    }
+
+    /** Height of the card: icon, message and the hint lines. */
+    private int promptCardHeight(EnumNavigationTab tab) {
+        return 38 + promptHint(tab).size() * 10;
+    }
+
+    private int promptContentY(EnumNavigationTab tab) {
+        int lines = promptHint(tab).size();
+        int contentHeight = (lines == 0 ? 20 : 32 + (lines - 1) * 10) + font.lineHeight;
+        return topPos + PROMPT_Y + (promptCardHeight(tab) - contentHeight) / 2;
+    }
+
+    private int promptButtonY(EnumNavigationTab tab) {
+        return topPos + PROMPT_Y + promptCardHeight(tab) + PROMPT_GAP;
+    }
+
+    private boolean overPromptButton(EnumNavigationTab tab, double mouseX, double mouseY) {
+        int x = contentLeft(PROMPT_X), y = promptButtonY(tab);
+        return mouseX >= x && mouseX < x + PROMPT_W && mouseY >= y && mouseY < y + PROMPT_BUTTON_H;
+    }
+
+    /**
+     * What a tab shows when it has no network to work on: a glass card with the icon of the tab that solves it, what is
+     * missing and what to do, and right under it, as wide as the card, a button that opens that tab. With no network
+     * at all the way out is always New Network.
+     */
+    protected void renderNavigationPrompt(GuiGraphicsExtractor gr, @Nonnull DimensionalTranslate error,
+                                          @Nonnull EnumNavigationTab wanted, int mouseX, int mouseY) {
+        EnumNavigationTab tab = promptTab(wanted);
+        DimensionalTranslate message = tab != wanted ? DimensionalTranslate.ERROR_NO_NETWORK : error;
+        int x = contentLeft(PROMPT_X), y = topPos + PROMPT_Y, h = promptCardHeight(tab), centerX = x + PROMPT_W / 2;
+        dimensionalflux.client.gui.DfStyle.glass(gr, x, y, PROMPT_W, h);
+        dimensionalflux.client.gui.DfStyle.Icon icon = dimensionalflux.client.gui.DfStyle.Icon.values()[tab.ordinal()];
+        int text = dimensionalflux.client.gui.DfStyle.screenTextColor();
+        int label = dimensionalflux.client.gui.DfStyle.screenLabelColor();
+        int contentY = promptContentY(tab);
+        dimensionalflux.client.gui.DfStyle.icon(gr, icon, centerX - 8, contentY, 16, text);
+        String title = message.get();
+        int titleWidth = Math.min(font.width(title), PROMPT_TEXT_W);
+        dimensionalflux.client.gui.DfStyle.scrollingText(gr, font, title, centerX - titleWidth / 2, contentY + 20, titleWidth, text);
+        int lineY = contentY + 32;
+        for (var line : promptHint(tab)) {
+            dimensionalflux.client.gui.SteelframePaint.text(gr, font, line, centerX - font.width(line) / 2, lineY, label, false);
+            lineY += 10;
+        }
+
+        // the button that opens the tab, flush with the card, with the tab's icon and name
+        int by = promptButtonY(tab);
+        dimensionalflux.client.gui.DfStyle.button(gr, x, by, PROMPT_W, PROMPT_BUTTON_H, overPromptButton(tab, mouseX, mouseY), false, false);
+        String name = tab.getTranslatedName();
+        int nameWidth = Math.min(font.width(name), PROMPT_W - 30);
+        int contentX = x + (PROMPT_W - 16 - 4 - nameWidth) / 2;
+        dimensionalflux.client.gui.DfStyle.icon(gr, icon, contentX, by + 2, 16, 0xFFFFFFFF);
+        dimensionalflux.client.gui.DfStyle.scrollingText(gr, font, name, contentX + 20, by + 6, nameWidth, 0xFFFFFFFF);
+    }
+
+    /** A click on the button of the empty state opens its tab. */
     protected boolean redirectNavigationPrompt(double mouseX, double mouseY, int mouseButton,
-                                               @Nonnull EnumNavigationTab tab) {
-        if (mouseButton == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-            if (mouseX >= leftPos + 20 && mouseX < leftPos + 155 && mouseY >= topPos + 16 && mouseY < topPos + 36) {
-                switchTab(tab, false);
-                return true;
-            }
+                                               @Nonnull EnumNavigationTab wanted) {
+        EnumNavigationTab tab = promptTab(wanted);
+        if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT && overPromptButton(tab, mouseX, mouseY)) {
+            dimensionalflux.client.gui.DfStyle.playClick();
+            switchTab(tab, false);
+            return true;
         }
         return false;
     }
@@ -252,12 +360,12 @@ public abstract class GuiTabCore extends GuiDimensionalCore {
         if (getNavigationTab() != EnumNavigationTab.TAB_HOME) {
             // a tab screen opened on its own (not in a window) goes back to Home first
             openHome();
-            if (getMinecraft().screen instanceof GuiTabCore home && home != this) {
+            if (ClientCompat.screen() instanceof GuiTabCore home && home != this) {
                 home.switchTab(tab, playSound);
             }
             return;
         }
-        GuiPopupCore<?> existing = findPopup(popup -> popup instanceof GuiTabPopup window && window.getTab() == tab);
+        GuiPopupCore<?> existing = findPopup(popup -> popup instanceof GuiTabPopup window && window.isNavigationTab(tab));
         if (existing != null) {
             focusPopup(existing);
             return;
@@ -270,9 +378,9 @@ public abstract class GuiTabCore extends GuiDimensionalCore {
 
     private void openHome() {
         if (menu.mProvider instanceof TileDimensionalDevice) {
-            getMinecraft().setScreen(new GuiDimensionalDeviceHome(menu, mPlayer));
+            ClientCompat.setScreen(new GuiDimensionalDeviceHome(menu, mPlayer));
         } else if (menu.mProvider instanceof ItemDimensionalConfigurator.Provider) {
-            getMinecraft().setScreen(new GuiDimensionalConfiguratorHome(menu, mPlayer));
+            ClientCompat.setScreen(new GuiDimensionalConfiguratorHome(menu, mPlayer));
         } else {
             onClose();
         }
@@ -289,10 +397,19 @@ public abstract class GuiTabCore extends GuiDimensionalCore {
     /** Closes this tab's window without disturbing another window opened or focused since the request. */
     protected final void closeTabWindow() {
         if (mRoot != null) {
-            mRoot.closePopup(mRoot.findPopup(popup -> popup instanceof GuiTabPopup tab && tab.getTab() == getNavigationTab()));
+            mRoot.closePopup(mRoot.findPopup(popup -> popup instanceof GuiTabPopup tab && tab.belongsTo(this)));
         } else {
             openHome();
         }
+    }
+
+    /** Opens the named network's form without changing the device or configurator link. */
+    public final void openNetworkEditor(dimensionalflux.common.connection.DimensionalNetwork network) {
+        var host = windowHost();
+        if (!network.isValid() || !network.getPlayerAccess(mPlayer).canEdit()) return;
+        var existing = host.findPopup(popup -> popup instanceof GuiTabPopup tab && tab.editsNetwork(network.getNetworkID()));
+        if (existing != null) host.focusPopup(existing);
+        else host.openPopup(GuiTabPopup.networkEditor(host, network.getNetworkID()));
     }
 
     /** A new screen of a navigation tab, to be shown in a window over this one. */

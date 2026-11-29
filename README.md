@@ -5,8 +5,8 @@
 **Wireless energy. Connected dimensions. Control over every machine.**
 Put an Emitter on a generator, a Receiver on a machine, link both to the same network, and the energy arrives: in the same base or in another dimension.
 
-[![Minecraft](https://img.shields.io/badge/Minecraft-26.1.2-62B47A?style=for-the-badge)](https://www.minecraft.net/)
-[![NeoForge](https://img.shields.io/badge/NeoForge-26.1.2.126-E07A2F?style=for-the-badge)](https://neoforged.net/)
+[![Minecraft](https://img.shields.io/badge/Minecraft-26.1.2%20%7C%2026.3-62B47A?style=for-the-badge)](https://www.minecraft.net/)
+[![NeoForge](https://img.shields.io/badge/NeoForge-26.1.2.126%20%7C%2026.3.0.115-E07A2F?style=for-the-badge)](https://neoforged.net/)
 [![Java](https://img.shields.io/badge/Java-25-5382A1?style=for-the-badge)](https://adoptium.net/)
 [![License](https://img.shields.io/badge/License-CC%20BY%204.0-9366DE?style=for-the-badge)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/vindocel/Dimensional-Flux/ci.yml?branch=production&style=for-the-badge&label=CI)](https://github.com/vindocel/Dimensional-Flux/actions/workflows/ci.yml)
@@ -47,14 +47,14 @@ Put an Emitter on a generator, a Receiver on a machine, link both to the same ne
 | 🔋 **Network storage** | The **Dimensional Battery** keeps the reserve; device buffers never become storage. |
 | 🧲 **Wireless item charging** | Across dimensions through a **Controller**, or inside a Tesla's area. |
 | 📊 **Monitoring** | Transfer charts, moving averages, machine rankings, deficit alerts and a handheld HUD. |
-| 🔁 **Configurable operation** | Priorities, limits, redstone modes, chunk loading and backup-network failover. |
+| 🔁 **Configurable operation** | Priorities, limits, redstone modes, chunk loading and supplementing backup networks. |
 | 🖥️ **Steelframe screens** | Draggable windows, light and dark looks, network-colored displays and particles you control. |
 | 📖 **Dimensional Flux Guide** | An animated book that explains the whole mod, in game. |
 
 | | |
 |---|---|
-| Minecraft | **26.1.2** |
-| NeoForge | **26.1.2.126** |
+| Minecraft | **26.1.2** and **26.3** |
+| NeoForge | **26.1.2.126** (Minecraft 26.1.2), **26.3.0.115** (Minecraft 26.3) |
 | Java | **25** |
 | Mod ID | `dimensionalflux` |
 | Version | `0.1.0` (development) |
@@ -84,7 +84,7 @@ Both connectors exchange energy only through their mounting faces; a machine wit
 
 ## 📖 Dimensional Flux Guide
 
-Your first **Dimensional Flux Shard** earns you the guide; more copies are crafted from a **Book + Dimensional Flux Shard** (shapeless).
+Craft the guide from a **Book + Dimensional Flux Shard** (shapeless). It is not granted automatically.
 
 - 🎞️ **Animated book**: it opens in your hand, stays half open while you read, turns a leaf with every page and closes when you leave.
 - 📄 **Real pages**: a presentation and clickable **contents** open the book; every chapter starts on a left page, with a page-turn animation and sound. The cyan ribbon goes back to the contents.
@@ -130,7 +130,8 @@ Owners assign **User** or **Administrator** access and can block individual play
 
 ### 🔁 Backup networks, redstone and chunk loading
 
-- 🔁 **Backup network** (Receivers and Tesla Broadcasters): right-click a network in Network Selection to make it the backup, again to clear it. After five seconds without energy on its own network the device moves to the backup, and it returns once its own network has had energy for five seconds.
+- 🔁 **Backup network** (Receivers and Tesla Broadcasters): right-click a network in Network Selection to make it the backup, again to clear it. The device stays on its own network; whenever that network cannot cover all of its demand, the backup gives the rest in the same tick, after serving its own machines, and stops by itself once the own network covers the demand again. While both feed the device, its screen and windows are split down the middle, the left half in the own network color and the right half, with its tabs and buttons, in the backup color, and Home shows "with backup"; in the world, the two colored corners on the right of the Tesla crown or the Receiver antenna take the backup color. After five seconds with nothing from the own network the whole screen and all four corners take the backup color and Home shows "on backup".
+  Its row shows a two-color stripe and a small chain icon linking it to this device's primary network. The icon blends both network colors equally in RGB. The status changes from Backup to Helping or In use; security and access remain in the tooltip. Other devices keep their own independent backup choices.
 - 🔴 **Redstone tab** (Emitters, Receivers and Tesla Broadcasters): always on, only with a signal or only without one. A stopped device stays linked.
 - 📶 **Comparator**: next to a Dimensional Battery it reads the stored charge from 0 to 15.
 - 🗺️ **Load Chunk** keeps a device's chunk loaded when the server allows it.
@@ -210,15 +211,18 @@ Any FE generator, energy store or machine connects through its energy faces, suc
 
 ## 🧩 Configuration
 
-The server configuration sets network ownership limits, administrative access, chunk loading, energy limits, battery capacity and blacklists. The client configuration sets button sounds; the in-game settings window handles the look and the particles.
+The server configuration sets network ownership limits, administrative access, chunk loading, energy limits, battery capacity, ore generation and blacklists. **Mods → Dimensional Flux → Config** opens the editor for client preferences and local-world server rules. Remote-server rules and script-owned values are read-only.
+
+**Modpack creators and server administrators:** the [Customization Guide](docs/CUSTOMIZATION.md) lists every option, default and range, with complete TOML, KubeJS and datapack examples, supported changes, fixed mechanics and troubleshooting. KubeJS is optional; its server events override configuration in memory without rewriting TOML files.
 
 | Setting | Default |
 |---|---|
-| Networks per player | 5 |
+| Networks per player | 10 |
 | Device transfer limit | 800,000 FE/t |
 | Battery capacity | 256,000,000 FE |
 | Battery transfer limit | 720,000 FE/t |
 | Device chunk loading | Allowed |
+| Natural shard ore generation | Enabled |
 | Button sounds | Enabled |
 | Particles | Enabled |
 | Apply the look to all devices | Enabled |
@@ -230,13 +234,26 @@ The server configuration sets network ownership limits, administrative access, c
 The repository uses **Stonecutter** with **ModDevGradle**: every Minecraft version lives on the same branch. Shared code and resources are under `src/main`, the GameTests under `src/gametest`, and the version-specific properties under `versions/<minecraft>`.
 
 ```bash
+./gradlew build                       # every configured target
 ./gradlew :26.1.2:build               # jar in versions/26.1.2/build/libs/dimensional-flux-<version>+26.1.2.jar
+./gradlew :26.3:build                 # jar in versions/26.3/build/libs/dimensional-flux-<version>+26.3.jar
 ./gradlew :26.1.2:runGameTestServer   # in-world GameTests (a separate test mod, never in the released jar)
-./gradlew :26.1.2:runClient           # development client (uses the local run/ folder)
+./gradlew :26.1.2:runClient           # development client (uses run/26.1.2)
 ./gradlew :26.1.2:runServer           # development server
 ```
 
-On Windows use `gradlew.bat`. The Gradle wrapper provisions Gradle itself; a JDK 25 is required.
+Code that differs between Minecraft versions uses Stonecutter conditional comments (`//? if >=26.3 {`), mostly gathered in `ClientCompat`. Resources whose format differs on a version live in `versions/<minecraft>/src/main/resources` and replace the shared file at the same path.
+
+On Windows use `gradlew.bat`. Gradle runs on JDK 25; the wrapper provisions Gradle itself and the Foojay resolver provisions each target's Java toolchain.
+
+Each client uses `run/<minecraft>`, with its own `mods/`, `config/`, `saves/`, `resourcepacks/` and `shaderpacks/`:
+
+```powershell
+.\gradlew.bat :26.1.2:runClient
+.\gradlew.bat :26.3:runClient
+```
+
+Put compatible test mods in `run/<minecraft>/mods`; the development mod is loaded from source. `gradlew.bat build` builds all configured targets; qualify tasks as `:<minecraft>:build` to select one. Isolated runs can use `-Ptest_run_root=<directory>`; each run then uses `<directory>/<minecraft>/<run-name>`.
 
 | Component | Version |
 |---|---|
@@ -251,10 +268,10 @@ On Windows use `gradlew.bat`. The Gradle wrapper provisions Gradle itself; a JDK
 | Workflow | When | What |
 |---|---|---|
 | 🧪 **CI** (`ci.yml`) | every push to `production` or `main` and every pull request | builds every Stonecutter version and runs its GameTests; no publishing credentials |
-| 📦 **Release** (`release.yml`) | a GitHub Release is published | validates the tag and its target branch, builds the tagged Minecraft version with the tag's version, runs the GameTests, checks the jar and uploads it to CurseForge and Modrinth with the release body as changelog |
+| 📦 **Release** (`release.yml`) | a GitHub Release is published | validates the tag and its target branch, builds every selected Minecraft version with the tag's version, runs all selected GameTests, checks the jars and uploads each artifact to CurseForge and Modrinth with the release body as changelog |
 
 - 🌿 **Branches**: day-to-day work goes to `production`; `main` only receives stable versions.
-- 🏷️ **Tags** look like `v0.1.0-beta.1+26.1.2`: `gradle.properties` keeps the base version, the channel (alpha, beta, release) comes from the tag, and the `+<minecraft>` suffix picks the Stonecutter version to publish.
+- 🏷️ **Tags** look like `v0.1.0-beta.1+26.1.2`: `gradle.properties` keeps the base version, the channel (alpha, beta, release) comes from the tag, and no suffix publishes all configured targets, `+<minecraft>` selects one, and `+<minecraft>-<minecraft>` selects a group. Every selected build and GameTest must pass before publishing starts.
 - ✅ Alpha and beta releases are marked **Pre-release** on GitHub; stable releases are not.
 - 📘 Full release and multi-version workflow: [docs/RELEASING.md](docs/RELEASING.md).
 

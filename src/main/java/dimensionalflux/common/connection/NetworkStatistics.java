@@ -39,25 +39,29 @@ public class NetworkStatistics {
     private final dimensionalflux.common.util.TransferHistory unmetHistory = new dimensionalflux.common.util.TransferHistory(CHANGE_COUNT);
     private long mUnmet;
 
-    /** Seconds the consumption must stay above the generation before members are warned. */
-    public static final int ALERT_DELAY_SECONDS = 30;
-    /** Shortest time between two warnings of one network, in seconds. */
-    public static final int ALERT_COOLDOWN_SECONDS = 300;
-    public static final int ALERT_RESERVE_SECONDS = 120;
+    // The alert timings come from the server settings (networks.alertShortfallSeconds, alertReserveSeconds and
+    // alertCooldownSeconds): 30 seconds of shortfall, a reserve of at most 2 minutes, one alert every 5 minutes.
     private int mOverSeconds;
     /** Whether the consumption of the last minute is above the generation, whether or not alerts are on. */
     public boolean deficit;
     public long reserveSeconds;
 
     public boolean isReserveLow() {
-        return deficit && reserveSeconds <= ALERT_RESERVE_SECONDS;
+        return deficit && reserveSeconds <= dimensionalflux.DimensionalConfig.alertReserveSeconds;
     }
 
     public String reserveTime() {
         long seconds = reserveSeconds % 60;
         return reserveSeconds / 60 + (seconds < 10 ? ":0" : ":") + seconds;
     }
-    private int mSecondsSinceAlert = ALERT_COOLDOWN_SECONDS;
+    private int mSecondsSinceAlert = dimensionalflux.DimensionalConfig.alertCooldownSeconds;
+
+    /** Seconds over which the reserve estimate averages how fast the stored energy falls. */
+    public static final int DRAIN_WINDOW_SECONDS = 20;
+    /** The stored energy at each of the last seconds of the current deficit, oldest first in ring order. */
+    private final long[] mStoredSamples = new long[DRAIN_WINDOW_SECONDS + 1];
+    private int mStoredCount;
+    private int mStoredNext;
 
     /** How many machines each ranking keeps. */
     public static final int RANKING_SIZE = 10;
@@ -121,6 +125,13 @@ public class NetworkStatistics {
         mInventoryEnergy = SaturatingMath.add(mInventoryEnergy, energy);
     }
 
+    /** Energy given to devices that use this network as their backup, counted as consumption in the next sample. */
+    private long mBackupEnergy;
+
+    public void recordBackupSupply(long energy) {
+        mBackupEnergy = SaturatingMath.add(mBackupEnergy, energy);
+    }
+
     public long totalBuffer;
     public long bufferCapacity;
     public long totalEnergy;
@@ -149,6 +160,8 @@ public class NetworkStatistics {
             if (change > 0) in = SaturatingMath.add(in, change);
             else if (change < 0) out = SaturatingMath.add(out, change == Long.MIN_VALUE ? Long.MAX_VALUE : -change);
         }
+        out = SaturatingMath.add(out, mBackupEnergy);
+        mBackupEnergy = 0;
         history.record(in, out);
         hourHistory.record(in, out);
         unmetHistory.record(mUnmet, 0);
@@ -199,23 +212,55 @@ public class NetworkStatistics {
 
     /**
      * Warns the online members when the consumption of the last minute (energy delivered plus demand left unmet)
-     * stays above the generation for {@link #ALERT_DELAY_SECONDS}, at most once every {@link #ALERT_COOLDOWN_SECONDS}.
+     * stays above the generation for the configured shortfall time, at most once per the configured cooldown.
      */
     private void checkDeficit() {
         if (!(network instanceof ServerDimensionalNetwork)) return;
         long unmet = unmetHistory.averageInput();
         long consumption = SaturatingMath.add(minuteOutput, unmet);
         deficit = consumption > 0 && consumption > minuteInput;
-        reserveSeconds = deficit ? estimateReserveSeconds(SaturatingMath.add(totalBuffer, totalEnergy),
-                consumption - minuteInput) : 0;
+        long stored = SaturatingMath.add(totalBuffer, totalEnergy);
+        reserveSeconds = deficit ? reserveSeconds(stored, consumption - minuteInput) : 0;
+        if (!deficit) mStoredCount = 0;
         // alerts are a controller feature: they warn only while the network has a Dimensional Controller
         boolean over = network.isAlertsEnabled() && controllerCount > 0 && deficit;
-        mOverSeconds = over ? Math.min(mOverSeconds + 1, ALERT_DELAY_SECONDS) : 0;
-        if (mSecondsSinceAlert < ALERT_COOLDOWN_SECONDS) mSecondsSinceAlert++;
-        if (isReserveLow() && mOverSeconds >= ALERT_DELAY_SECONDS && mSecondsSinceAlert >= ALERT_COOLDOWN_SECONDS) {
+        mOverSeconds = over ? Math.min(mOverSeconds + 1, dimensionalflux.DimensionalConfig.alertShortfallSeconds) : 0;
+        if (mSecondsSinceAlert < dimensionalflux.DimensionalConfig.alertCooldownSeconds) mSecondsSinceAlert++;
+        if (isReserveLow() && mOverSeconds >= dimensionalflux.DimensionalConfig.alertShortfallSeconds && mSecondsSinceAlert >= dimensionalflux.DimensionalConfig.alertCooldownSeconds) {
             mSecondsSinceAlert = 0;
             alertMembers(consumption);
         }
+    }
+
+    /**
+     * How long the stored energy lasts. While the deficit lasts, the estimate follows how fast the stored energy
+     * actually fell over the last {@link #DRAIN_WINDOW_SECONDS} seconds, so per-tick swings in input and output
+     * average out and a steady drain counts down one second per second; until a few seconds of deficit are
+     * recorded, or while the stored energy is not falling, it uses the shortfall of the last minute instead.
+     */
+    private long reserveSeconds(long stored, long shortfallPerTick) {
+        if (mStoredCount == 0) mStoredNext = 0;
+        mStoredSamples[mStoredNext] = stored;
+        mStoredNext = (mStoredNext + 1) % mStoredSamples.length;
+        if (mStoredCount < mStoredSamples.length) mStoredCount++;
+        if (mStoredCount >= 3) {
+            int oldest = (mStoredNext - mStoredCount + mStoredSamples.length) % mStoredSamples.length;
+            long drop = mStoredSamples[oldest] - stored;
+            if (drop > 0) {
+                return measuredReserveSeconds(stored, drop, mStoredCount - 1);
+            }
+        }
+        return estimateReserveSeconds(stored, shortfallPerTick);
+    }
+
+    /** Seconds until {@code stored} runs out when it fell by {@code drop} over the last {@code seconds}, rounded up. */
+    static long measuredReserveSeconds(long stored, long drop, int seconds) {
+        if (stored <= 0) return 0;
+        if (Math.multiplyHigh(stored, seconds) == 0 && stored * seconds >= 0) {
+            long scaled = stored * seconds;
+            return scaled / drop + (scaled % drop != 0 ? 1 : 0);
+        }
+        return (long) Math.ceil(stored * ((double) seconds / drop));
     }
 
     static long estimateReserveSeconds(long stored, long deficitPerTick) {

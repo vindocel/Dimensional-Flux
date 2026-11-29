@@ -66,6 +66,13 @@ public final class DimensionalTranslate {
     // Device settings and readings.
     public static final DimensionalTranslate ERROR_NO_SELECTED = gui("error.noselected");
     public static final DimensionalTranslate ERROR_NO_NETWORK = gui("error.nonetwork");
+    public static final DimensionalTranslate PROMPT_CREATE_HINT = gui("prompt.create.hint");
+    public static final DimensionalTranslate TEAM_CHOOSE = gui("team.choose");
+    public static final DimensionalTranslate TEAM_CHOOSE_HINT = gui("team.choose.hint");
+    public static final DimensionalTranslate TEAM_CHOOSE_SCOREBOARD = gui("team.choose.scoreboard");
+    public static final DimensionalTranslate TEAM_CHOOSE_NONE = gui("team.choose.none");
+    public static final DimensionalTranslate TEAM_CHOOSE_FTB = gui("team.choose.ftb");
+    public static final DimensionalTranslate PROMPT_SELECT_HINT = gui("prompt.select.hint");
     public static final DimensionalTranslate NAME = gui("device.name");
     public static final DimensionalTranslate PRIORITY = gui("device.priority");
     public static final DimensionalTranslate TRANSFER_LIMIT = gui("device.transferlimit");
@@ -73,6 +80,9 @@ public final class DimensionalTranslate {
     public static final DimensionalTranslate CHUNK_LOADING = gui("device.chunkloading");
     public static final DimensionalTranslate BACKUP = gui("network.backup");
     public static final DimensionalTranslate BACKUP_ACTIVE = gui("network.backup.active");
+    public static final DimensionalTranslate BACKUP_SHARED = gui("network.backup.shared");
+    public static final DimensionalTranslate BRIDGE_LOOP = gui("network.bridge.loop");
+    public static final DimensionalTranslate BRIDGE_SAME_NETWORK = gui("network.bridge.same");
     public static final DimensionalTranslate BACKUP_SET = gui("network.backup.set");
     public static final DimensionalTranslate BACKUP_CLEAR = gui("network.backup.clear");
     public static final DimensionalTranslate REDSTONE = gui("device.redstone");
@@ -165,6 +175,8 @@ public final class DimensionalTranslate {
     public static final DimensionalTranslate SORTING_SMART = gui("label.sort.smart");
     public static final DimensionalTranslate SORTING_ID = gui("label.sort.id");
     public static final DimensionalTranslate SORTING_NAME = gui("label.sort.name");
+    public static final DimensionalTranslate SORTING_CONSUMPTION_HIGH = gui("label.sort.consumption_high");
+    public static final DimensionalTranslate SORTING_CONSUMPTION_LOW = gui("label.sort.consumption_low");
 
     // Buttons.
     public static final DimensionalTranslate BATCH_DISCONNECT_BUTTON = gui("button.batchdisconnect");
@@ -219,13 +231,17 @@ public final class DimensionalTranslate {
     public static final DimensionalTranslate TOTAL = gui("label.total");
     public static final DimensionalTranslate DELETE_NETWORK = gui("label.deletenetwork");
     public static final DimensionalTranslate DOUBLE_SHIFT = gui("label.doubleshift");
+    public static final DimensionalTranslate EDIT_NETWORK = gui("label.edit_network");
+    public static final DimensionalTranslate HOLD_SHIFT_EDIT = gui("label.hold_shift_edit");
+    public static final DimensionalTranslate HOLD_SHIFT_DELETE = gui("label.hold_shift_delete");
     public static final DimensionalTranslate TRANSFER_OWNERSHIP = gui("label.transferownership");
     public static final DimensionalTranslate USERNAME = gui("label.playername");
     public static final DimensionalTranslate ACCESS = gui("label.playeraccess");
     public static final DimensionalTranslate CANCEL_MEMBERSHIP = gui("label.cancelmembership");
     public static final DimensionalTranslate CONFIGURATOR_HELP = gui("label.configurator_help");
+    public static final DimensionalTranslate CONFIGURATOR_WRENCH_MODE = gui("label.configurator_wrench_mode");
+    public static final DimensionalTranslate CONFIGURATOR_CONFIGURE_MODE = gui("label.configurator_configure_mode");
     public static final DimensionalTranslate CONFIGURATOR_EMPTY = gui("label.configurator_empty");
-    public static final DimensionalTranslate CLICK_ABOVE = gui("label.clickabove");
     public static final DimensionalTranslate PLAYERS_NETWORK = gui("label.playersnetwork");
 
     /** Messages the server sends when a player may not use a device. */
