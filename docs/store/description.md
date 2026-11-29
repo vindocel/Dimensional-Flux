@@ -13,6 +13,19 @@ Every network has a name, a color, its own members and full statistics. Around i
 >
 > [![Visit the showcase](https://img.shields.io/badge/Visit%20the%20showcase-vindocel.github.io%2FShowcase--DFM-8A5CF5?style=for-the-badge)](https://vindocel.github.io/Showcase-DFM/dimensional-flux.html)
 
+💬 Join [Dimensional Labs on Discord](https://discord.gg/YT2yQt4uPW), the shared community for BiggerReactors-Rework, Dimensional Flux Miner and Dimensional Flux. Ask questions, report bugs and share your builds with other players.
+
+> ### 🤖 Transparency notice: AI use
+>
+> We want to be upfront about how AI tools were used in this project:
+>
+> - 🖼️ **Illustrations:** the images are real in-game screenshots. AI was used only to edit them, adding text and visual effects.
+> - 📝 **Descriptions:** AI helped structure and write longer texts like this one.
+> - 🧪 **Testing:** AI ran automated tests to find bugs and check that everything works.
+> - 💻 **Code:** AI assisted with some parts of the programming.
+>
+> 🎨 **Every idea, texture, model and sound in this mod was created from scratch by people.** AI was only a tool to help speed up the process.
+
 ---
 
 ## ✨ Highlights
