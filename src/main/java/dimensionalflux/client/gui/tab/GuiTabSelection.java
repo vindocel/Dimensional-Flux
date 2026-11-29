@@ -144,9 +144,11 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
         if (backup) {
             var primary = ClientCache.getNetwork(device.getPrimaryNetworkID());
             int primaryColor = primary.isValid() ? primary.getNetworkColor() : 0x798488;
-            boolean active = device.isOnBackup() && linked;
-            String status = active ? Component.translatable("gui.dimensionalflux.network.backup.in_use").getString()
-                    : DimensionalTranslate.BACKUP.get();
+            // the device stays on its own network: the backup row shows whether the backup helps or feeds it alone
+            boolean active = device.isOnBackup();
+            String status = !active ? DimensionalTranslate.BACKUP.get()
+                    : Component.translatable(device.getBackupState() == dimensionalflux.common.device.TileDimensionalDevice.BACKUP_ONLY
+                    ? "gui.dimensionalflux.network.backup.in_use" : "gui.dimensionalflux.network.backup.helping").getString();
             int labelWidth = Math.min(font.width(status), Math.max(1, textWidth - 24));
             int iconX = x + 19 + labelWidth + 3;
             int ink = DfStyle.networkInk(primaryColor);
@@ -227,8 +229,9 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
                 var primary = ClientCache.getNetwork(device.getPrimaryNetworkID());
                 lines.add(Component.translatable("gui.dimensionalflux.network.backup.primary",
                         primary.isValid() ? primary.getNetworkName() : DimensionalTranslate.ERROR_NO_SELECTED.get()));
-                lines.add(Component.translatable(device.isOnBackup() && getNetwork() == network
-                        ? "gui.dimensionalflux.network.backup.running" : "gui.dimensionalflux.network.backup.standby")
+                lines.add(Component.translatable(!device.isOnBackup() ? "gui.dimensionalflux.network.backup.standby"
+                        : device.getBackupState() == dimensionalflux.common.device.TileDimensionalDevice.BACKUP_ONLY
+                        ? "gui.dimensionalflux.network.backup.running" : "gui.dimensionalflux.network.backup.helping_tip")
                         .withStyle(ChatFormatting.GOLD));
             }
             lines.add((device.getBackupNetworkID() == network.getNetworkID() ? DimensionalTranslate.BACKUP_CLEAR

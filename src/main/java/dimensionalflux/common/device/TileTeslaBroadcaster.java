@@ -304,6 +304,9 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
     private void rescanArea() {
         assert level != null && !level.isClientSide();
         BlockPos min = getAreaMin(), max = getAreaMax();
+        // the face each machine was powered through, so a machine whose input is full for this tick stays a target
+        java.util.Map<BlockPos, Direction> previous = new java.util.HashMap<>();
+        for (var target : mHandler.getTargets()) previous.put(target.entity().getBlockPos(), target.side());
         List<TeslaBroadcasterHandler.Target> targets = new ArrayList<>();
         for (int cx = min.getX() >> 4; cx <= max.getX() >> 4; cx++) {
             for (int cz = min.getZ() >> 4; cz <= max.getZ() >> 4; cz++) {
@@ -322,6 +325,11 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
                     }
                     // machines with side configuration accept energy only on some faces, so try the face looking
                     // toward the broadcaster first and then every other face
+                    Direction known = previous.get(p);
+                    if (known != null && MachineEnergy.staysInput(MachineEnergy.machine(be, known))) {
+                        targets.add(new TeslaBroadcasterHandler.Target(be, known));
+                        continue;
+                    }
                     Direction preferred = faceTowardBroadcaster(p);
                     for (Direction side : sidesInOrder(preferred)) {
                         if (MachineEnergy.acceptsEnergy(MachineEnergy.machine(be, side))) {
@@ -387,6 +395,13 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
         return snapshots;
     }
 
+    private static boolean acceptsOnAnyFace(BlockEntity be) {
+        for (Direction side : Direction.values()) {
+            if (MachineEnergy.acceptsEnergy(MachineEnergy.machine(be, side))) return true;
+        }
+        return false;
+    }
+
     /**
      * Lists the machines within the largest possible area that accept energy, with the same test the area scan
      * uses, so the area preview can show which of them a given size and offset would cover.
@@ -396,6 +411,8 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
         BlockPos min = worldPosition.offset(-maxReach(), -maxReach(), -maxReach());
         BlockPos max = worldPosition.offset(maxReach(), maxReach(), maxReach());
         List<BlockEntity> machines = new ArrayList<>();
+        java.util.Set<BlockPos> powered = new java.util.HashSet<>();
+        for (var target : mHandler.getTargets()) powered.add(target.entity().getBlockPos());
         for (int cx = min.getX() >> 4; cx <= max.getX() >> 4; cx++) {
             for (int cz = min.getZ() >> 4; cz <= max.getZ() >> 4; cz++) {
                 if (!level.hasChunk(cx, cz)) {
@@ -407,11 +424,9 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
                             p.getY() > max.getY() || p.getZ() < min.getZ() || p.getZ() > max.getZ()) {
                         continue;
                     }
-                    for (Direction side : Direction.values()) {
-                        if (MachineEnergy.acceptsEnergy(MachineEnergy.machine(be, side))) {
-                            machines.add(be);
-                            break;
-                        }
+                    // a machine being powered stays listed even when its input is full for this tick
+                    if (powered.contains(p) || acceptsOnAnyFace(be)) {
+                        machines.add(be);
                     }
                     if (machines.size() >= MAX_PREVIEW_MACHINES) {
                         return groupMachines(machines, be2 -> be2);

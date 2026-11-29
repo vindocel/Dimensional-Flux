@@ -88,6 +88,7 @@ final class NetworkTransferCycle {
         mConsumerList.clear();
         for (var receiver : receivers) {
             if (!receiver.getDeviceType().isStorage()) {
+                receiver.getTransferHandler().setBackupShortfall(0);
                 mConsumerList.add(receiver);
             }
         }
@@ -127,6 +128,7 @@ final class NetworkTransferCycle {
             supply(handler, storage);
             if (!storage) {
                 unmet = SaturatingMath.add(unmet, handler.getRequest());
+                handler.setBackupShortfall(handler.getRequest());
                 handler.onCycleEnd();
                 if (handler.getChange() != 0) {
                     countDelivery(handler);
@@ -205,6 +207,7 @@ final class NetworkTransferCycle {
         for (var consumer : group) {
             var handler = consumer.getTransferHandler();
             unmet = SaturatingMath.add(unmet, handler.getRequest());
+            handler.setBackupShortfall(handler.getRequest());
             handler.onCycleEnd();
             if (handler.getChange() != 0) {
                 countDelivery(handler);
@@ -301,6 +304,23 @@ final class NetworkTransferCycle {
         }
         if (storage) return;
         drainPools(destination);
+    }
+
+    /**
+     * After every network ran its cycle: gathers up to {@code amount} for a device that uses this network as its
+     * backup, from what this cycle left in Emitter buffers, from Emitter machines and from batteries, with the
+     * Emitters and pools of the last {@link #run}. What a source gives here counts toward its next cycle's limit.
+     * Returns the energy gathered, which the caller must deliver.
+     */
+    long lend(long amount) {
+        if (amount <= 0 || mEmitters.isEmpty() && mPools.isEmpty()) return 0;
+        mBuffered.reset(mEmitters);
+        mPulled.reset(mEmitters);
+        java.util.Arrays.fill(mEmptyAt, 0, mEmitters.size(), -1);
+        mDrainPool = mPools.size() - 1;
+        Pool pool = new Pool(amount);
+        supply(pool, false);
+        return pool.gathered;
     }
 
     // ---- battery pools ----

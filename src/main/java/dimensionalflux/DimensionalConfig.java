@@ -77,8 +77,8 @@ public final class DimensionalConfig {
                 "Activation uses /dimensionalflux superadmin <targets> <enable>.",
                 "Players with level 3 or 4 can make others super admin with a command, whatever their level.");
         var backupSwitch = server.range("backupSwitchSeconds", 5, 1, 600,
-                "Seconds a network must stay without energy before a device moves to its backup network,",
-                "and seconds it must have energy again before the device returns.");
+                "A backup network always covers what a device's primary network cannot; this is how many seconds",
+                "the primary network must give the device nothing before it is shown as running on the backup alone.");
         var alertShortfall = server.range("alertShortfallSeconds", 30, 5, 3600,
                 "Seconds a network must consume more than it generates before a deficit alert is sent.");
         var alertReserve = server.range("alertReserveSeconds", 120, 0, 86400,

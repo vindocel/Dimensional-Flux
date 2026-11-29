@@ -38,7 +38,7 @@ Every network has a name, a color, its own members and full statistics. Around i
 | 🔋 **Batteries that matter** | Device buffers never hold a stock: the Dimensional Battery keeps the reserve. |
 | 📊 **Full statistics** | Input and output now, over a minute and an hour, with the top machines. |
 | 🧲 **Wireless charging** | Armor, hands, hot bar and Curios slots, everywhere or inside an area. |
-| 🔁 **Backup network** | A Receiver switches to a backup network when its own runs dry. |
+| 🔁 **Backup network** | A backup network covers whatever the main one cannot supply. |
 | 📖 **An animated guide** | A 3D book that opens in your hand. |
 
 ![Wireless energy across dimensions](https://cdn.modrinth.com/data/ufMZiRnE/images/e59ba1fa64fe5d5df40d8e46f12476156bbcb29f.png)
@@ -66,7 +66,7 @@ The way in. Mount it on any face of a generator or battery and it sends that ene
 The way out. Mount it on a machine and it hands over exactly what the machine asks for, from any dimension.
 
 - 📶 Its antenna moves while energy flows.
-- 🔁 A backup network takes over when the main one runs dry.
+- 🔁 A backup network helps as soon as the main one falls short.
 - 🔢 Priority and FE/t limit per device: the higher number is served first.
 
 > ⛏️ **Need resources?** The **[Dimensional Flux Miner](https://www.curseforge.com/minecraft/mc-mods/dimensional-flux-miner)** makes the ores of its dimension appear out of nothing. Its Crusher and Electric Furnace love a Receiver, and the Miner can even produce Dimensional Flux Ore.

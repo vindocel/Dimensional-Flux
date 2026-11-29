@@ -125,6 +125,13 @@ public class NetworkStatistics {
         mInventoryEnergy = SaturatingMath.add(mInventoryEnergy, energy);
     }
 
+    /** Energy given to devices that use this network as their backup, counted as consumption in the next sample. */
+    private long mBackupEnergy;
+
+    public void recordBackupSupply(long energy) {
+        mBackupEnergy = SaturatingMath.add(mBackupEnergy, energy);
+    }
+
     public long totalBuffer;
     public long bufferCapacity;
     public long totalEnergy;
@@ -153,6 +160,8 @@ public class NetworkStatistics {
             if (change > 0) in = SaturatingMath.add(in, change);
             else if (change < 0) out = SaturatingMath.add(out, change == Long.MIN_VALUE ? Long.MAX_VALUE : -change);
         }
+        out = SaturatingMath.add(out, mBackupEnergy);
+        mBackupEnergy = 0;
         history.record(in, out);
         hourHistory.record(in, out);
         unmetHistory.record(mUnmet, 0);

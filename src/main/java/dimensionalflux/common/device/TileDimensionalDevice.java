@@ -212,9 +212,6 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
         updateTransferringState();
         updateConnectedState();
         saveBufferIfDue(false);
-        if ((level.getGameTime() + worldPosition.hashCode()) % 20 == 0) {
-            checkFailover();
-        }
         if (mSettingsChanged) {
             sendBlockUpdate();
             mSettingsChanged = false;
@@ -349,20 +346,31 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
 
     // ---- backup network ----
 
-    /** How long a network must be without energy, or with it again, before a device switches, in ticks. */
-    /** Ticks without (or with) energy before a device moves to its backup network (or back), from the server setting. */
+    /** Ticks the primary network must give nothing before a device is shown as running on its backup alone. */
     public static int failoverTicks() {
         return dimensionalflux.DimensionalConfig.backupSwitchSeconds * 20;
     }
+    /** How long a state of the backup stays shown after energy last came that way, so the colors do not flicker. */
+    private static final int BACKUP_HOLD_TICKS = 20;
     private static final String BACKUP = "backup_network";
     private static final String PRIMARY = "primary_network";
+    private static final String BACKUP_STATE = "backup_state";
 
-    /** The network to fall back to; saved and synced. */
+    /** No energy from the backup network lately. */
+    public static final int BACKUP_IDLE = 0;
+    /** The backup network covers part of the demand, next to the device's own network. */
+    public static final int BACKUP_SHARED = 1;
+    /** The backup network covers all of it: the device's own network gave nothing for a while. */
+    public static final int BACKUP_ONLY = 2;
+
+    /** The network that covers what the device's own network cannot; saved and synced. */
     private int mBackupNetworkID = DimensionalConstants.INVALID_NETWORK_ID;
-    /** The device's own network while it runs on the backup; invalid when it runs on its own. Saved and synced. */
-    private int mPrimaryNetworkID = DimensionalConstants.INVALID_NETWORK_ID;
+    /** Synced: one of the BACKUP_ states. */
+    private int mBackupState = BACKUP_IDLE;
+    /** Game times energy last came from the backup and from the device's own network. */
+    private long mLastBackupEnergy = Long.MIN_VALUE / 2, mLastPrimaryEnergy;
 
-    /** Whether the device may fall back to another network: Receivers and the Tesla Broadcaster. */
+    /** Whether the device may have a backup network: Receivers and the Tesla Broadcaster. */
     public boolean usesBackup() {
         return getDeviceType().isReceiver();
     }
@@ -371,48 +379,54 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
         return mBackupNetworkID;
     }
 
-    /** The configured primary network, including while this device is running on its backup. */
+    /** The device's own network; it stays linked to it while a backup helps. */
     public int getPrimaryNetworkID() {
-        return isOnBackup() ? mPrimaryNetworkID : mNetworkID;
+        return mNetworkID;
     }
 
-    /** Whether the device is running on its backup network now. */
+    /** Whether the backup network fed the device lately, alone or next to its own network. */
     public boolean isOnBackup() {
-        return mPrimaryNetworkID != DimensionalConstants.INVALID_NETWORK_ID;
+        return mBackupState != BACKUP_IDLE;
     }
 
-    /** A player linked the device by hand: it is on its own network again. */
+    /** One of {@link #BACKUP_IDLE}, {@link #BACKUP_SHARED} and {@link #BACKUP_ONLY}. */
+    public int getBackupState() {
+        return mBackupState;
+    }
+
+    /** A player linked the device by hand: the backup state starts over. */
     public void onLinkedByPlayer() {
-        if (isOnBackup()) {
-            mPrimaryNetworkID = DimensionalConstants.INVALID_NETWORK_ID;
-            mSettingsChanged = true;
-            markChunkUnsaved();
-        }
+        mLastBackupEnergy = Long.MIN_VALUE / 2;
+        setBackupState(BACKUP_IDLE);
     }
 
-    /** Moves to the backup after the own network had no energy for a while, and back once it has energy again. */
-    private void checkFailover() {
-        if (!usesBackup() || mBackupNetworkID == DimensionalConstants.INVALID_NETWORK_ID) {
-            return;
+    /**
+     * Server, after every network ran its cycle: takes from the backup network what the device's own network left
+     * unmet in this tick, within the device limit and what its machines accept now, and delivers it at once.
+     */
+    public void supplyFromBackup() {
+        if (level == null) return;
+        var handler = getTransferHandler();
+        long shortfall = handler.takeBackupShortfall();
+        long now = level.getGameTime();
+        if (handler.getChange() < 0) mLastPrimaryEnergy = now;
+        if (shortfall > 0 && mBackupNetworkID != DimensionalConstants.INVALID_NETWORK_ID && mBackupNetworkID != mNetworkID
+                && DimensionalNetworkData.getNetwork(mBackupNetworkID) instanceof ServerDimensionalNetwork backup && backup.isValid()) {
+            long wanted = handler.backupDemand(shortfall);
+            long lent = wanted > 0 ? backup.lend(wanted) : 0;
+            if (lent > 0 && handler.deliverFromBackup(lent) > 0) {
+                mLastBackupEnergy = now;
+            }
         }
-        if (!isOnBackup()) {
-            if (mNetwork instanceof ServerDimensionalNetwork own && own.ticksWithoutEnergy() >= failoverTicks()
-                    && DimensionalNetworkData.getNetwork(mBackupNetworkID) instanceof ServerDimensionalNetwork backup
-                    && backup != own && backup.hasEnergyNow()) {
-                int ownID = mNetworkID;
-                if (connect(backup)) {
-                    mPrimaryNetworkID = ownID;
-                }
-            }
-        } else if (DimensionalNetworkData.getNetwork(mPrimaryNetworkID) instanceof ServerDimensionalNetwork own) {
-            if (own.ticksWithEnergy() >= failoverTicks() && connect(own)) {
-                mPrimaryNetworkID = DimensionalConstants.INVALID_NETWORK_ID;
-            }
-        } else {
-            // the own network was deleted: the backup becomes the device's network
-            mPrimaryNetworkID = DimensionalConstants.INVALID_NETWORK_ID;
+        int state = now - mLastBackupEnergy > BACKUP_HOLD_TICKS ? BACKUP_IDLE
+                : now - mLastPrimaryEnergy >= failoverTicks() ? BACKUP_ONLY : BACKUP_SHARED;
+        setBackupState(state);
+    }
+
+    private void setBackupState(int state) {
+        if (mBackupState != state) {
+            mBackupState = state;
             mSettingsChanged = true;
-            markChunkUnsaved();
         }
     }
 
@@ -422,7 +436,6 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
     protected final void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.putInt(BACKUP, mBackupNetworkID);
-        output.putInt(PRIMARY, mPrimaryNetworkID);
         output.putInt(DimensionalConstants.REDSTONE, mRedstone.ordinal());
         output.putInt(NETWORK, mNetworkID);
         output.putString(NAME, mCustomName);
@@ -441,7 +454,9 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
         mOwnerUUID = input.read(OWNER, UUIDUtil.CODEC).orElse(Util.NIL_UUID);
         mRedstone = RedstoneMode.byId(input.getIntOr(DimensionalConstants.REDSTONE, 0));
         mBackupNetworkID = input.getIntOr(BACKUP, DimensionalConstants.INVALID_NETWORK_ID);
-        mPrimaryNetworkID = input.getIntOr(PRIMARY, DimensionalConstants.INVALID_NETWORK_ID);
+        // saved while an earlier version had moved the device onto its backup: it belongs to its own network
+        int primary = input.getIntOr(PRIMARY, DimensionalConstants.INVALID_NETWORK_ID);
+        if (primary != DimensionalConstants.INVALID_NETWORK_ID) mNetworkID = primary;
         mForcedLoading = input.getBooleanOr(FORCED, false);
         input.child(TRANSFER).ifPresent(getTransferHandler()::load);
         loadDevice(input);
@@ -466,7 +481,7 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
         output.putBoolean(ACTIVE, mTransferring);
         output.putInt(DimensionalConstants.REDSTONE, mRedstone.ordinal());
         output.putInt(BACKUP, mBackupNetworkID);
-        output.putInt(PRIMARY, mPrimaryNetworkID);
+        output.putInt(BACKUP_STATE, mBackupState);
         getTransferHandler().writeClientState(output.child(TRANSFER));
         writeDeviceClientState(output);
     }
@@ -474,7 +489,7 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
     private void readClientState(ValueInput input) {
         mRedstone = RedstoneMode.byId(input.getIntOr(DimensionalConstants.REDSTONE, 0));
         mBackupNetworkID = input.getIntOr(BACKUP, DimensionalConstants.INVALID_NETWORK_ID);
-        mPrimaryNetworkID = input.getIntOr(PRIMARY, DimensionalConstants.INVALID_NETWORK_ID);
+        mBackupState = input.getIntOr(BACKUP_STATE, BACKUP_IDLE);
         mNetworkID = input.getIntOr(NETWORK, DimensionalConstants.INVALID_NETWORK_ID);
         mCustomName = input.getStringOr(NAME, "");
         mOwnerUUID = input.read(OWNER, UUIDUtil.CODEC).orElse(Util.NIL_UUID);
@@ -586,13 +601,16 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
                 mCustomName = name;
             }
         }
+        if (tag.contains(MACHINE_NAME_KEY)) {
+            renameMountedMachine(tag.getStringOr(MACHINE_NAME_KEY, ""));
+        }
         boolean sort = getTransferHandler().changeSettings(tag);
         if (sort && mNetwork.isValid()) {
             ((ServerDimensionalNetwork) mNetwork).markSortConnections();
         }
         if (tag.contains(DimensionalConstants.BACKUP_NETWORK) && usesBackup()) {
             int backup = tag.getIntOr(DimensionalConstants.BACKUP_NETWORK, DimensionalConstants.INVALID_NETWORK_ID);
-            mBackupNetworkID = backup == mNetworkID && !isOnBackup() ? DimensionalConstants.INVALID_NETWORK_ID : backup;
+            mBackupNetworkID = backup == mNetworkID ? DimensionalConstants.INVALID_NETWORK_ID : backup;
         }
         if (tag.contains(DimensionalConstants.REDSTONE) && usesRedstone()) {
             mRedstone = RedstoneMode.byId(tag.getIntOr(DimensionalConstants.REDSTONE, 0));
@@ -686,6 +704,10 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
      */
     public boolean editMachine(BlockPos machine, CompoundTag tag) {
         return false;
+    }
+
+    /** Renames the machine the device is mounted on, from its Home screen; devices that are not mounted ignore it. */
+    protected void renameMountedMachine(String name) {
     }
 
     /** Lets the network lists show a new machine name at once. */

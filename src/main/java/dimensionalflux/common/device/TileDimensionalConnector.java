@@ -125,6 +125,41 @@ public abstract class TileDimensionalConnector extends TileDimensionalDevice {
         return true;
     }
 
+    private static final String HAS_MACHINE = "has_machine";
+    /** Client: whether the connector is mounted on a machine with energy, whose name its Home screen edits. */
+    private boolean mClientHasMachine;
+
+    /**
+     * The Home screen of a connector mounted on a machine names the machine, not the connector: the connector keeps
+     * its own name, which the lists show as the device the machine is reached through.
+     */
+    @Override
+    protected void renameMountedMachine(String name) {
+        renameMachine(worldPosition.relative(getMountingSide()), name.strip());
+    }
+
+    /** The name the player gave the machine this connector is mounted on; empty for the name of the block. */
+    public String getMachineName() {
+        return mMachineName;
+    }
+
+    /** Client: whether the connector is mounted on a machine with energy. */
+    public boolean hasMachine() {
+        return mClientHasMachine;
+    }
+
+    @Override
+    protected void writeDeviceClientState(ValueOutput output) {
+        output.putString(MACHINE_NAME, mMachineName);
+        output.putBoolean(HAS_MACHINE, !attachedMachines().isEmpty());
+    }
+
+    @Override
+    protected void readDeviceClientState(ValueInput input) {
+        mMachineName = input.getStringOr(MACHINE_NAME, "");
+        mClientHasMachine = input.getBooleanOr(HAS_MACHINE, false);
+    }
+
     @Override
     protected void saveDevice(ValueOutput output) {
         if (!mMachineName.isEmpty()) {

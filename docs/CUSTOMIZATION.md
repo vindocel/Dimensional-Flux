@@ -114,7 +114,7 @@ It grants access to every network and permits deletion independently of ordinary
 
 `chunkLoadingOnlyOnline` makes chunk loading depend on players: a device with Load Chunk keeps its chunk loaded only while its owner or a member of its network (a listed member with access, or a member of the team the network is shared with) is online. Anyone a public network or a password lets in does not count. The device's switch keeps its value, so the chunks load again as soon as someone of the network joins; the rule is checked when players join and leave and twice a minute for membership changes. In a singleplayer or LAN world the host chooses it in the in-game editor; on a dedicated server the server owner sets it and players see it read-only.
 
-`backupSwitchSeconds` is how long a network must stay without energy before a Receiver or Tesla Broadcaster with a backup network moves to it, and how long the own network must have energy again before the device returns.
+A backup network always covers, in the same tick, whatever the primary network of a Receiver or Tesla Broadcaster cannot. `backupSwitchSeconds` is how long the primary network must give the device nothing before the device is shown as running on its backup alone.
 
 `alertShortfallSeconds`, `alertReserveSeconds` and `alertCooldownSeconds` time the deficit alerts of networks that turned them on: the shortfall must last that long, the stored energy must be projected to last at most the reserve time, and a network waits the cooldown between two alerts.
 

@@ -299,11 +299,13 @@ public class TileDimensionalReceiver extends TileDimensionalConnector {
 
     @Override
     protected void writeDeviceClientState(ValueOutput output) {
+        super.writeDeviceClientState(output);
         output.putInt(BRIDGE, mBridgeState);
     }
 
     @Override
     protected void readDeviceClientState(ValueInput input) {
+        super.readDeviceClientState(input);
         mBridgeState = input.getIntOr(BRIDGE, BRIDGE_OPEN);
     }
 

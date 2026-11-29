@@ -128,7 +128,15 @@ public abstract class GuiDimensionalCore extends GuiPopupHost {
     @Override
     protected void drawBackgroundLayer(GuiGraphicsExtractor gr, int mouseX, int mouseY, float deltaTicks) {
         super.drawBackgroundLayer(gr, mouseX, mouseY, deltaTicks);
-        DfStyle.setAccent(mNetwork.isValid() ? mNetwork.getNetworkColor() & 0xFFFFFF : -1);
+        int backup = backupColor();
+        if (backup >= 0 && backupOnly()) {
+            // the backup feeds the device alone: the whole screen takes its color
+            DfStyle.setAccent(backup);
+        } else {
+            DfStyle.setAccent(mNetwork.isValid() ? mNetwork.getNetworkColor() & 0xFFFFFF : -1);
+            // while it helps, every window of the screen is split: network color on the left, backup on the right
+            DfStyle.setBackupBand(backup);
+        }
         DfStyle.setDark(DeviceSettings.dark(menu.mProvider instanceof TileDimensionalDevice device ? device.getBlockPos() : null));
         if (!isEmbedded()) {
             // a screen shown in a window has the window as its panel
@@ -172,10 +180,34 @@ public abstract class GuiDimensionalCore extends GuiPopupHost {
         renderNetwork(gr, name, color, leftPos + HOME_DISPLAY_X, y, HOME_DISPLAY_WIDTH);
     }
 
-    /** The network name in a sunken well with a stripe in the network color. */
+    /**
+     * The color of the backup network while it feeds the device of this screen, alone or next to its own network;
+     * -1 otherwise.
+     */
+    protected int backupColor() {
+        if (menu.mProvider instanceof TileDimensionalDevice device && device.usesBackup() && device.isOnBackup()) {
+            var backup = ClientCache.getNetwork(device.getBackupNetworkID());
+            if (backup.isValid()) return backup.getNetworkColor() & 0xFFFFFF;
+        }
+        return -1;
+    }
+
+    /** Whether the backup network feeds the device of this screen alone. */
+    protected boolean backupOnly() {
+        return menu.mProvider instanceof TileDimensionalDevice device && device.getBackupState() == TileDimensionalDevice.BACKUP_ONLY;
+    }
+
+    /**
+     * The network name in a sunken well with a stripe in the network color, or in the backup color while the backup
+     * feeds the device alone.
+     */
     protected void renderNetwork(GuiGraphicsExtractor gr, String name, int color, int x, int y, int width) {
         DfStyle.slot(gr, x, y, width, 12);
         SteelframePaint.fill(gr, x + 1, y + 1, x + 5, y + 11, color | 0xFF000000);
+        int backup = backupColor();
+        if (backup >= 0 && backupOnly()) {
+            SteelframePaint.fill(gr, x + 1, y + 1, x + 5, y + 11, backup | 0xFF000000);
+        }
         DfStyle.scrollingPanelText(gr, font, name, x + 8, y + 2, width - 12, DfStyle.TEXT);
     }
 

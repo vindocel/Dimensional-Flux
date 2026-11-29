@@ -131,15 +131,37 @@ public class GuiDimensionalDeviceHome extends GuiTabCore {
         return DimensionalEditBox.create(label.get() + ": ", font, leftPos + FIELD_X, topPos + y, FIELD_W, FIELD_H);
     }
 
+    /** The machine a Receiver or Emitter of this screen is mounted on, when it has energy; null otherwise. */
+    @javax.annotation.Nullable
+    private net.minecraft.world.level.block.state.BlockState mountedMachine() {
+        if (getDevice() instanceof dimensionalflux.common.device.TileDimensionalConnector connector && connector.hasMachine()
+                && connector.getLevel() != null) {
+            return connector.getLevel().getBlockState(connector.getBlockPos().relative(connector.getMountingSide()));
+        }
+        return null;
+    }
+
     @Override
     public void init() {
         super.init();
         TileDimensionalDevice device = getDevice();
 
         mCustomName = field(DimensionalTranslate.NAME, 28);
-        mCustomName.setMaxLength(TileDimensionalDevice.MAX_CUSTOM_NAME_LENGTH);
-        mCustomName.setValue(device.getCustomName());
-        mCustomName.setResponder(name -> send(tag -> tag.putString(DimensionalConstants.CUSTOM_NAME, name)));
+        if (mountedMachine() != null) {
+            // on a machine, the name is the machine's: the Receiver or Emitter keeps its own name, and an old custom
+            // name of the connector is cleared the first time the machine is renamed
+            var connector = (dimensionalflux.common.device.TileDimensionalConnector) device;
+            mCustomName.setMaxLength(TileDimensionalDevice.MAX_MACHINE_NAME_LENGTH);
+            mCustomName.setValue(connector.getMachineName());
+            mCustomName.setResponder(name -> send(tag -> {
+                tag.putString(TileDimensionalDevice.MACHINE_NAME_KEY, name);
+                tag.putString(DimensionalConstants.CUSTOM_NAME, "");
+            }));
+        } else {
+            mCustomName.setMaxLength(TileDimensionalDevice.MAX_CUSTOM_NAME_LENGTH);
+            mCustomName.setValue(device.getCustomName());
+            mCustomName.setResponder(name -> send(tag -> tag.putString(DimensionalConstants.CUSTOM_NAME, name)));
+        }
         addRenderableWidget(mCustomName);
 
         mPriority = field(DimensionalTranslate.PRIORITY, 45).setDigitsOnly().setAllowNegatives(true);
@@ -264,7 +286,8 @@ public class GuiDimensionalDeviceHome extends GuiTabCore {
         int color = getNetwork().getNetworkColor();
         String network = getNetwork().getNetworkName();
         if (getDevice().isOnBackup()) {
-            network += " · " + DimensionalTranslate.BACKUP_ACTIVE.get();
+            network += " · " + (getDevice().getBackupState() == dimensionalflux.common.device.TileDimensionalDevice.BACKUP_ONLY
+                    ? DimensionalTranslate.BACKUP_ACTIVE : DimensionalTranslate.BACKUP_SHARED).get();
         }
         if (getDevice() instanceof dimensionalflux.common.device.TileDimensionalReceiver receiver) {
             switch (receiver.getBridgeState()) {
@@ -279,7 +302,9 @@ public class GuiDimensionalDeviceHome extends GuiTabCore {
         renderNetwork(gr, network, color, topPos + 8);
         renderTransfer(gr, getDevice(), leftPos + 30, topPos + 90);
         if (mCustomName.getValue().isEmpty()) {
-            mCustomName.drawPlaceholder(gr, Language.getInstance().getOrDefault(getDevice().getBlockState().getBlock().getDescriptionId()),
+            var machine = mountedMachine();
+            mCustomName.drawPlaceholder(gr, machine != null ? machine.getBlock().getName().getString()
+                            : Language.getInstance().getOrDefault(getDevice().getBlockState().getBlock().getDescriptionId()),
                     DfStyle.screenLabelColor());
         }
         int label = TextColors.opaque(color);

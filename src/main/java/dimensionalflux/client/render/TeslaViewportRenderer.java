@@ -129,7 +129,8 @@ public class TeslaViewportRenderer extends PictureInPictureRenderer<TeslaViewpor
         ClientCompat.rotate(poseStack, Axis.YP.rotationDegrees(state.yaw()));
         poseStack.translate(-PIVOT_X, -PIVOT_Y, -PIVOT_Z);
 
-        int[] tesla = {state.color() | 0xFF000000};
+        // the preview shows the broadcaster in its network color on both marker groups
+        int[] tesla = {state.color() | 0xFF000000, state.color() | 0xFF000000};
 
         submitBlock(collector, poseStack, state.lower(), BlockPos.ZERO, tesla);
         if (state.upper() != null) {

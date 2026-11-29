@@ -27,6 +27,12 @@ public final class EventHandler {
         for (DimensionalNetwork network : DimensionalNetworkData.getAllNetworks()) {
             network.onEndServerTick();
         }
+        // then backup networks cover what each network left unmet, after serving their own consumers
+        for (DimensionalNetwork network : DimensionalNetworkData.getAllNetworks()) {
+            if (network instanceof dimensionalflux.common.connection.ServerDimensionalNetwork server) {
+                server.supplyFromBackups();
+            }
+        }
         // the online rule of chunk loading: soon after the world starts, then twice a minute for membership changes
         if (event.getServer().getTickCount() % 600 == 100) {
             DimensionalChunkLoading.refresh(event.getServer());

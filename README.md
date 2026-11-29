@@ -47,7 +47,7 @@ Put an Emitter on a generator, a Receiver on a machine, link both to the same ne
 | 🔋 **Network storage** | The **Dimensional Battery** keeps the reserve; device buffers never become storage. |
 | 🧲 **Wireless item charging** | Across dimensions through a **Controller**, or inside a Tesla's area. |
 | 📊 **Monitoring** | Transfer charts, moving averages, machine rankings, deficit alerts and a handheld HUD. |
-| 🔁 **Configurable operation** | Priorities, limits, redstone modes, chunk loading and backup-network failover. |
+| 🔁 **Configurable operation** | Priorities, limits, redstone modes, chunk loading and supplementing backup networks. |
 | 🖥️ **Steelframe screens** | Draggable windows, light and dark looks, network-colored displays and particles you control. |
 | 📖 **Dimensional Flux Guide** | An animated book that explains the whole mod, in game. |
 
@@ -130,8 +130,8 @@ Owners assign **User** or **Administrator** access and can block individual play
 
 ### 🔁 Backup networks, redstone and chunk loading
 
-- 🔁 **Backup network** (Receivers and Tesla Broadcasters): right-click a network in Network Selection to make it the backup, again to clear it. After five seconds without energy on its own network the device moves to the backup, and it returns once its own network has had energy for five seconds.
-  Its row shows a two-color stripe and a small chain icon linking it to this device's primary network. The icon blends both network colors equally in RGB. The status changes from Backup to In use during failover; security and access remain in the tooltip. Other devices keep their own independent backup choices.
+- 🔁 **Backup network** (Receivers and Tesla Broadcasters): right-click a network in Network Selection to make it the backup, again to clear it. The device stays on its own network; whenever that network cannot cover all of its demand, the backup gives the rest in the same tick, after serving its own machines, and stops by itself once the own network covers the demand again. While both feed the device, its screen and windows are split down the middle, the left half in the own network color and the right half, with its tabs and buttons, in the backup color, and Home shows "with backup"; in the world, the two colored corners on the right of the Tesla crown or the Receiver antenna take the backup color. After five seconds with nothing from the own network the whole screen and all four corners take the backup color and Home shows "on backup".
+  Its row shows a two-color stripe and a small chain icon linking it to this device's primary network. The icon blends both network colors equally in RGB. The status changes from Backup to Helping or In use; security and access remain in the tooltip. Other devices keep their own independent backup choices.
 - 🔴 **Redstone tab** (Emitters, Receivers and Tesla Broadcasters): always on, only with a signal or only without one. A stopped device stays linked.
 - 📶 **Comparator**: next to a Dimensional Battery it reads the stored charge from 0 to 15.
 - 🗺️ **Load Chunk** keeps a device's chunk loaded when the server allows it.

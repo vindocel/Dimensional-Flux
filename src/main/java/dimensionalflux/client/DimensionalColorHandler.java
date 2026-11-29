@@ -44,20 +44,44 @@ public record DimensionalColorHandler() implements ItemTintSource {
     /**
      * Tint source list for the Dimensional Emitter and Receiver models, whose colored parts use tint index 0.
      */
-    public static final List<BlockTintSource> DEVICE_BLOCK_TINTS = List.of(new BlockTintSource() {
-        @Override
-        public int color(BlockState state) {
-            return NO_NETWORK_DEVICE_COLOR | 0xFF000000;
-        }
+    public static final List<BlockTintSource> DEVICE_BLOCK_TINTS = List.of(deviceTint(0), deviceTint(1));
 
-        @Override
-        public int colorInWorld(BlockState state, BlockAndTintGetter world, BlockPos pos) {
-            if (world.getBlockEntity(pos) instanceof TileDimensionalDevice device) {
-                return getDeviceColor(device) | 0xFF000000;
+    /**
+     * Tint index 0 colors every marker of a device; on the Receiver antenna and the Tesla Broadcaster crown, the
+     * markers on the right side of the front use tint index 1, which takes the backup network color while a backup
+     * helps, so a device fed by two networks shows both colors from afar.
+     */
+    private static BlockTintSource deviceTint(int index) {
+        return new BlockTintSource() {
+            @Override
+            public int color(BlockState state) {
+                return NO_NETWORK_DEVICE_COLOR | 0xFF000000;
             }
-            return color(state);
+
+            @Override
+            public int colorInWorld(BlockState state, BlockAndTintGetter world, BlockPos pos) {
+                if (world.getBlockEntity(pos) instanceof TileDimensionalDevice device) {
+                    return getDeviceColor(device, index) | 0xFF000000;
+                }
+                return color(state);
+            }
+        };
+    }
+
+    /**
+     * The color of a device marker group: group 0 takes the network color, or the backup color while the backup feeds
+     * the device alone; group 1 takes the backup color while the backup helps or feeds it alone.
+     */
+    public static int getDeviceColor(TileDimensionalDevice device, int index) {
+        int state = device.getBackupState();
+        boolean backup = state == TileDimensionalDevice.BACKUP_ONLY || index == 1 && state == TileDimensionalDevice.BACKUP_SHARED;
+        if (backup && device.usesBackup()) {
+            var network = ClientCache.getNetwork(device.getBackupNetworkID());
+            // the same livelier shade the network color takes on devices
+            if (network.isValid()) return dimensionalflux.common.util.Colors.livelier(network.getNetworkColor(), 1.1f) & 0xFFFFFF;
         }
-    });
+        return getDeviceColor(device);
+    }
 
     /**
      * @return the network color of a placed Emitter or Receiver, or neutral steel without a network

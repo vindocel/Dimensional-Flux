@@ -49,6 +49,7 @@ public class DimensionalReceiverRenderer
         int rotation;
         final float[] head = new float[3];
         int color;
+        int backupColor;
         boolean active;
         boolean hidden;
     }
@@ -70,7 +71,8 @@ public class DimensionalReceiverRenderer
             return;
         }
         System.arraycopy(entity.getHeadPose(partialTick), 0, state.head, 0, 3);
-        state.color = DimensionalColorHandler.getDeviceColor(entity);
+        state.color = DimensionalColorHandler.getDeviceColor(entity, 0);
+        state.backupColor = DimensionalColorHandler.getDeviceColor(entity, 1);
         state.active = entity.getBlockState().hasProperty(DimensionalConnectorBlock.ACTIVE)
                 && entity.getBlockState().getValue(DimensionalConnectorBlock.ACTIVE);
     }
@@ -102,9 +104,10 @@ public class DimensionalReceiverRenderer
         ClientCompat.rotate(poseStack, Axis.XP.rotationDegrees(state.head[1]));
         ClientCompat.rotate(poseStack, Axis.ZP.rotationDegrees(state.head[2]));
         poseStack.translate(-PX, -PY, -PZ);
-        // tint index 0 colors the four antenna corners with the network color
+        // tint index 0 colors the antenna corners with the network color, index 1 the two on the right of the front,
+        // which take the backup color while a backup network helps
         collector.submitBlockModel(poseStack, ClientCompat.cutoutBlockSheet(), List.of(head),
-                new int[]{state.color | 0xFF000000}, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+                new int[]{state.color | 0xFF000000, state.backupColor | 0xFF000000}, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
         poseStack.popPose();
     }
 }

@@ -87,6 +87,9 @@ final class DimensionalFluxGameTests {
     private static final Identifier NETWORK_BRIDGE = DimensionalFlux.location("port_network_bridge");
     private static final Identifier BRIDGE_LOOP = DimensionalFlux.location("port_bridge_loop");
     private static final Identifier LOGISTICS_NODE = DimensionalFlux.location("port_logistics_node");
+    private static final Identifier HOME_MACHINE_NAME = DimensionalFlux.location("port_home_machine_name");
+    private static final Identifier TESLA_BACKUP = DimensionalFlux.location("port_tesla_backup");
+    private static final Identifier TESLA_PER_TICK_INPUT = DimensionalFlux.location("port_tesla_per_tick_input");
     private static final Identifier STEADY_PULL = DimensionalFlux.location("port_steady_pull");
     private static final Identifier GREEDY_PULL = DimensionalFlux.location("port_greedy_pull");
     private static final Identifier BATTERY_POOL = DimensionalFlux.location("port_battery_pool");
@@ -153,6 +156,9 @@ final class DimensionalFluxGameTests {
             registry.register(NETWORK_BRIDGE, DimensionalFluxGameTests::networkBridge);
             registry.register(BRIDGE_LOOP, DimensionalFluxGameTests::bridgeLoop);
             registry.register(LOGISTICS_NODE, DimensionalFluxGameTests::logisticsNode);
+            registry.register(TESLA_BACKUP, DimensionalFluxGameTests::teslaBackup);
+            registry.register(HOME_MACHINE_NAME, DimensionalFluxGameTests::homeMachineName);
+            registry.register(TESLA_PER_TICK_INPUT, DimensionalFluxGameTests::teslaPerTickInput);
             registry.register(STEADY_PULL, DimensionalFluxGameTests::steadyPull);
             registry.register(GREEDY_PULL, DimensionalFluxGameTests::greedyPull);
             registry.register(BATTERY_POOL, DimensionalFluxGameTests::batteryPool);
@@ -170,7 +176,7 @@ final class DimensionalFluxGameTests {
         var environment = event.registerEnvironment(STRUCTURE, new TestEnvironmentDefinition.AllOf(List.of()));
         var data = new TestData<>(environment, STRUCTURE, 200, 0, true, Rotation.NONE);
         event.registerTest(CONFIGURATION, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, CONFIGURATION), data));
-        for (Identifier id : List.of(TELEMETRY, TRANSFER, STORAGE, SECURITY, CELL, MATERIALS, PLUG_PRIORITY, POINT_PRIORITY, PLACEMENT_ACCESS, CONFIGURATOR_PASTE, CONFIGURATOR_WAND, DEVICE_RECIPES, MONITORING, ORE_GENERATION, MAP_COLORS, SATURATION, SHARD_RECIPES, MOUNTING_FACE, CONNECTOR_ORIENTATION, ACTIVE_STATE, TESLA_AREA, TESLA_OFFSET, TESLA_PREVIEW, HIDE_BLOCK, TESLA_TARGETS, TESLA_INPUTS, MACHINE_EDIT, STAGING_CEILING, REDSTONE_MODE, SHARE_BY_DEMAND, SCOREBOARD_TEAM, RECEIVER_PULL, NETWORK_BRIDGE, BRIDGE_LOOP, STEADY_PULL, GREEDY_PULL, BATTERY_POOL, CHUNK_ONLINE_RULE, WRENCH_PICKUP, SPACED_PULL)) {
+        for (Identifier id : List.of(TELEMETRY, TRANSFER, STORAGE, SECURITY, CELL, MATERIALS, PLUG_PRIORITY, POINT_PRIORITY, PLACEMENT_ACCESS, CONFIGURATOR_PASTE, CONFIGURATOR_WAND, DEVICE_RECIPES, MONITORING, ORE_GENERATION, MAP_COLORS, SATURATION, SHARD_RECIPES, MOUNTING_FACE, CONNECTOR_ORIENTATION, ACTIVE_STATE, TESLA_AREA, TESLA_OFFSET, TESLA_PREVIEW, HIDE_BLOCK, TESLA_TARGETS, TESLA_INPUTS, MACHINE_EDIT, STAGING_CEILING, REDSTONE_MODE, SHARE_BY_DEMAND, SCOREBOARD_TEAM, RECEIVER_PULL, NETWORK_BRIDGE, BRIDGE_LOOP, STEADY_PULL, GREEDY_PULL, BATTERY_POOL, CHUNK_ONLINE_RULE, WRENCH_PICKUP, SPACED_PULL, TESLA_BACKUP, HOME_MACHINE_NAME)) {
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
         // the deficit alert waits 30 seconds, so its test runs longer
@@ -181,6 +187,9 @@ final class DimensionalFluxGameTests {
         event.registerTest(CROSS_DIMENSION_PRIORITY, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, CROSS_DIMENSION_PRIORITY), slow));
         if (net.neoforged.fml.ModList.get().isLoaded("logisticsnetworks")) {
             event.registerTest(LOGISTICS_NODE, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, LOGISTICS_NODE), data));
+        }
+        if (net.neoforged.fml.ModList.get().isLoaded("biggerreactorsrework")) {
+            event.registerTest(TESLA_PER_TICK_INPUT, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TESLA_PER_TICK_INPUT), data));
         }
         if (net.neoforged.fml.ModList.get().isLoaded("curios")) {
             event.registerTest(CURIOS_CHARGING, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, CURIOS_CHARGING), data));
@@ -571,30 +580,131 @@ final class DimensionalFluxGameTests {
         helper.succeed();
     }
 
-    /** A Receiver moves to its backup network when its own has no energy, and back once it has energy again. */
+    /**
+     * A backup network covers what a Receiver's own network cannot, in the same tick: with 100 FE/t of its own and a
+     * machine that takes 600 FE/t, the machine gets a steady 600 every tick and the Receiver shows Shared; with no
+     * energy of its own for the switch delay it shows Backup only; once its own network covers the demand again the
+     * backup stops by itself. The Receiver never leaves its own network.
+     */
     private static void failover(GameTestHelper helper) {
         var player = tester(helper, "PortFailover");
         var data = DimensionalNetworkData.getInstance();
         var own = data.createNetwork(player, "Own", 0xAA8833, SecurityLevel.PUBLIC, "");
         var backup = data.createNetwork(player, "Backup", 0x3388AA, SecurityLevel.PUBLIC, "");
-        machine(helper, new BlockPos(1, 2, 1), 10_000_000, 0, 1000);
+        machine(helper, new BlockPos(1, 2, 4), 10_000_000, 0, 100);
+        var ownEmitter = connector(helper, new BlockPos(2, 2, 4), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST,
+                TileDimensionalEmitter.class, player, own);
+        var backupSource = machine(helper, new BlockPos(1, 2, 1), 10_000_000, 0, 1000);
         connector(helper, new BlockPos(2, 2, 1), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, backup);
-        var sink = machine(helper, new BlockPos(6, 2, 2), 0, Integer.MAX_VALUE, 0);
+        var sink = machine(helper, new BlockPos(6, 2, 2), 0, 600, 0);
         var receiver = connector(helper, new BlockPos(5, 2, 2), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
                 TileDimensionalReceiver.class, player, own);
         receiver.applySettings(setting(DimensionalConstants.BACKUP_NETWORK, backup.getNetworkID()));
-        helper.runAfterDelay(220, () -> {
-            helper.assertTrue(receiver.getNetwork() == backup && receiver.isOnBackup(), "The Receiver did not move to its backup");
-            helper.assertTrue(sink.getAmountAsLong() > 0, "The backup network delivered nothing");
-            // the own network gets energy again
-            machine(helper, new BlockPos(1, 2, 4), 10_000_000, 0, 1000);
-            connector(helper, new BlockPos(2, 2, 4), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, own);
+        long start = helper.getTick();
+        long[] last = {-1};
+        List<Long> shared = new java.util.ArrayList<>(), alone = new java.util.ArrayList<>();
+        helper.onEachTick(() -> {
+            long tick = helper.getTick() - start, now = sink.getAmountAsLong();
+            if (last[0] >= 0 && tick > 40 && tick <= 80) shared.add(now - last[0]);
+            if (last[0] >= 0 && tick > 250 && tick <= 270) alone.add(now - last[0]);
+            last[0] = now;
         });
-        helper.runAfterDelay(420, () -> {
-            helper.assertTrue(receiver.getNetwork() == own && !receiver.isOnBackup(), "The Receiver did not return to its own network");
+        helper.runAfterDelay(85, () -> {
+            DimensionalFlux.LOGGER.info("VALIDATION backup shared: {} state={}", shared, receiver.getBackupState());
+            helper.assertTrue(shared.stream().allMatch(v -> v == 600), "The backup did not complete the demand every tick: " + shared);
+            helper.assertTrue(receiver.getNetwork() == own, "The Receiver left its own network");
+            helper.assertTrue(receiver.getBackupState() == dimensionalflux.common.device.TileDimensionalDevice.BACKUP_SHARED,
+                    "The Receiver does not show Shared while both networks feed it");
+            // the own network stops giving anything
+            ownEmitter.getTransferHandler().setLimit(0);
+        });
+        helper.runAfterDelay(275, () -> {
+            DimensionalFlux.LOGGER.info("VALIDATION backup alone: {} state={}", alone, receiver.getBackupState());
+            helper.assertTrue(alone.stream().allMatch(v -> v == 600), "The backup alone did not feed the machine: " + alone);
+            helper.assertTrue(receiver.getNetwork() == own, "The Receiver left its own network");
+            helper.assertTrue(receiver.getBackupState() == dimensionalflux.common.device.TileDimensionalDevice.BACKUP_ONLY,
+                    "The Receiver does not show Backup only after its own network gave nothing");
+            // the own network covers the demand again
+            machine(helper, new BlockPos(1, 2, 6), 10_000_000, 0, 1000);
+            connector(helper, new BlockPos(2, 2, 6), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, own);
+        });
+        long[] backupStored = new long[1];
+        helper.runAfterDelay(320, () -> backupStored[0] = backupSource.getAmountAsLong());
+        helper.runAfterDelay(360, () -> {
+            helper.assertTrue(receiver.getBackupState() == dimensionalflux.common.device.TileDimensionalDevice.BACKUP_IDLE,
+                    "The Receiver still shows its backup after its own network covered the demand");
+            helper.assertTrue(backupSource.getAmountAsLong() == backupStored[0], "The backup kept giving while it was not needed");
             releaseMachines(helper);
             helper.succeed();
         });
+    }
+
+    /**
+     * A Tesla Broadcaster whose own network gives 100 FE/t takes the rest from its backup network in the same tick,
+     * so two machines that take 300 FE/t each get a steady 600 FE/t in all, within the broadcaster limit. The backup
+     * source only pushes energy, which the backup network stages for the broadcaster.
+     */
+    private static void teslaBackup(GameTestHelper helper) {
+        var player = tester(helper, "PortTeslaBackup");
+        var data = DimensionalNetworkData.getInstance();
+        var own = data.createNetwork(player, "Tesla own", 0xAA8833, SecurityLevel.PUBLIC, "");
+        var backup = data.createNetwork(player, "Tesla backup", 0x33AA55, SecurityLevel.PUBLIC, "");
+        machine(helper, new BlockPos(1, 1, 1), 10_000_000, 0, 100);
+        connector(helper, new BlockPos(2, 1, 1), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, own);
+        // the backup source only pushes, so the backup network must stage energy for the broadcaster
+        helper.setBlock(new BlockPos(1, 1, 3), RegistryBlocks.CREATIVE_DIMENSIONAL_BATTERY.get());
+        connector(helper, new BlockPos(2, 1, 3), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, backup);
+        var a = machine(helper, new BlockPos(4, 1, 6), 0, 300, 0);
+        var b = machine(helper, new BlockPos(8, 1, 6), 0, 300, 0);
+        var lower = RegistryBlocks.TESLA_BROADCASTER.get().defaultBlockState();
+        helper.setBlock(new BlockPos(6, 1, 6), lower);
+        helper.setBlock(new BlockPos(6, 2, 6), lower.setValue(dimensionalflux.common.block.TeslaBroadcasterBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        var tesla = helper.getBlockEntity(new BlockPos(6, 1, 6), dimensionalflux.common.device.TileTeslaBroadcaster.class);
+        tesla.setOwnerUUID(player.getUUID());
+        tesla.getTransferHandler().setLimit(10_000);
+        helper.assertTrue(tesla.connect(own), "Broadcaster did not link");
+        tesla.applySettings(setting(DimensionalConstants.BACKUP_NETWORK, backup.getNetworkID()));
+        long start = helper.getTick();
+        long[] last = {-1};
+        List<Long> totals = new java.util.ArrayList<>();
+        helper.onEachTick(() -> {
+            long tick = helper.getTick() - start, now = a.getAmountAsLong() + b.getAmountAsLong();
+            if (last[0] >= 0 && tick > 40 && tick <= 80) totals.add(now - last[0]);
+            last[0] = now;
+        });
+        helper.runAfterDelay(85, () -> {
+            DimensionalFlux.LOGGER.info("VALIDATION tesla backup: {} state={}", totals, tesla.getBackupState());
+            helper.assertTrue(totals.stream().allMatch(v -> v == 600), "The backup did not complete the Tesla demand every tick: " + totals);
+            helper.assertTrue(tesla.getNetwork() == own, "The broadcaster left its own network");
+            helper.assertTrue(tesla.getBackupState() == dimensionalflux.common.device.TileDimensionalDevice.BACKUP_SHARED,
+                    "The broadcaster does not show Shared");
+            releaseMachines(helper);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * The Name field on the Home screen of a Receiver mounted on a machine renames the machine, not the Receiver: the
+     * connections list shows the new machine name and the Receiver keeps its own name.
+     */
+    private static void homeMachineName(GameTestHelper helper) {
+        var player = tester(helper, "PortHomeName");
+        var network = DimensionalNetworkData.getInstance().createNetwork(player, "Names", 0x6444BA, SecurityLevel.PUBLIC, "");
+        machine(helper, new BlockPos(6, 2, 2), 0, 1000, 0);
+        var receiver = connector(helper, new BlockPos(5, 2, 2), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
+                TileDimensionalReceiver.class, player, network);
+        receiver.applySettings(setting(DimensionalConstants.CUSTOM_NAME, "Old"));
+        var tag = new net.minecraft.nbt.CompoundTag();
+        tag.putString(dimensionalflux.common.device.TileDimensionalDevice.MACHINE_NAME_KEY, " Forno ");
+        tag.putString(DimensionalConstants.CUSTOM_NAME, "");
+        receiver.applySettings(tag);
+        var machines = receiver.attachedMachines();
+        helper.assertTrue(machines.size() == 1 && machines.getFirst().customName().equals("Forno"),
+                "The machine was not renamed from Home: " + machines);
+        helper.assertTrue(receiver.getCustomName().isEmpty(), "The Receiver did not keep its own name");
+        releaseMachines(helper);
+        helper.succeed();
     }
 
     /**
@@ -1080,6 +1190,63 @@ final class DimensionalFluxGameTests {
         helper.runAfterDelay(100, () -> {
             helper.assertTrue(forward.getBridgeState() == TileDimensionalReceiver.BRIDGE_OPEN, "The bridge stayed paused after the loop broke");
             releaseMachines(helper);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A Tesla Broadcaster feeding a machine whose input is capped per game tick (a Bigger Reactors Rework battery,
+     * 300,000 FE/t with one cell) delivers the same amount every tick: the area scan, which runs while the input is
+     * still full from the last delivery, keeps the machine as a target. The broadcaster's own limit caps the delivery.
+     * Registered only when Bigger Reactors Rework is present.
+     */
+    private static void teslaPerTickInput(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "PortTeslaTick"));
+        var owner = new ServerPlayerRef(player.getUUID());
+        var network = DimensionalNetworkData.getInstance().createNetwork(player, "Tesla tick", 0x6444BA, SecurityLevel.PUBLIC, "");
+        helper.setBlock(new BlockPos(1, 1, 1), RegistryBlocks.CREATIVE_DIMENSIONAL_BATTERY.get());
+        device(helper, new BlockPos(2, 1, 1), RegistryBlocks.DIMENSIONAL_EMITTER.get(), TileDimensionalEmitter.class, network, owner, 0, Long.MAX_VALUE / 4);
+        java.util.function.Function<String, net.minecraft.world.level.block.Block> brr = name ->
+                net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("biggerreactorsrework", name));
+        for (int x = 3; x <= 5; x++) for (int y = 1; y <= 3; y++) for (int z = 2; z <= 4; z++)
+            helper.setBlock(new BlockPos(x, y, z), brr.apply(x == 4 && y == 2 && z == 3 ? "battery_cell" : "battery_casing"));
+        helper.setBlock(new BlockPos(3, 2, 3), brr.apply("battery_terminal"));
+        BlockPos port = new BlockPos(4, 2, 4);
+        helper.setBlock(port, brr.apply("battery_energy_port"));
+        // a battery needs two energy ports; both start as inputs
+        helper.setBlock(new BlockPos(4, 2, 2), brr.apply("battery_energy_port"));
+        var lower = RegistryBlocks.TESLA_BROADCASTER.get().defaultBlockState();
+        helper.setBlock(new BlockPos(6, 1, 6), lower);
+        helper.setBlock(new BlockPos(6, 2, 6), lower.setValue(dimensionalflux.common.block.TeslaBroadcasterBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        var tesla = helper.getBlockEntity(new BlockPos(6, 1, 6), dimensionalflux.common.device.TileTeslaBroadcaster.class);
+        tesla.setOwnerUUID(owner.uuid());
+        tesla.getTransferHandler().setLimit(800_000);
+        helper.assertTrue(tesla.connect(network), "Broadcaster did not link");
+        java.util.function.LongSupplier stored = () -> {
+            var handler = level.getCapability(Capabilities.Energy.BLOCK, helper.absolutePos(port), Direction.SOUTH);
+            return handler == null ? -1 : handler.getAmountAsLong();
+        };
+        long[] last = {-1};
+        List<Long> fast = new java.util.ArrayList<>(), capped = new java.util.ArrayList<>();
+        long start = helper.getTick();
+        helper.onEachTick(() -> {
+            long now = stored.getAsLong();
+            long tick = helper.getTick() - start;
+            if (last[0] >= 0 && now >= 0) {
+                if (tick > 60 && tick <= 100) fast.add(now - last[0]);
+                if (tick > 140 && tick <= 180) capped.add(now - last[0]);
+            }
+            last[0] = now;
+            if (tick == 110) tesla.getTransferHandler().setLimit(80_000);
+        });
+        helper.runAfterDelay(185, () -> {
+            DimensionalFlux.LOGGER.info("VALIDATION tesla per-tick input: limit 800000 {} | limit 80000 {}", fast, capped);
+            helper.assertTrue(fast.size() >= 30 && fast.stream().allMatch(v -> v == 300_000),
+                    "The battery did not take a steady 300,000 FE every tick: " + fast);
+            helper.assertTrue(capped.size() >= 30 && capped.stream().allMatch(v -> v == 80_000),
+                    "The Tesla limit of 80,000 FE/t was not a steady cap: " + capped);
             helper.succeed();
         });
     }

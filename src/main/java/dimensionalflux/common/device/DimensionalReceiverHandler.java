@@ -143,6 +143,27 @@ public class DimensionalReceiverHandler extends DimensionalConnectorHandler {
         mBuffer -= sent;
     }
 
+    /** What is left of the limit after this cycle's delivery and pulls. */
+    private long remainingLimit() {
+        return Math.max(0, satAdd(getLimit(), Math.min(0, mChange)));
+    }
+
+    @Override
+    public long backupDemand(long shortfall) {
+        if (isHalted() || !deliversToMachine() || shortfall <= 0) return 0;
+        return mLink.send(Math.min(shortfall, remainingLimit()), true);
+    }
+
+    @Override
+    public long deliverFromBackup(long energy) {
+        if (energy <= 0) return 0;
+        mBuffer += energy;
+        long sent = deliversToMachine() ? mLink.send(Math.min(mBuffer, remainingLimit()), false) : 0;
+        mBuffer -= sent;
+        mChange -= sent;
+        return sent;
+    }
+
     /** A neighbor pulls energy out of the buffer through the capability. */
     int extract(int amount, TransactionContext transaction) {
         if (amount <= 0 || isHalted()) {

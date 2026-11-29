@@ -145,6 +145,15 @@ public final class MachineEnergy {
     }
 
     /**
+     * Whether a face that already takes energy in still does. Machines that cap their input per game tick (a battery
+     * that took its whole rate this tick) accept nothing until their next tick, so a machine already powered stays
+     * an input while it gives nothing back; only a face that turned into an output, or lost its energy, is dropped.
+     */
+    public static boolean staysInput(@Nullable EnergyHandler handler) {
+        return handler != null && (insert(handler, Integer.MAX_VALUE, true) > 0 || extract(handler, Integer.MAX_VALUE, true) <= 0);
+    }
+
+    /**
      * Whether a machine face takes energy in, so a broadcaster may power it: it accepts a simulated insert, or it is
      * a full input that gives nothing back. Sources, which give energy out and take none in, belong to an Emitter.
      */

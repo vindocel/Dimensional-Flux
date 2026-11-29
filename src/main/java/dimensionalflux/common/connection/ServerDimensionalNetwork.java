@@ -45,12 +45,6 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
     private final StagingLedger mStaging = new StagingLedger();
     private long mBufferLimiter;
 
-    /** Network ticks counted from creation, and when the network last started or stopped having energy. */
-    private long mTicks;
-    private long mWithEnergySince = -1;
-    private long mWithoutEnergySince = -1;
-    /** How often the network checks whether it has energy, in ticks. */
-    private static final int ENERGY_CHECK_TICKS = 20;
 
     private final NetworkAccess mAccess = new NetworkAccess(this);
 
@@ -266,64 +260,55 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
         }
 
         mBufferLimiter = 0;
+        mGuestDemandLast = mGuestDemand;
+        mGuestDemand = 0;
         NetworkTransferCycle.Result result = mCycle.run(mAll, mEmitters, mReceivers, mBatteries, isShareByDemand());
         mStatistics.recordUnmet(result.unmet());
         mBufferBudget.record(result.consumed());
-        mCycle.moveExcessToBatteries(mAll, mBatteries, bufferedEnergy() - heldForDemand() - getBufferCapacity());
+        // energy staged for devices that use this network as their backup waits for them after the cycle
+        long guests = mGuestDemandLast;
+        mCycle.moveExcessToBatteries(mAll, mBatteries, bufferedEnergy() - heldForDemand() - guests - getBufferCapacity());
         // buffers never hold more than the ceiling between cycles: what neither the machines nor the batteries took is lost
-        mCycle.discardAbove(mAll, bufferedEnergy() - heldForDemand() - BufferBudget.MAXIMUM);
+        mCycle.discardAbove(mAll, bufferedEnergy() - heldForDemand() - guests - BufferBudget.MAXIMUM);
         for (var battery : mBatteries) {
             battery.getTransferHandler().onCycleEnd();
             if (battery.getTransferChange() != 0) battery.markEnergyChanged();
         }
-        long limiter = 0;
+        long limiter = mGuestDemandLast;
         for (var receiver : mReceivers) {
             limiter = SaturatingMath.add(limiter, receiver.getTransferHandler().getRequest());
         }
         mBufferLimiter = limiter;
         mStaging.resetAfterCycle(bufferedEnergy());
-        if (++mTicks % ENERGY_CHECK_TICKS == 0) {
-            updateEnergyAvailability();
-        }
         mStatistics.stopProfiling();
     }
 
-    /** Energy the network can hand out: a battery with charge, or an Emitter with energy in its buffer or machine. */
-    private boolean hasSupply() {
-        for (var battery : mBatteries) {
-            if (battery.getTransferBuffer() > 0) return true;
+    /**
+     * What devices using this network as their backup asked for after the last cycle, and in the tick before: machines
+     * that push may stage that much more, and it is held for those devices instead of being moved into batteries.
+     */
+    private long mGuestDemand, mGuestDemandLast;
+
+    /**
+     * Gives a device that uses this network as its backup up to {@code amount}, from what this tick's cycle left;
+     * called after every network ran its cycle. It counts as consumption of this network.
+     */
+    public long lend(long amount) {
+        mGuestDemand = SaturatingMath.add(mGuestDemand, amount);
+        long given = mCycle.lend(amount);
+        if (given > 0) {
+            mStatistics.recordBackupSupply(given);
+            // part of it may have left the buffers, which pushing machines may fill again; no push came since the cycle
+            mStaging.resetAfterCycle(bufferedEnergy());
         }
-        for (var device : mEmitters) {
-            if (device.getTransferHandler() instanceof dimensionalflux.common.device.DimensionalEmitterHandler emitter && emitter.hasEnergy()) {
-                return true;
-            }
+        return given;
+    }
+
+    /** After every network ran its cycle: devices with a backup network take from it what this network left unmet. */
+    public void supplyFromBackups() {
+        for (var device : mReceivers) {
+            if (device.usesBackup()) device.supplyFromBackup();
         }
-        return false;
-    }
-
-    private void updateEnergyAvailability() {
-        if (hasSupply()) {
-            if (mWithEnergySince < 0) mWithEnergySince = mTicks;
-            mWithoutEnergySince = -1;
-        } else {
-            if (mWithoutEnergySince < 0) mWithoutEnergySince = mTicks;
-            mWithEnergySince = -1;
-        }
-    }
-
-    /** How long the network has had energy without a break, in ticks; 0 when it has none or was not checked yet. */
-    public long ticksWithEnergy() {
-        return mWithEnergySince < 0 ? 0 : mTicks - mWithEnergySince;
-    }
-
-    /** How long the network has had no energy, in ticks; 0 when it has energy or was not checked yet. */
-    public long ticksWithoutEnergy() {
-        return mWithoutEnergySince < 0 ? 0 : mTicks - mWithoutEnergySince;
-    }
-
-    /** Whether the last check found energy. */
-    public boolean hasEnergyNow() {
-        return mWithEnergySince >= 0;
     }
 
     /** Energy held by every device except batteries. */

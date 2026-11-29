@@ -96,9 +96,42 @@ public abstract class TransferHandler {
         return 0;
     }
 
+    // backup network
+
+    /** The demand the network left unmet in this tick's cycle; a backup network may cover it. */
+    private long mBackupShortfall;
+
+    final void setBackupShortfall(long shortfall) {
+        mBackupShortfall = Math.max(0, shortfall);
+    }
+
+    /** Takes the demand left unmet in this tick's cycle, once. */
+    public final long takeBackupShortfall() {
+        long shortfall = mBackupShortfall;
+        mBackupShortfall = 0;
+        return shortfall;
+    }
+
+    /**
+     * After the cycle: how much of {@code shortfall} the device could deliver now, within what is left of its
+     * limit and what its machines accept. Only consumers that may use a backup network answer more than zero.
+     */
+    public long backupDemand(long shortfall) {
+        return 0;
+    }
+
+    /**
+     * After the cycle: delivers energy a backup network gave, at once, and counts it in this cycle's change.
+     * Whatever the machines did not take stays in the buffer. Returns the energy delivered.
+     */
+    public long deliverFromBackup(long energy) {
+        return 0;
+    }
+
     /** Clears the state the network cycle left behind. */
     public void onNetworkChanged() {
         mChange = 0;
+        mBackupShortfall = 0;
     }
 
     public final long getBuffer() {
