@@ -87,6 +87,7 @@ final class DimensionalFluxGameTests {
     private static final Identifier NETWORK_BRIDGE = DimensionalFlux.location("port_network_bridge");
     private static final Identifier BRIDGE_LOOP = DimensionalFlux.location("port_bridge_loop");
     private static final Identifier LOGISTICS_NODE = DimensionalFlux.location("port_logistics_node");
+    private static final Identifier TESLA_MINER_OFF = DimensionalFlux.location("port_tesla_miner_off");
     private static final Identifier BACKUP_ACCESS = DimensionalFlux.location("port_backup_access");
     private static final Identifier BACKUP_PULL = DimensionalFlux.location("port_backup_pull");
     private static final Identifier HOME_MACHINE_NAME = DimensionalFlux.location("port_home_machine_name");
@@ -162,6 +163,7 @@ final class DimensionalFluxGameTests {
             registry.register(HOME_MACHINE_NAME, DimensionalFluxGameTests::homeMachineName);
             registry.register(BACKUP_PULL, DimensionalFluxGameTests::backupPull);
             registry.register(BACKUP_ACCESS, DimensionalFluxGameTests::backupAccess);
+            registry.register(TESLA_MINER_OFF, DimensionalFluxGameTests::teslaMinerOff);
             registry.register(TESLA_PER_TICK_INPUT, DimensionalFluxGameTests::teslaPerTickInput);
             registry.register(STEADY_PULL, DimensionalFluxGameTests::steadyPull);
             registry.register(GREEDY_PULL, DimensionalFluxGameTests::greedyPull);
@@ -194,6 +196,9 @@ final class DimensionalFluxGameTests {
         }
         if (net.neoforged.fml.ModList.get().isLoaded("biggerreactorsrework")) {
             event.registerTest(TESLA_PER_TICK_INPUT, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TESLA_PER_TICK_INPUT), data));
+        }
+        if (net.neoforged.fml.ModList.get().isLoaded("dimensionalfluxminer")) {
+            event.registerTest(TESLA_MINER_OFF, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TESLA_MINER_OFF), data));
         }
         if (net.neoforged.fml.ModList.get().isLoaded("curios")) {
             event.registerTest(CURIOS_CHARGING, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, CURIOS_CHARGING), data));
@@ -684,6 +689,92 @@ final class DimensionalFluxGameTests {
             helper.assertTrue(tesla.getBackupState() == dimensionalflux.common.device.TileDimensionalDevice.BACKUP_SHARED,
                     "The broadcaster does not show Shared");
             releaseMachines(helper);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A formed Dimensional Flux Miner switched off in Machines in area gets no energy from a Tesla Broadcaster through
+     * any of its blocks: its terminal and ports share one energy store, and the switch applies to the whole machine.
+     * Registered only when Dimensional Flux Miner is present; the miner is built through its public classes by
+     * reflection, without a compile dependency.
+     */
+    private static void teslaMinerOff(GameTestHelper helper) {
+        var player = tester(helper, "PortMinerOff");
+        var network = DimensionalNetworkData.getInstance().createNetwork(player, "Miner off", 0x6444BA, SecurityLevel.PUBLIC, "");
+        helper.setBlock(new BlockPos(0, 1, 0), RegistryBlocks.CREATIVE_DIMENSIONAL_BATTERY.get());
+        device(helper, new BlockPos(1, 1, 0), RegistryBlocks.DIMENSIONAL_EMITTER.get(), TileDimensionalEmitter.class, network,
+                new ServerPlayerRef(player.getUUID()), 0, Long.MAX_VALUE / 4);
+        BlockPos terminal = new BlockPos(4, 1, 5);
+        Object controller;
+        try {
+            Class<?> structure = Class.forName("dimensionalfluxminer.miner.MinerStructure");
+            Object layout = structure.getMethod("layout", BlockPos.class, Direction.class).invoke(null, helper.absolutePos(terminal), Direction.SOUTH);
+            var blockFor = structure.getMethod("blockFor", Class.forName("dimensionalfluxminer.miner.MinerLayout$Part"));
+            for (Object member : (List<?>) layout.getClass().getMethod("members").invoke(layout)) {
+                BlockPos pos = (BlockPos) member.getClass().getMethod("pos").invoke(member);
+                Object slot = member.getClass().getMethod("slot").invoke(member);
+                Object part = slot.getClass().getMethod("part").invoke(slot);
+                if (((Enum<?>) part).name().equals("MINER_TERMINAL")) continue;
+                helper.getLevel().setBlockAndUpdate(pos, ((net.minecraft.world.level.block.Block) blockFor.invoke(null, part)).defaultBlockState());
+            }
+            var terminalBlock = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(
+                    Identifier.fromNamespaceAndPath("dimensionalfluxminer", "miner_terminal"));
+            helper.setBlock(terminal, terminalBlock.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH));
+            controller = helper.getLevel().getBlockEntity(helper.absolutePos(terminal));
+            controller.getClass().getMethod("tryForm").invoke(controller);
+            helper.assertTrue(Boolean.TRUE.equals(controller.getClass().getMethod("formed").invoke(controller)), "The miner did not form");
+            controller.getClass().getMethod("setRate", int.class).invoke(controller, 1);
+            // a running miner wants energy: room for ten operations, as its own tests do
+            Object buffer = controller.getClass().getMethod("energyBuffer").invoke(controller);
+            long limit = (long) controller.getClass().getMethod("powerLimit").invoke(controller);
+            buffer.getClass().getMethod("setTarget", long.class).invoke(buffer, Math.max(1_000_000L, limit * 10));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+        var lower = RegistryBlocks.TESLA_BROADCASTER.get().defaultBlockState();
+        BlockPos tpos = new BlockPos(9, 1, 2);
+        helper.setBlock(tpos, lower);
+        helper.setBlock(tpos.above(), lower.setValue(dimensionalflux.common.block.TeslaBroadcasterBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        var tesla = helper.getBlockEntity(tpos, dimensionalflux.common.device.TileTeslaBroadcaster.class);
+        tesla.setOwnerUUID(player.getUUID());
+        tesla.getTransferHandler().setLimit(Long.MAX_VALUE / 4);
+        helper.assertTrue(tesla.connect(network), "Broadcaster did not link");
+        // the miner spends what it gets: its store is emptied every tick, so it keeps asking
+        Object minerBuffer;
+        try {
+            minerBuffer = controller.getClass().getMethod("energyBuffer").invoke(controller);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+        var drain = minerBuffer;
+        long[] given = new long[2];
+        long start = helper.getTick();
+        helper.onEachTick(() -> {
+            long tick = helper.getTick() - start;
+            if (tick > 20 && tick <= 40) given[0] += -tesla.getTransferChange();
+            if (tick > 55 && tick <= 90) given[1] += -tesla.getTransferChange();
+            try {
+                drain.getClass().getMethod("setStored", long.class).invoke(drain, 0L);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+        helper.runAfterDelay(42, () -> {
+            var handler = (dimensionalflux.common.device.TeslaBroadcasterHandler) tesla.getTransferHandler();
+            var miner = handler.getTargets().stream()
+                    .filter(t -> dimensionalflux.common.integration.MinerCompat.groupKey(t.entity()) != null).toList();
+            helper.assertTrue(miner.size() == 1, "The miner is not one machine of the broadcaster: " + miner.size());
+            helper.assertTrue(given[0] > 0, "The broadcaster gave the miner nothing while it was on");
+            var tag = new net.minecraft.nbt.CompoundTag();
+            tag.putLong(dimensionalflux.common.device.TileTeslaBroadcaster.TOGGLE_TARGET, miner.getFirst().entity().getBlockPos().asLong());
+            tesla.applySettings(tag);
+        });
+        helper.runAfterDelay(95, () -> {
+            DimensionalFlux.LOGGER.info("VALIDATION tesla miner off: on={} off={}", given[0], given[1]);
+            helper.assertTrue(given[1] == 0, "The broadcaster still powered the switched-off miner: " + given[1] + " FE");
             helper.succeed();
         });
     }

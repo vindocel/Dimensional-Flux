@@ -308,6 +308,8 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
         java.util.Map<BlockPos, TeslaBroadcasterHandler.Target> previous = new java.util.HashMap<>();
         for (var target : mHandler.getTargets()) previous.put(target.entity().getBlockPos(), target);
         List<TeslaBroadcasterHandler.Target> targets = new ArrayList<>();
+        // a multi-block machine switched off by the player stays off through every one of its blocks
+        java.util.Set<BlockPos> disabledGroups = new java.util.HashSet<>();
         for (int cx = min.getX() >> 4; cx <= max.getX() >> 4; cx++) {
             for (int cz = min.getZ() >> 4; cz <= max.getZ() >> 4; cz++) {
                 if (!level.hasChunk(cx, cz)) {
@@ -321,6 +323,8 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
                     }
                     if (mDisabled.contains(p)) {
                         // switched off by the player in the machine list
+                        BlockPos group = dimensionalflux.common.integration.MinerCompat.groupKey(be);
+                        if (group != null) disabledGroups.add(group);
                         continue;
                     }
                     // machines with side configuration accept energy only on some faces, so try the face looking
@@ -340,6 +344,12 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
                     }
                 }
             }
+        }
+        if (!disabledGroups.isEmpty()) {
+            targets.removeIf(t -> {
+                BlockPos group = dimensionalflux.common.integration.MinerCompat.groupKey(t.entity());
+                return group != null && disabledGroups.contains(group);
+            });
         }
         mHandler.setTargets(groupMachines(targets, TeslaBroadcasterHandler.Target::entity));
     }
