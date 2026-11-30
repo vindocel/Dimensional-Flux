@@ -304,6 +304,11 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
         return given;
     }
 
+    /** Whether a device of this owner may use this network as its backup now. */
+    public boolean allowsBackup(java.util.UUID owner) {
+        return mAccess.allowsBackup(owner);
+    }
+
     /** After every network ran its cycle: devices with a backup network take from it what this network left unmet. */
     public void supplyFromBackups() {
         for (var device : mReceivers) {

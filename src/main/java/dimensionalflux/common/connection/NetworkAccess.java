@@ -134,6 +134,15 @@ final class NetworkAccess {
                 || team != null && team.equals(FtbTeamsCompat.serverParty(owner));
     }
 
+    /**
+     * Whether the owner of a device may draw on this network as its backup: the same lasting access a link needs
+     * (owner, member, shared team or public network, or a super administrator online), but never for a device without
+     * an owner, and a password does not count, since a backup is chosen without one.
+     */
+    boolean allowsBackup(UUID owner) {
+        return !Util.NIL_UUID.equals(owner) && hasOngoingAccess(owner);
+    }
+
     private boolean canKeepPasswordLink(IDimensionalDevice device) {
         UUID owner = device.getOwnerUUID();
         NetworkMember member = mNetwork.getMemberByUUID(owner);

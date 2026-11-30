@@ -87,6 +87,8 @@ final class DimensionalFluxGameTests {
     private static final Identifier NETWORK_BRIDGE = DimensionalFlux.location("port_network_bridge");
     private static final Identifier BRIDGE_LOOP = DimensionalFlux.location("port_bridge_loop");
     private static final Identifier LOGISTICS_NODE = DimensionalFlux.location("port_logistics_node");
+    private static final Identifier BACKUP_ACCESS = DimensionalFlux.location("port_backup_access");
+    private static final Identifier BACKUP_PULL = DimensionalFlux.location("port_backup_pull");
     private static final Identifier HOME_MACHINE_NAME = DimensionalFlux.location("port_home_machine_name");
     private static final Identifier TESLA_BACKUP = DimensionalFlux.location("port_tesla_backup");
     private static final Identifier TESLA_PER_TICK_INPUT = DimensionalFlux.location("port_tesla_per_tick_input");
@@ -158,6 +160,8 @@ final class DimensionalFluxGameTests {
             registry.register(LOGISTICS_NODE, DimensionalFluxGameTests::logisticsNode);
             registry.register(TESLA_BACKUP, DimensionalFluxGameTests::teslaBackup);
             registry.register(HOME_MACHINE_NAME, DimensionalFluxGameTests::homeMachineName);
+            registry.register(BACKUP_PULL, DimensionalFluxGameTests::backupPull);
+            registry.register(BACKUP_ACCESS, DimensionalFluxGameTests::backupAccess);
             registry.register(TESLA_PER_TICK_INPUT, DimensionalFluxGameTests::teslaPerTickInput);
             registry.register(STEADY_PULL, DimensionalFluxGameTests::steadyPull);
             registry.register(GREEDY_PULL, DimensionalFluxGameTests::greedyPull);
@@ -176,7 +180,7 @@ final class DimensionalFluxGameTests {
         var environment = event.registerEnvironment(STRUCTURE, new TestEnvironmentDefinition.AllOf(List.of()));
         var data = new TestData<>(environment, STRUCTURE, 200, 0, true, Rotation.NONE);
         event.registerTest(CONFIGURATION, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, CONFIGURATION), data));
-        for (Identifier id : List.of(TELEMETRY, TRANSFER, STORAGE, SECURITY, CELL, MATERIALS, PLUG_PRIORITY, POINT_PRIORITY, PLACEMENT_ACCESS, CONFIGURATOR_PASTE, CONFIGURATOR_WAND, DEVICE_RECIPES, MONITORING, ORE_GENERATION, MAP_COLORS, SATURATION, SHARD_RECIPES, MOUNTING_FACE, CONNECTOR_ORIENTATION, ACTIVE_STATE, TESLA_AREA, TESLA_OFFSET, TESLA_PREVIEW, HIDE_BLOCK, TESLA_TARGETS, TESLA_INPUTS, MACHINE_EDIT, STAGING_CEILING, REDSTONE_MODE, SHARE_BY_DEMAND, SCOREBOARD_TEAM, RECEIVER_PULL, NETWORK_BRIDGE, BRIDGE_LOOP, STEADY_PULL, GREEDY_PULL, BATTERY_POOL, CHUNK_ONLINE_RULE, WRENCH_PICKUP, SPACED_PULL, TESLA_BACKUP, HOME_MACHINE_NAME)) {
+        for (Identifier id : List.of(TELEMETRY, TRANSFER, STORAGE, SECURITY, CELL, MATERIALS, PLUG_PRIORITY, POINT_PRIORITY, PLACEMENT_ACCESS, CONFIGURATOR_PASTE, CONFIGURATOR_WAND, DEVICE_RECIPES, MONITORING, ORE_GENERATION, MAP_COLORS, SATURATION, SHARD_RECIPES, MOUNTING_FACE, CONNECTOR_ORIENTATION, ACTIVE_STATE, TESLA_AREA, TESLA_OFFSET, TESLA_PREVIEW, HIDE_BLOCK, TESLA_TARGETS, TESLA_INPUTS, MACHINE_EDIT, STAGING_CEILING, REDSTONE_MODE, SHARE_BY_DEMAND, SCOREBOARD_TEAM, RECEIVER_PULL, NETWORK_BRIDGE, BRIDGE_LOOP, STEADY_PULL, GREEDY_PULL, BATTERY_POOL, CHUNK_ONLINE_RULE, WRENCH_PICKUP, SPACED_PULL, TESLA_BACKUP, HOME_MACHINE_NAME, BACKUP_PULL, BACKUP_ACCESS)) {
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
         // the deficit alert waits 30 seconds, so its test runs longer
@@ -679,6 +683,71 @@ final class DimensionalFluxGameTests {
             helper.assertTrue(tesla.getNetwork() == own, "The broadcaster left its own network");
             helper.assertTrue(tesla.getBackupState() == dimensionalflux.common.device.TileDimensionalDevice.BACKUP_SHARED,
                     "The broadcaster does not show Shared");
+            releaseMachines(helper);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A device cannot draw on a backup network its owner may not use: a backup set on a Receiver whose owner has no
+     * access to that private network, as a forged request could, gives nothing and is cleared, and edits through the
+     * Connections list never set a backup.
+     */
+    private static void backupAccess(GameTestHelper helper) {
+        var thief = tester(helper, "PortBackupThief");
+        var victim = tester(helper, "PortBackupVictim");
+        var data = DimensionalNetworkData.getInstance();
+        var own = data.createNetwork(thief, "Thief own", 0xAA8833, SecurityLevel.PUBLIC, "");
+        var guarded = data.createNetwork(victim, "Guarded", 0x33AA55, SecurityLevel.PRIVATE, "");
+        var victimSource = machine(helper, new BlockPos(1, 2, 1), 10_000_000, 0, 1000);
+        connector(helper, new BlockPos(2, 2, 1), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, victim, guarded);
+        var sink = machine(helper, new BlockPos(6, 2, 2), 0, 600, 0);
+        var receiver = connector(helper, new BlockPos(5, 2, 2), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
+                TileDimensionalReceiver.class, thief, own);
+        long before = victimSource.getAmountAsLong();
+        receiver.applySettings(setting(DimensionalConstants.BACKUP_NETWORK, guarded.getNetworkID()));
+        helper.runAfterDelay(30, () -> {
+            helper.assertTrue(sink.getAmountAsLong() == 0, "The Receiver drew from a private backup: " + sink.getAmountAsLong());
+            helper.assertTrue(victimSource.getAmountAsLong() == before, "The guarded network lost energy");
+            helper.assertTrue(receiver.getBackupNetworkID() == DimensionalConstants.INVALID_NETWORK_ID,
+                    "A backup the owner may not use was kept");
+            releaseMachines(helper);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A neighbor that pulls 4,000 FE every tick from a Receiver whose own network gives only 1,000 FE/t gets the rest
+     * from the backup network: once its pull demand has climbed it takes the full 4,000 FE every tick.
+     */
+    private static void backupPull(GameTestHelper helper) {
+        var player = tester(helper, "PortBackupPull");
+        var data = DimensionalNetworkData.getInstance();
+        var own = data.createNetwork(player, "Pull own", 0xAA8833, SecurityLevel.PUBLIC, "");
+        var backup = data.createNetwork(player, "Pull backup", 0x33AA55, SecurityLevel.PUBLIC, "");
+        machine(helper, new BlockPos(1, 2, 4), 100_000_000, 0, 1_000);
+        connector(helper, new BlockPos(2, 2, 4), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, own);
+        machine(helper, new BlockPos(1, 2, 1), 100_000_000, 0, 1_000_000);
+        connector(helper, new BlockPos(2, 2, 1), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, backup);
+        helper.setBlock(new BlockPos(6, 2, 2), Blocks.STONE);
+        var receiver = connector(helper, new BlockPos(5, 2, 2), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
+                TileDimensionalReceiver.class, player, own);
+        receiver.applySettings(setting(DimensionalConstants.BACKUP_NETWORK, backup.getNetworkID()));
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(5, 2, 2));
+        List<Long> pulls = new java.util.ArrayList<>();
+        long start = helper.getTick();
+        helper.onEachTick(() -> {
+            long tick = helper.getTick() - start;
+            if (tick < 4) return;
+            long moved = MachineEnergy.extract(level.getCapability(Capabilities.Energy.BLOCK, at, Direction.EAST), 4_000, false);
+            if (tick > 40 && tick <= 70) pulls.add(moved);
+        });
+        helper.runAfterDelay(75, () -> {
+            DimensionalFlux.LOGGER.info("VALIDATION backup pull: {} state={}", pulls, receiver.getBackupState());
+            helper.assertTrue(pulls.stream().allMatch(v -> v == 4_000), "The puller did not get backup energy every tick: " + pulls);
+            helper.assertTrue(receiver.getBackupState() == dimensionalflux.common.device.TileDimensionalDevice.BACKUP_SHARED,
+                    "The Receiver does not show Shared while the backup feeds its puller");
             releaseMachines(helper);
             helper.succeed();
         });

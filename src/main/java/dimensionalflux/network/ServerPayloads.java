@@ -289,10 +289,13 @@ public final class ServerPayloads {
             respond(player, msg.token(), REQUEST_EDIT_CONNECTION, RESPONSE_NO_ADMIN);
             return;
         }
+        // a backup network is chosen only from the device screen, where the player's access to it is checked
+        CompoundTag connectionSettings = msg.settings().copy();
+        connectionSettings.remove(DimensionalConstants.BACKUP_NETWORK);
         try {
             for (GlobalPos pos : msg.devices()) {
                 if (network.getConnectionByPos(pos) instanceof TileDimensionalDevice device) {
-                    device.applySettings(msg.settings());
+                    device.applySettings(connectionSettings);
                 }
             }
         } catch (RuntimeException e) {
@@ -432,7 +435,9 @@ public final class ServerPayloads {
 
     static void onEditMachine(EditMachineRequest msg, IPayloadContext context) {
         ServerPlayer player = player(context);
-        CompoundTag settings = msg.settings();
+        CompoundTag settings = msg.settings().copy();
+        // a backup network is chosen only from the device screen, where the player's access to it is checked
+        settings.remove(DimensionalConstants.BACKUP_NETWORK);
         if (settings.contains(TileDimensionalDevice.MACHINE_NAME_KEY)) {
             String name = settings.getStringOr(TileDimensionalDevice.MACHINE_NAME_KEY, "").strip();
             if (name.length() > TileDimensionalDevice.MAX_MACHINE_NAME_LENGTH) {

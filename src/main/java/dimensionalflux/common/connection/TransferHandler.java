@@ -122,7 +122,8 @@ public abstract class TransferHandler {
 
     /**
      * After the cycle: delivers energy a backup network gave, at once, and counts it in this cycle's change.
-     * Whatever the machines did not take stays in the buffer. Returns the energy delivered.
+     * Whatever the machines did not take stays in the buffer, for neighbors that pull. Returns the energy delivered
+     * to machines.
      */
     public long deliverFromBackup(long energy) {
         return 0;

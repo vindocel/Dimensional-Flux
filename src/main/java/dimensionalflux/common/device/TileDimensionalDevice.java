@@ -410,17 +410,39 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
         long shortfall = handler.takeBackupShortfall();
         long now = level.getGameTime();
         if (handler.getChange() < 0) mLastPrimaryEnergy = now;
+        if (mBackupNetworkID != DimensionalConstants.INVALID_NETWORK_ID
+                && Math.floorMod(now + worldPosition.hashCode(), BACKUP_ACCESS_CHECK_TICKS) == 0 && !mayUseBackup()) {
+            // the owner lost access to the backup network (or never had it): the device stops drawing on it
+            mBackupNetworkID = DimensionalConstants.INVALID_NETWORK_ID;
+            mSettingsChanged = true;
+            markChunkUnsaved();
+        }
         if (shortfall > 0 && mBackupNetworkID != DimensionalConstants.INVALID_NETWORK_ID && mBackupNetworkID != mNetworkID
-                && DimensionalNetworkData.getNetwork(mBackupNetworkID) instanceof ServerDimensionalNetwork backup && backup.isValid()) {
+                && DimensionalNetworkData.getNetwork(mBackupNetworkID) instanceof ServerDimensionalNetwork backup && backup.isValid()
+                && (mBackupAccessChecked || mayUseBackup())) {
             long wanted = handler.backupDemand(shortfall);
             long lent = wanted > 0 ? backup.lend(wanted) : 0;
-            if (lent > 0 && handler.deliverFromBackup(lent) > 0) {
+            if (lent > 0) {
+                // energy for neighbors that pull waits in the buffer, so it counts even when the machine took none
+                handler.deliverFromBackup(lent);
                 mLastBackupEnergy = now;
             }
         }
         int state = now - mLastBackupEnergy > BACKUP_HOLD_TICKS ? BACKUP_IDLE
                 : now - mLastPrimaryEnergy >= failoverTicks() ? BACKUP_ONLY : BACKUP_SHARED;
         setBackupState(state);
+    }
+
+    /** How often the device checks that its owner may still use the backup network, in ticks. */
+    private static final int BACKUP_ACCESS_CHECK_TICKS = 20;
+    /** Whether the owner's access to the current backup network was confirmed since it was set or loaded. */
+    private boolean mBackupAccessChecked;
+
+    /** Whether the owner of this device may draw on its backup network; remembered until the next check. */
+    private boolean mayUseBackup() {
+        mBackupAccessChecked = DimensionalNetworkData.getNetwork(mBackupNetworkID) instanceof ServerDimensionalNetwork backup
+                && backup.isValid() && backup.allowsBackup(mOwnerUUID);
+        return mBackupAccessChecked;
     }
 
     private void setBackupState(int state) {
@@ -611,6 +633,7 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
         if (tag.contains(DimensionalConstants.BACKUP_NETWORK) && usesBackup()) {
             int backup = tag.getIntOr(DimensionalConstants.BACKUP_NETWORK, DimensionalConstants.INVALID_NETWORK_ID);
             mBackupNetworkID = backup == mNetworkID ? DimensionalConstants.INVALID_NETWORK_ID : backup;
+            mBackupAccessChecked = false;
         }
         if (tag.contains(DimensionalConstants.REDSTONE) && usesRedstone()) {
             mRedstone = RedstoneMode.byId(tag.getIntOr(DimensionalConstants.REDSTONE, 0));

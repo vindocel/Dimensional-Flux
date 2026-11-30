@@ -305,8 +305,8 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
         assert level != null && !level.isClientSide();
         BlockPos min = getAreaMin(), max = getAreaMax();
         // the face each machine was powered through, so a machine whose input is full for this tick stays a target
-        java.util.Map<BlockPos, Direction> previous = new java.util.HashMap<>();
-        for (var target : mHandler.getTargets()) previous.put(target.entity().getBlockPos(), target.side());
+        java.util.Map<BlockPos, TeslaBroadcasterHandler.Target> previous = new java.util.HashMap<>();
+        for (var target : mHandler.getTargets()) previous.put(target.entity().getBlockPos(), target);
         List<TeslaBroadcasterHandler.Target> targets = new ArrayList<>();
         for (int cx = min.getX() >> 4; cx <= max.getX() >> 4; cx++) {
             for (int cz = min.getZ() >> 4; cz <= max.getZ() >> 4; cz++) {
@@ -325,15 +325,16 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
                     }
                     // machines with side configuration accept energy only on some faces, so try the face looking
                     // toward the broadcaster first and then every other face
-                    Direction known = previous.get(p);
-                    if (known != null && MachineEnergy.staysInput(MachineEnergy.machine(be, known))) {
-                        targets.add(new TeslaBroadcasterHandler.Target(be, known));
+                    // a machine already powered keeps its target, with the cache of its energy handler
+                    var known = previous.get(p);
+                    if (known != null && known.entity() == be && MachineEnergy.staysInput(known.handler())) {
+                        targets.add(known);
                         continue;
                     }
                     Direction preferred = faceTowardBroadcaster(p);
                     for (Direction side : sidesInOrder(preferred)) {
                         if (MachineEnergy.acceptsEnergy(MachineEnergy.machine(be, side))) {
-                            targets.add(new TeslaBroadcasterHandler.Target(be, side));
+                            targets.add(TeslaBroadcasterHandler.Target.of(be, side));
                             break;
                         }
                     }

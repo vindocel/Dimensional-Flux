@@ -258,11 +258,12 @@ final class NetworkTransferCycle {
     /**
      * Whether an earlier consumer of this cycle may have filled the machine a consumer serves. A Receiver's machine
      * changed only if energy went to that machine or to many machines at once; a device that reaches many machines
-     * is always simulated again.
+     * (a Tesla Broadcaster or a Controller) is simulated again only once a consumer delivered energy in this cycle,
+     * since any of its machines may be one of theirs.
      */
     private boolean mayHaveChanged(TransferHandler consumer) {
         if (!(consumer instanceof DimensionalConnectorHandler connector)) {
-            return true;
+            return mWideDeliveries > 0 || !mMachineDeliveries.isEmpty();
         }
         Object machine = connector.boundMachine();
         return machine != null && (mWideDeliveries > 0 || mMachineDeliveries.containsKey(machine));

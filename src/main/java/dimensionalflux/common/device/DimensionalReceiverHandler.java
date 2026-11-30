@@ -148,12 +148,20 @@ public class DimensionalReceiverHandler extends DimensionalConnectorHandler {
         return Math.max(0, satAdd(getLimit(), Math.min(0, mChange)));
     }
 
+    /**
+     * What the machine accepts now, plus the part of the pull demand the buffer does not hold yet, so neighbors that
+     * pull from the base get backup energy too.
+     */
     @Override
     public long backupDemand(long shortfall) {
-        if (isHalted() || !deliversToMachine() || shortfall <= 0) return 0;
-        return mLink.send(Math.min(shortfall, remainingLimit()), true);
+        if (isHalted() || shortfall <= 0) return 0;
+        long room = Math.min(shortfall, remainingLimit());
+        long machine = deliversToMachine() ? mLink.send(room, true) : 0;
+        long pull = Math.max(0, Math.min(mPullTarget, getLimit()) - mBuffer);
+        return Math.min(room, satAdd(machine, pull));
     }
 
+    /** The machine takes its part at once; the rest waits in the buffer for pullers, like the network's energy. */
     @Override
     public long deliverFromBackup(long energy) {
         if (energy <= 0) return 0;

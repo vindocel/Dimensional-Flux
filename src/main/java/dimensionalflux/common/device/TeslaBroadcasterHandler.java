@@ -25,10 +25,26 @@ import java.util.Map;
  */
 public class TeslaBroadcasterHandler extends TransferHandler {
 
-    /** A machine of the area and the face it accepts energy on. */
-    public record Target(BlockEntity entity, Direction side) {
+    /**
+     * A machine of the area, the face it accepts energy on, and a cache of its energy handler, so the handler is not
+     * looked up again on every simulation and delivery; the game clears the cache when the machine changes.
+     */
+    public record Target(BlockEntity entity, Direction side,
+                         @Nullable net.neoforged.neoforge.capabilities.BlockCapabilityCache<net.neoforged.neoforge.transfer.energy.EnergyHandler, Direction> cache) {
+
+        public static Target of(BlockEntity entity, Direction side) {
+            return new Target(entity, side, entity.getLevel() instanceof net.minecraft.server.level.ServerLevel level
+                    ? net.neoforged.neoforge.capabilities.BlockCapabilityCache.create(
+                            net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK, level, entity.getBlockPos(), side)
+                    : null);
+        }
+
+        /** The machine's energy handler on its face, or null when it is gone, blacklisted or has none there. */
+        @Nullable
         net.neoforged.neoforge.transfer.energy.EnergyHandler handler() {
-            return MachineEnergy.machine(entity, side);
+            if (cache == null) return MachineEnergy.machine(entity, side);
+            if (entity.isRemoved() || MachineEnergy.isBlockBlacklisted(entity.getBlockState())) return null;
+            return cache.getCapability();
         }
     }
 
@@ -161,30 +177,33 @@ public class TeslaBroadcasterHandler extends TransferHandler {
         if (energy <= 0 || mTargets.isEmpty()) {
             return 0;
         }
-        List<Target> ready = new ArrayList<>(mTargets.size());
+        // each machine's handler is resolved once for this pass, kept beside its target
+        List<Ready> ready = new ArrayList<>(mTargets.size());
         for (Target t : mTargets) {
-            if (!t.entity().isRemoved() && t.handler() != null) {
-                ready.add(t);
+            var handler = t.entity().isRemoved() ? null : t.handler();
+            if (handler != null) {
+                ready.add(new Ready(t, handler, settings(t)));
             }
         }
-        ready.sort(java.util.Comparator.<Target>comparingInt(t -> settings(t).order()).reversed()
-                .thenComparing(t -> t.entity().getBlockPos()));
+        ready.sort(java.util.Comparator.<Ready>comparingInt(r -> r.settings().order()).reversed()
+                .thenComparing(r -> r.target().entity().getBlockPos()));
         boolean share = !simulate && mDevice != null && mDevice.isSharingEqually();
         long remaining = energy;
         int i = 0, n = ready.size();
         while (i < n && remaining > 0) {
             // one priority group
-            int order = settings(ready.get(i)).order();
+            int order = ready.get(i).settings().order();
             int end = i;
-            while (end < n && settings(ready.get(end)).order() == order) {
+            while (end < n && ready.get(end).settings().order() == order) {
                 end++;
             }
             long[] shares = share ? equalShares(ready.subList(i, end), remaining) : null;
             for (int k = i; k < end && remaining > 0; k++) {
-                Target t = ready.get(k);
-                long offer = Math.min(remaining, settings(t).cap());
+                Ready r = ready.get(k);
+                Target t = r.target();
+                long offer = Math.min(remaining, r.settings().cap());
                 if (shares != null) offer = Math.min(offer, shares[k - i]);
-                long sent = offer <= 0 ? 0 : MachineEnergy.insert(t.handler(), offer, simulate);
+                long sent = offer <= 0 ? 0 : MachineEnergy.insert(r.handler(), offer, simulate);
                 remaining -= sent;
                 if (!simulate) {
                     if (adding) mDelivered.merge(t.entity().getBlockPos(), sent, Long::sum);
@@ -203,12 +222,12 @@ public class TeslaBroadcasterHandler extends TransferHandler {
      * Splits this priority's budget among its current demands. Small demands are satisfied first for allocation
      * purposes, leaving their unused shares for the others; delivery itself keeps the stable machine order.
      */
-    private long[] equalShares(List<Target> group, long energy) {
+    private long[] equalShares(List<Ready> group, long energy) {
         long[] demand = new long[group.size()];
         List<Integer> order = new ArrayList<>(group.size());
         for (int i = 0; i < group.size(); i++) {
-            Target target = group.get(i);
-            demand[i] = MachineEnergy.insert(target.handler(), Math.min(energy, settings(target).cap()), true);
+            Ready ready = group.get(i);
+            demand[i] = MachineEnergy.insert(ready.handler(), Math.min(energy, ready.settings().cap()), true);
             order.add(i);
         }
         order.sort(java.util.Comparator.comparingLong(i -> demand[i]));
@@ -220,6 +239,10 @@ public class TeslaBroadcasterHandler extends TransferHandler {
             energy -= offered;
         }
         return shares;
+    }
+
+    /** A target with its handler and settings, resolved once per pass. */
+    private record Ready(Target target, net.neoforged.neoforge.transfer.energy.EnergyHandler handler, TileTeslaBroadcaster.MachineSettings settings) {
     }
 
     private TileTeslaBroadcaster.MachineSettings settings(Target t) {
