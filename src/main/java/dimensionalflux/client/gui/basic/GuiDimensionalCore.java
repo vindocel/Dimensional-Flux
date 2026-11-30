@@ -10,12 +10,14 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import com.mojang.blaze3d.platform.InputConstants;
 import dimensionalflux.DimensionalFlux;
+import dimensionalflux.api.DimensionalConstants;
 import dimensionalflux.api.DimensionalTranslate;
 import dimensionalflux.api.device.IDimensionalDevice;
 import dimensionalflux.api.network.AccessLevel;
 import dimensionalflux.client.ClientCache;
 import dimensionalflux.client.DeviceSettings;
 import dimensionalflux.client.gui.DfStyle;
+import dimensionalflux.client.gui.popup.PopupConfirmNetworkDeletion;
 import dimensionalflux.common.connection.DimensionalMenu;
 import dimensionalflux.common.connection.DimensionalNetwork;
 import dimensionalflux.common.device.TileDimensionalDevice;
@@ -40,6 +42,7 @@ public abstract class GuiDimensionalCore extends GuiPopupHost {
     public final Player mPlayer;
 
     private DimensionalNetwork mNetwork;
+    private DimensionalNetwork mDeletionRequested;
 
     public GuiDimensionalCore(@Nonnull DimensionalMenu menu, @Nonnull Player player) {
         this(menu, player, 166);
@@ -79,12 +82,28 @@ public abstract class GuiDimensionalCore extends GuiPopupHost {
 
     // answers of the server
 
+    public void requestNetworkDeletion(DimensionalNetwork network) {
+        if (mDeletionRequested != null || findPopup(popup -> popup instanceof PopupConfirmNetworkDeletion) != null) {
+            return;
+        }
+        mDeletionRequested = network;
+        ClientMessages.deleteNetwork(getToken(), network, 0);
+    }
+
     /** Runs on the main thread. A positive answer shows a toast; every answer reaches the screen and its windows. */
     private void onResponse(DimensionalMenu menu, int key, int code) {
         DimensionalTranslate message = DimensionalTranslate.fromResponseCode(code);
         if (message != null) {
             ClientCompat.toast(SystemToast.SystemToastId.WORLD_ACCESS_FAILURE, Component.literal(DimensionalFlux.NAME),
                     message.getComponent());
+        }
+        if (key == DimensionalConstants.REQUEST_PREPARE_DELETE_NETWORK) {
+            var network = mDeletionRequested;
+            mDeletionRequested = null;
+            if (network != null && code < DimensionalConstants.RESPONSE_REQUIRE_PASSWORD) {
+                openPopup(new PopupConfirmNetworkDeletion(this, network, code));
+            }
+            return;
         }
         dispatchResponseAction(key, code);
     }

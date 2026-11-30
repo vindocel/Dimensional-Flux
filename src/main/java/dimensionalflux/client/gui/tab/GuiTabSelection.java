@@ -22,7 +22,6 @@ import dimensionalflux.client.gui.list.ListSort;
 import dimensionalflux.client.gui.list.RowGrid;
 import dimensionalflux.client.gui.list.PageBar;
 import dimensionalflux.client.gui.button.SimpleButton;
-import dimensionalflux.register.ClientMessages;
 import com.mojang.blaze3d.platform.InputConstants;
 import dimensionalflux.client.gui.button.EditButton;
 import dimensionalflux.client.gui.popup.PopupNetworkPassword;
@@ -48,7 +47,6 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
     private static final int BACKUP_EXTRA_HEIGHT = 4;
     private EditButton mDisconnect;
     private SimpleButton mSortButton;
-    private int mDeletingNetwork = DimensionalConstants.INVALID_NETWORK_ID;
     private int mRowMouseX, mRowMouseY;
     /** The network a link was asked for, until the server answers. */
     @Nullable
@@ -181,7 +179,7 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
         }
         if (canDelete) {
             int deleteX = deleteX(), deleteY = y + deleteInsetY(network);
-            boolean armed = shiftHeld() && mDeletingNetwork == DimensionalConstants.INVALID_NETWORK_ID;
+            boolean armed = shiftHeld();
             DfStyle.button(gr, deleteX, deleteY, DELETE_BUTTON_SIZE, DELETE_BUTTON_SIZE,
                     armed && overDelete(deleteX, deleteY, mRowMouseX, mRowMouseY), false, !armed);
             int inset = (DELETE_BUTTON_SIZE - DfStyle.ACTION_ICON_SIZE) / 2;
@@ -306,11 +304,9 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
         }
         if (row != null && row.getPlayerAccess(mPlayer).canDelete()
                 && overDelete(deleteX(), rowY(row) + deleteInsetY(row), mouseX, mouseY)) {
-            if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT && shiftHeld()
-                    && mDeletingNetwork == DimensionalConstants.INVALID_NETWORK_ID) {
+            if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT && shiftHeld()) {
                 DfStyle.playClick();
-                mDeletingNetwork = row.getNetworkID();
-                ClientMessages.deleteNetwork(getToken(), row);
+                windowHost().requestNetworkDeletion(row);
             }
             // An unarmed trash click must never fall through to linking or selecting a backup network.
             return true;
@@ -340,7 +336,6 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
     protected void onResponseAction(int key, int code) {
         super.onResponseAction(key, code);
         if (key == DimensionalConstants.REQUEST_DELETE_NETWORK) {
-            mDeletingNetwork = DimensionalConstants.INVALID_NETWORK_ID;
             setRows(ClientCache.getAllNetworks());
         } else if (code == DimensionalConstants.RESPONSE_REJECT) {
             closeTabWindow();

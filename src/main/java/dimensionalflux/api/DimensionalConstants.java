@@ -39,6 +39,7 @@ public final class DimensionalConstants {
     public static final int REQUEST_DISCONNECT = 10;
     public static final int REQUEST_TEAM_SHARING = 11;
     public static final int REQUEST_WIRELESS = 12;
+    public static final int REQUEST_PREPARE_DELETE_NETWORK = 13;
 
     // Membership edits.
     public static final byte MEMBERSHIP_SET_USER = 1;

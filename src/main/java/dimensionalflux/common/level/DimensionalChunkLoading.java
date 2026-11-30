@@ -108,6 +108,11 @@ public final class DimensionalChunkLoading {
         HELD.clear();
     }
 
+    /** Forget the last applied state when a network is deleted. */
+    public static void forgetNetwork(int networkId) {
+        HELD.remove(networkId);
+    }
+
     /** Asks for or gives up the ticket of a device. */
     public static void setLoaded(ServerLevel level, BlockPos pos, boolean load) {
         long chunk = ChunkPos.pack(pos);

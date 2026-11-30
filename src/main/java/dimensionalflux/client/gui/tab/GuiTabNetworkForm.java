@@ -329,7 +329,7 @@ public class GuiTabNetworkForm extends GuiTabCore {
         } else if (button == mSubmit) {
             submit();
         } else if (button == mDelete) {
-            ClientMessages.deleteNetwork(getToken(), getNetwork());
+            windowHost().requestNetworkDeletion(getNetwork());
             mShiftPresses = 0;
             mDelete.setClickable(false);
         } else {
@@ -383,9 +383,9 @@ public class GuiTabNetworkForm extends GuiTabCore {
             } else if (key == DimensionalConstants.REQUEST_CREATE_NETWORK) {
                 updateSubmit();
             }
-        } else if (code == DimensionalConstants.RESPONSE_REJECT
-                || key == DimensionalConstants.REQUEST_DELETE_NETWORK
-                && !dimensionalflux.client.ClientCache.getNetwork(getNetwork().getNetworkID()).isValid()) {
+        } else if (key == DimensionalConstants.REQUEST_DELETE_NETWORK
+                ? !dimensionalflux.client.ClientCache.getNetwork(getNetwork().getNetworkID()).isValid()
+                : code == DimensionalConstants.RESPONSE_REJECT) {
             closeTabWindow();
         }
     }

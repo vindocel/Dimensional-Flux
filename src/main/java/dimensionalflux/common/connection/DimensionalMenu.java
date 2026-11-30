@@ -20,6 +20,14 @@ import javax.annotation.Nullable;
  */
 public class DimensionalMenu extends AbstractContainerMenu {
 
+    private static final int DELETE_CONFIRMATION_TICKS = 600;
+    private static final java.security.SecureRandom DELETE_RANDOM = new java.security.SecureRandom();
+
+    @Nullable
+    private DeleteConfirmation mDeleteConfirmation;
+
+    private record DeleteConfirmation(DimensionalNetwork network, int code, long expires) {}
+
     /** The device or configurator the screen shows. */
     public final IDimensionalProvider mProvider;
     /** Client: the screen that takes the server's answers. */
@@ -41,6 +49,22 @@ public class DimensionalMenu extends AbstractContainerMenu {
                     player.getMainHandItem().is(RegistryItems.DIMENSIONAL_CONFIGURATOR.get());
             default -> false;
         };
+    }
+
+    /** Arms one deletion in this menu. Negative codes reach the client without an error toast. */
+    public int prepareNetworkDeletion(DimensionalNetwork network, long now) {
+        int code = DELETE_RANDOM.nextInt(Integer.MIN_VALUE, -2);
+        mDeleteConfirmation = new DeleteConfirmation(network, code, now + DELETE_CONFIRMATION_TICKS);
+        return code;
+    }
+
+    public boolean confirmNetworkDeletion(DimensionalNetwork network, int code, long now) {
+        var pending = mDeleteConfirmation;
+        if (pending == null || pending.network() != network || pending.code() != code) {
+            return false;
+        }
+        mDeleteConfirmation = null;
+        return now < pending.expires();
     }
 
     /** Nothing to move: the menu has no slots. */

@@ -8,7 +8,7 @@ import dimensionalflux.common.util.WirelessCharging;
 import dimensionalflux.common.connection.TransferHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
 
@@ -52,6 +52,7 @@ public class TeslaBroadcasterHandler extends TransferHandler {
     private final TileTeslaBroadcaster mDevice;
     private List<Target> mTargets = new ArrayList<>();
     private long mDesired;
+    private long mInventoryDelivered;
     private long pendingInput, lastInput;
     /** Energy each machine received in the last cycle, for the network connections list. */
     private final Map<BlockPos, Long> mDelivered = new LinkedHashMap<>();
@@ -102,41 +103,49 @@ public class TeslaBroadcasterHandler extends TransferHandler {
             return;
         }
         long machines = sendToMachines(getLimit(), true, false);
-        mDesired = machines + chargePlayers(Math.max(0, getLimit() - machines), true);
+        mDesired = machines + chargePlayers(getLimit() - machines, true, 0);
     }
 
     @Override
     public void onCycleEnd() {
         long budget = isHalted() ? 0 : Math.min(mBuffer, getLimit());
-        long sent = sendToMachines(budget, false, false);
-        long inventory = chargePlayers(budget - sent, false);
-        if (inventory > 0 && mDevice != null) mDevice.getNetwork().getStatistics().recordInventoryConsumption(inventory);
-        mBuffer += mChange = -(sent + inventory);
+        mInventoryDelivered = 0;
+        mBuffer += mChange = -deliver(budget, false);
         lastInput = pendingInput;
         pendingInput = 0;
     }
 
     /** What is left of the limit after this cycle's delivery. */
     private long remainingLimit() {
-        long limit = getLimit();
-        long used = Math.max(0, -mChange);
-        return limit == Long.MAX_VALUE ? limit : Math.max(0, limit - used);
+        return Math.max(0, getLimit() - Math.max(0, -mChange));
     }
 
     @Override
     public long backupDemand(long shortfall) {
         if (isHalted() || shortfall <= 0) return 0;
-        return sendToMachines(Math.min(shortfall, remainingLimit()), true, true);
+        long budget = Math.min(shortfall, remainingLimit());
+        long machines = sendToMachines(budget, true, true);
+        return machines + chargePlayers(budget - machines, true, mInventoryDelivered);
     }
 
     @Override
     public long deliverFromBackup(long energy) {
         if (energy <= 0) return 0;
         mBuffer += energy;
-        long sent = sendToMachines(Math.min(mBuffer, remainingLimit()), false, true);
+        long sent = deliver(Math.min(mBuffer, remainingLimit()), true);
         mBuffer -= sent;
         mChange -= sent;
         return sent;
+    }
+
+    private long deliver(long budget, boolean adding) {
+        long sent = sendToMachines(budget, false, adding);
+        long inventory = chargePlayers(budget - sent, false, mInventoryDelivered);
+        mInventoryDelivered += inventory;
+        if (inventory > 0 && mDevice != null) {
+            mDevice.getNetwork().getStatistics().recordInventoryConsumption(inventory);
+        }
+        return sent + inventory;
     }
 
     @Override
@@ -163,7 +172,9 @@ public class TeslaBroadcasterHandler extends TransferHandler {
     public void onNetworkChanged() {
         super.onNetworkChanged();
         pendingInput = lastInput = 0;
+        mInventoryDelivered = 0;
         mDelivered.clear();
+        mPlayerTargets.invalidate();
     }
 
     /**
@@ -182,26 +193,29 @@ public class TeslaBroadcasterHandler extends TransferHandler {
         for (Target t : mTargets) {
             var handler = t.entity().isRemoved() ? null : t.handler();
             if (handler != null) {
-                ready.add(new Ready(t, handler, settings(t)));
+                var settings = settings(t);
+                long cap = settings.cap();
+                if (adding) cap -= getDelivered(t.entity().getBlockPos());
+                if (cap > 0) ready.add(new Ready(t, handler, settings.order(), cap));
             }
         }
-        ready.sort(java.util.Comparator.<Ready>comparingInt(r -> r.settings().order()).reversed()
+        ready.sort(java.util.Comparator.comparingInt(Ready::priority).reversed()
                 .thenComparing(r -> r.target().entity().getBlockPos()));
         boolean share = !simulate && mDevice != null && mDevice.isSharingEqually();
         long remaining = energy;
         int i = 0, n = ready.size();
         while (i < n && remaining > 0) {
             // one priority group
-            int order = ready.get(i).settings().order();
+            int order = ready.get(i).priority();
             int end = i;
-            while (end < n && ready.get(end).settings().order() == order) {
+            while (end < n && ready.get(end).priority() == order) {
                 end++;
             }
             long[] shares = share ? equalShares(ready.subList(i, end), remaining) : null;
             for (int k = i; k < end && remaining > 0; k++) {
                 Ready r = ready.get(k);
                 Target t = r.target();
-                long offer = Math.min(remaining, r.settings().cap());
+                long offer = Math.min(remaining, r.cap());
                 if (shares != null) offer = Math.min(offer, shares[k - i]);
                 long sent = offer <= 0 ? 0 : MachineEnergy.insert(r.handler(), offer, simulate);
                 remaining -= sent;
@@ -227,7 +241,7 @@ public class TeslaBroadcasterHandler extends TransferHandler {
         List<Integer> order = new ArrayList<>(group.size());
         for (int i = 0; i < group.size(); i++) {
             Ready ready = group.get(i);
-            demand[i] = MachineEnergy.insert(ready.handler(), Math.min(energy, ready.settings().cap()), true);
+            demand[i] = MachineEnergy.insert(ready.handler(), Math.min(energy, ready.cap()), true);
             order.add(i);
         }
         order.sort(java.util.Comparator.comparingLong(i -> demand[i]));
@@ -242,7 +256,7 @@ public class TeslaBroadcasterHandler extends TransferHandler {
     }
 
     /** A target with its handler and settings, resolved once per pass. */
-    private record Ready(Target target, net.neoforged.neoforge.transfer.energy.EnergyHandler handler, TileTeslaBroadcaster.MachineSettings settings) {
+    private record Ready(Target target, net.neoforged.neoforge.transfer.energy.EnergyHandler handler, int priority, long cap) {
     }
 
     private TileTeslaBroadcaster.MachineSettings settings(Target t) {
@@ -253,17 +267,15 @@ public class TeslaBroadcasterHandler extends TransferHandler {
     /** The players in the area and their items, looked up once a second. */
     private final WirelessCharging.Targets mPlayerTargets = new WirelessCharging.Targets();
 
-    private long chargePlayers(long energy, boolean simulate) {
-        if (energy <= 0 || mDevice == null || mDevice.getLevel() == null) return 0;
+    private long chargePlayers(long energy, boolean simulate, long alreadyCharged) {
+        if (energy <= 0 || mDevice == null || !(mDevice.getLevel() instanceof ServerLevel level)) return 0;
         int mode = mDevice.getWirelessMode();
         DimensionalNetwork network = mDevice.getNetwork();
         if (!WirelessType.canCharge(mode) || !network.isValid() || network.hasActiveControllerCharging()) return 0;
 
         AABB area = mDevice.getArea();
-        var players = mDevice.getLevel().players().stream()
-                .filter(ServerPlayer.class::isInstance).map(ServerPlayer.class::cast).toList();
-        return mPlayerTargets.charge(mDevice.getLevel().getGameTime(), players,
-                player -> area.intersects(player.getBoundingBox()) && network.canPlayerAccess(player),
-                mode, Math.min(energy, mDevice.getWirelessLimit()), simulate);
+        return mPlayerTargets.charge(level.getGameTime(), level.players(),
+                player -> player.level() == level && area.intersects(player.getBoundingBox()) && network.canPlayerAccess(player),
+                mode, Math.min(energy, mDevice.getWirelessLimit() - alreadyCharged), simulate);
     }
 }

@@ -49,8 +49,8 @@ public final class ClientMessages {
         send(new CreateNetworkRequest(token, name, color, security, password));
     }
 
-    public static void deleteNetwork(int token, DimensionalNetwork network) {
-        send(new DeleteNetworkRequest(token, network.getNetworkID()));
+    public static void deleteNetwork(int token, DimensionalNetwork network, int confirmation) {
+        send(new DeleteNetworkRequest(token, network.getNetworkID(), confirmation));
     }
 
     /** Changes the settings of the device whose screen is open; the tag holds only the changed keys. */

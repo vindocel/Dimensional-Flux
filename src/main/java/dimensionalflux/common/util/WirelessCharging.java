@@ -53,8 +53,8 @@ public final class WirelessCharging {
     /**
      * The players a charger serves and the slots holding items that take energy, looked up every
      * {@link #REFRESH_TICKS} ticks, when the mode changes, or when the owner says the network changed. Between
-     * lookups the charger charges what it found, so a busy server does not walk every player's inventory twice a
-     * tick.
+     * lookups the charger rechecks the eligibility of each cached player and charges the slots it found, so a
+     * busy server does not walk every player's inventory twice a tick.
      */
     public static final class Targets {
 
@@ -85,7 +85,7 @@ public final class WirelessCharging {
             long left = energy;
             for (Target target : mTargets) {
                 ServerPlayer player = target.player();
-                if (player.isRemoved() || !player.isAlive()) {
+                if (player.isRemoved() || !player.isAlive() || !filter.test(player)) {
                     continue;
                 }
                 Inventory inventory = player.getInventory();

@@ -9,14 +9,15 @@ import dimensionalflux.network.DfCodecs;
 
 import javax.annotation.Nonnull;
 
-/** Asks the server to delete a network; only its owner or a super admin may. */
-public record DeleteNetworkRequest(int token, int networkId) implements CustomPacketPayload {
+/** Requests a deletion confirmation with code zero, or returns the code the server issued. */
+public record DeleteNetworkRequest(int token, int networkId, int confirmation) implements CustomPacketPayload {
 
     public static final Type<DeleteNetworkRequest> TYPE = new Type<>(DimensionalFlux.location("delete_network"));
 
     public static final StreamCodec<ByteBuf, DeleteNetworkRequest> STREAM_CODEC = StreamCodec.composite(
             DfCodecs.TOKEN, DeleteNetworkRequest::token,
             ByteBufCodecs.INT, DeleteNetworkRequest::networkId,
+            ByteBufCodecs.VAR_INT, DeleteNetworkRequest::confirmation,
             DeleteNetworkRequest::new);
 
     @Nonnull

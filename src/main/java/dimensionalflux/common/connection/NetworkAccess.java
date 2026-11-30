@@ -17,7 +17,7 @@ import java.util.*;
 
 /**
  * Who may keep devices linked to a server network. A link stays while its owner can use the network (owner, a
- * member with access, a super admin, the shared FTB party, or anyone on a public network), or while it was made
+ * member with access, a super admin, a shared team, or anyone on a public network), or while it was made
  * with the current password. Links that lose access are revoked, including those of unloaded devices, which drop
  * their stored link once they load.
  */
@@ -129,9 +129,18 @@ final class NetworkAccess {
         if (player != null && SuperAdmin.isActive(player)) return true;
         NetworkMember member = mNetwork.getMemberByUUID(owner);
         if (member != null) return member.getAccessLevel().canUse();
+        if (mNetwork.getSecurityLevel() == SecurityLevel.PUBLIC) return true;
+        if (player != null) return mNetwork.hasSharedTeamAccess(player);
+
         UUID team = mNetwork.getSharedTeam();
-        return mNetwork.getSecurityLevel() == SecurityLevel.PUBLIC
-                || team != null && team.equals(FtbTeamsCompat.serverParty(owner));
+        if (team != null && team.equals(FtbTeamsCompat.serverParty(owner))) return true;
+        String scoreboardTeam = mNetwork.getScoreboardTeam();
+        if (server == null || scoreboardTeam == null) return false;
+        var scoreboard = server.getScoreboard();
+        return server.services().nameToIdCache().get(owner)
+                .map(profile -> scoreboard.getPlayersTeam(profile.name()))
+                .map(teamEntry -> scoreboardTeam.equals(teamEntry.getName()))
+                .orElse(false);
     }
 
     /**

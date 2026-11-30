@@ -116,13 +116,23 @@ public final class ServerPayloads {
     static void onDeleteNetwork(DeleteNetworkRequest msg, IPayloadContext context) {
         ServerPlayer player = player(context);
         DimensionalNetwork network = DimensionalNetworkData.getNetwork(msg.networkId());
-        if (!network.isValid()) {
-            respond(player, msg.token(), REQUEST_DELETE_NETWORK, RESPONSE_REJECT);
+        DimensionalMenu menu = menu(player, msg.token());
+        boolean preparing = msg.confirmation() == 0;
+        int request = preparing ? REQUEST_PREPARE_DELETE_NETWORK : REQUEST_DELETE_NETWORK;
+        if (!network.isValid() || menu == null || !menu.stillValid(player)) {
+            respond(player, msg.token(), request, RESPONSE_REJECT);
         } else if (!network.getPlayerAccess(player).canDelete()) {
-            respond(player, msg.token(), REQUEST_DELETE_NETWORK, RESPONSE_NO_OWNER);
+            respond(player, msg.token(), request, RESPONSE_NO_OWNER);
         } else {
-            DimensionalNetworkData.getInstance().deleteNetwork(network);
-            respond(player, msg.token(), REQUEST_DELETE_NETWORK, RESPONSE_SUCCESS);
+            long now = player.level().getServer().overworld().getGameTime();
+            if (preparing) {
+                respond(player, msg.token(), request, menu.prepareNetworkDeletion(network, now));
+            } else if (menu.confirmNetworkDeletion(network, msg.confirmation(), now)) {
+                DimensionalNetworkData.getInstance().deleteNetwork(network);
+                respond(player, msg.token(), request, RESPONSE_SUCCESS);
+            } else {
+                respond(player, msg.token(), request, RESPONSE_REJECT);
+            }
         }
     }
 

@@ -80,12 +80,25 @@ public final class WrenchPickup {
             }
             drops = List.of(new ItemStack(state.getBlock().asItem()));
         }
-        level.destroyBlock(pos, false, player);
-        for (ItemStack drop : drops) {
-            if (!player.getInventory().add(drop)) {
-                Block.popResource(level, player.blockPosition(), drop);
-            }
+        if (!level.destroyBlock(pos, false, player)) {
+            return false;
         }
+        for (ItemStack drop : drops) giveOrDrop(player, level, drop);
         return true;
+    }
+
+    private static void giveOrDrop(ServerPlayer player, ServerLevel level, ItemStack drop) {
+        var inventory = player.getInventory();
+        while (!drop.isEmpty()) {
+            int slot = inventory.getSlotWithRemainingSpace(drop);
+            if (slot < 0) slot = inventory.getFreeSlot();
+            if (slot < 0) {
+                player.spawnAtLocation(level, drop);
+                return;
+            }
+            // Insert only what fits. Vanilla discards excess when a creative player's inventory is full.
+            int space = drop.getMaxStackSize() - inventory.getItem(slot).getCount();
+            inventory.add(slot, drop.split(space));
+        }
     }
 }

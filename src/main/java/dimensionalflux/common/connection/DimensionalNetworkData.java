@@ -148,6 +148,7 @@ public final class DimensionalNetworkData extends SavedData {
 
     public void deleteNetwork(@Nonnull DimensionalNetwork network) {
         if (mNetworks.remove(network.getNetworkID()) == network) {
+            dimensionalflux.common.level.DimensionalChunkLoading.forgetNetwork(network.getNetworkID());
             network.onDelete();
             setDirty();
             NetworkSync.broadcastDeleted(network.getNetworkID());
