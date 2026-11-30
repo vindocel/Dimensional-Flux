@@ -323,7 +323,7 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
                     }
                     if (mDisabled.contains(p)) {
                         // switched off by the player in the machine list
-                        BlockPos group = dimensionalflux.common.integration.MinerCompat.groupKey(be);
+                        BlockPos group = dimensionalflux.common.integration.MultiblockCompat.groupKey(be);
                         if (group != null) disabledGroups.add(group);
                         continue;
                     }
@@ -347,7 +347,7 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
         }
         if (!disabledGroups.isEmpty()) {
             targets.removeIf(t -> {
-                BlockPos group = dimensionalflux.common.integration.MinerCompat.groupKey(t.entity());
+                BlockPos group = dimensionalflux.common.integration.MultiblockCompat.groupKey(t.entity());
                 return group != null && disabledGroups.contains(group);
             });
         }
@@ -363,7 +363,7 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
         java.util.Map<BlockPos, T> groups = new java.util.HashMap<>();
         List<T> result = new ArrayList<>(entries.size());
         for (T entry : entries) {
-            BlockPos key = dimensionalflux.common.integration.MinerCompat.groupKey(entity.apply(entry));
+            BlockPos key = dimensionalflux.common.integration.MultiblockCompat.groupKey(entity.apply(entry));
             if (key == null) {
                 result.add(entry);
                 continue;
@@ -392,15 +392,15 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
             BlockPos at = be.getBlockPos();
             long[] samples = history ? mHandler.getMachineHistory(at) : new long[0];
             var structure = history ? List.<java.util.Map.Entry<BlockPos, BlockState>>of()
-                    : dimensionalflux.common.integration.MinerCompat.structure(be);
+                    : dimensionalflux.common.integration.MultiblockCompat.structure(be);
             var parts = new ArrayList<dimensionalflux.network.s2c.TeslaMachinesPayload.Part>(structure.size());
             for (var part : structure) {
                 parts.add(new dimensionalflux.network.s2c.TeslaMachinesPayload.Part(
                         part.getKey().subtract(worldPosition), net.minecraft.world.level.block.Block.getId(part.getValue())));
             }
-            String look = parts.isEmpty() ? "" : dimensionalflux.common.integration.MinerCompat.stageKey(be);
+            String look = parts.isEmpty() ? "" : dimensionalflux.common.integration.MultiblockCompat.stageKey(be);
             snapshots.add(new dimensionalflux.network.s2c.TeslaMachinesPayload.Machine(at.subtract(worldPosition),
-                    net.minecraft.world.level.block.Block.getId(dimensionalflux.common.integration.MinerCompat.displayState(be)), mHandler.getDelivered(at),
+                    net.minecraft.world.level.block.Block.getId(dimensionalflux.common.integration.MultiblockCompat.displayState(be)), mHandler.getDelivered(at),
                     getMachineName(at), getMachineSettings(at), samples, parts, look));
         }
         return snapshots;
@@ -646,7 +646,7 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
             }
             BlockPos pos = be.getBlockPos();
             machines.add(dimensionalflux.common.connection.AttachedMachine.of(
-                            dimensionalflux.common.integration.MinerCompat.displayState(be), pos,
+                            dimensionalflux.common.integration.MultiblockCompat.displayState(be), pos,
                             -mHandler.getDelivered(pos), getMachineName(pos))
                     .withSettings(getMachineSettings(pos).toTransferSettings()));
         }

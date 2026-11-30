@@ -87,6 +87,7 @@ final class DimensionalFluxGameTests {
     private static final Identifier NETWORK_BRIDGE = DimensionalFlux.location("port_network_bridge");
     private static final Identifier BRIDGE_LOOP = DimensionalFlux.location("port_bridge_loop");
     private static final Identifier LOGISTICS_NODE = DimensionalFlux.location("port_logistics_node");
+    private static final Identifier TESLA_BATTERY_GROUP = DimensionalFlux.location("port_tesla_battery_group");
     private static final Identifier TESLA_MINER_OFF = DimensionalFlux.location("port_tesla_miner_off");
     private static final Identifier BACKUP_ACCESS = DimensionalFlux.location("port_backup_access");
     private static final Identifier BACKUP_PULL = DimensionalFlux.location("port_backup_pull");
@@ -164,6 +165,7 @@ final class DimensionalFluxGameTests {
             registry.register(BACKUP_PULL, DimensionalFluxGameTests::backupPull);
             registry.register(BACKUP_ACCESS, DimensionalFluxGameTests::backupAccess);
             registry.register(TESLA_MINER_OFF, DimensionalFluxGameTests::teslaMinerOff);
+            registry.register(TESLA_BATTERY_GROUP, DimensionalFluxGameTests::teslaBatteryGroup);
             registry.register(TESLA_PER_TICK_INPUT, DimensionalFluxGameTests::teslaPerTickInput);
             registry.register(STEADY_PULL, DimensionalFluxGameTests::steadyPull);
             registry.register(GREEDY_PULL, DimensionalFluxGameTests::greedyPull);
@@ -196,6 +198,7 @@ final class DimensionalFluxGameTests {
         }
         if (net.neoforged.fml.ModList.get().isLoaded("biggerreactorsrework")) {
             event.registerTest(TESLA_PER_TICK_INPUT, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TESLA_PER_TICK_INPUT), data));
+            event.registerTest(TESLA_BATTERY_GROUP, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TESLA_BATTERY_GROUP), data));
         }
         if (net.neoforged.fml.ModList.get().isLoaded("dimensionalfluxminer")) {
             event.registerTest(TESLA_MINER_OFF, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TESLA_MINER_OFF), data));
@@ -689,6 +692,77 @@ final class DimensionalFluxGameTests {
             helper.assertTrue(tesla.getBackupState() == dimensionalflux.common.device.TileDimensionalDevice.BACKUP_SHARED,
                     "The broadcaster does not show Shared");
             releaseMachines(helper);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * An assembled Bigger Reactors Rework battery is one machine for a Tesla Broadcaster, like the Dimensional Flux
+     * Miner: its two input ports become a single target, the battery is listed under its own name with the terminal
+     * as its icon, and the area preview receives every block of it. Switching it off stops every port.
+     * Registered only when Bigger Reactors Rework is present.
+     */
+    private static void teslaBatteryGroup(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = tester(helper, "PortBatteryGroup");
+        var network = DimensionalNetworkData.getInstance().createNetwork(player, "Battery group", 0x6444BA, SecurityLevel.PUBLIC, "");
+        helper.setBlock(new BlockPos(1, 1, 1), RegistryBlocks.CREATIVE_DIMENSIONAL_BATTERY.get());
+        device(helper, new BlockPos(2, 1, 1), RegistryBlocks.DIMENSIONAL_EMITTER.get(), TileDimensionalEmitter.class, network,
+                new ServerPlayerRef(player.getUUID()), 0, Long.MAX_VALUE / 4);
+        java.util.function.Function<String, net.minecraft.world.level.block.Block> brr = name ->
+                net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("biggerreactorsrework", name));
+        for (int x = 3; x <= 5; x++) for (int y = 1; y <= 3; y++) for (int z = 2; z <= 4; z++)
+            helper.setBlock(new BlockPos(x, y, z), brr.apply(x == 4 && y == 2 && z == 3 ? "battery_cell" : "battery_casing"));
+        helper.setBlock(new BlockPos(3, 2, 3), brr.apply("battery_terminal"));
+        // two input ports, both inside the area
+        helper.setBlock(new BlockPos(4, 2, 4), brr.apply("battery_energy_port"));
+        helper.setBlock(new BlockPos(4, 2, 2), brr.apply("battery_energy_port"));
+        var lower = RegistryBlocks.TESLA_BROADCASTER.get().defaultBlockState();
+        helper.setBlock(new BlockPos(6, 1, 6), lower);
+        helper.setBlock(new BlockPos(6, 2, 6), lower.setValue(dimensionalflux.common.block.TeslaBroadcasterBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        var tesla = helper.getBlockEntity(new BlockPos(6, 1, 6), dimensionalflux.common.device.TileTeslaBroadcaster.class);
+        tesla.setOwnerUUID(player.getUUID());
+        tesla.getTransferHandler().setLimit(Long.MAX_VALUE / 4);
+        helper.assertTrue(tesla.connect(network), "Broadcaster did not link");
+        var handler = (dimensionalflux.common.device.TeslaBroadcasterHandler) tesla.getTransferHandler();
+        TileDimensionalReceiver[] receiverOnPort = {connector(helper, new BlockPos(4, 2, 5), RegistryBlocks.DIMENSIONAL_RECEIVER.get(),
+                Direction.NORTH, TileDimensionalReceiver.class, player, network)};
+        long[] given = new long[2];
+        long start = helper.getTick();
+        helper.onEachTick(() -> {
+            long tick = helper.getTick() - start;
+            if (tick > 50 && tick <= 60) given[0] += -tesla.getTransferChange();
+            if (tick > 75 && tick <= 95) given[1] += -tesla.getTransferChange();
+        });
+        helper.runAfterDelay(45, () -> {
+            var targets = handler.getTargets();
+            helper.assertTrue(targets.size() == 1, "The battery is not one machine of the broadcaster: " + targets.size() + " targets");
+            var machines = tesla.snapshotMachines(false);
+            // this test's battery: the machine listed at one of its ports (a neighboring test may have its own)
+            var ports = List.of(helper.absolutePos(new BlockPos(4, 2, 4)), helper.absolutePos(new BlockPos(4, 2, 2)));
+            var battery = machines.stream().filter(m -> ports.contains(tesla.getBlockPos().offset(m.offset()))).toList();
+            helper.assertTrue(battery.size() == 1, "The battery is not listed once in the preview: " + battery.size());
+            helper.assertTrue(battery.getFirst().parts().size() == 27, "The preview did not get the whole battery: "
+                    + battery.getFirst().parts().size() + " blocks");
+            var state = net.minecraft.world.level.block.Block.stateById(battery.getFirst().stateId());
+            helper.assertTrue(dimensionalflux.common.integration.MultiblockCompat.nameKey(state)
+                    .equals(dimensionalflux.common.integration.BatteryCompat.BATTERY_NAME), "The battery is not listed under its own name: " + state);
+            // a Receiver on one of its ports lists the battery too, not the port
+            var attached = receiverOnPort[0].attachedMachines();
+            helper.assertTrue(attached.size() == 1 && attached.getFirst().nameKey().equals(dimensionalflux.common.integration.BatteryCompat.BATTERY_NAME),
+                    "A Receiver on a battery port does not list the battery: " + attached);
+        });
+        helper.runAfterDelay(62, () -> {
+            helper.assertTrue(given[0] > 0, "The battery got no energy while it was on");
+            var tag = new net.minecraft.nbt.CompoundTag();
+            tag.putLong(dimensionalflux.common.device.TileTeslaBroadcaster.TOGGLE_TARGET,
+                    handler.getTargets().getFirst().entity().getBlockPos().asLong());
+            tesla.applySettings(tag);
+        });
+        helper.runAfterDelay(100, () -> {
+            DimensionalFlux.LOGGER.info("VALIDATION tesla battery group: on={} off={}", given[0], given[1]);
+            helper.assertTrue(given[1] == 0, "A switched-off battery still got energy through another port: " + given[1]);
             helper.succeed();
         });
     }

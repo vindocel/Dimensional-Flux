@@ -162,8 +162,10 @@ public class TeslaViewportRenderer extends PictureInPictureRenderer<TeslaViewpor
         final int size = state.size();
         final int argb = 0xFF000000 | state.color();
         collector.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, buffer) -> {
-            bar(pose, buffer, min.getX(), min.getY(), min.getZ(),
-                    min.getX() + size, min.getY() + size, min.getZ() + size, AREA_FILL);
+            // the fill sits a hair inside the edges, so a machine face on the same plane does not flicker through it
+            final float inset = 0.01f;
+            bar(pose, buffer, min.getX() + inset, min.getY() + inset, min.getZ() + inset,
+                    min.getX() + size - inset, min.getY() + size - inset, min.getZ() + size - inset, AREA_FILL);
             outline(pose, buffer, min.getX(), min.getY(), min.getZ(), size, thickness, argb);
         });
     }
@@ -176,7 +178,15 @@ public class TeslaViewportRenderer extends PictureInPictureRenderer<TeslaViewpor
     private static final java.util.Set<String> SHAPE_PROPERTIES = java.util.Set.of("facing", "horizontal_facing",
             "vertical_facing", "axis", "horizontal_axis", "rotation", "half", "type", "part", "shape", "face",
             "attach_face", "attachment", "hinge", "north", "south", "east", "west", "up", "down", "formed",
-            "connected", "waterlogged");
+            "connected", "waterlogged",
+            // a multi-block machine keeps its assembled look: Bigger Reactors Rework batteries use these for their
+            // assembled casing, joined glass and cells, charged cells and the direction of their energy ports
+            "assembled", "charged", "portdirection");
+
+    /** Whether the preview keeps a property: a shape property, or a joined side or position along an axis. */
+    private static boolean keepsShape(String name) {
+        return SHAPE_PROPERTIES.contains(name) || name.endsWith("_connected") || name.endsWith("_axis");
+    }
 
     /** Idle copies of the states seen, so each one is worked out once. */
     private final java.util.Map<BlockState, BlockState> mIdle = new java.util.HashMap<>();
@@ -188,7 +198,7 @@ public class TeslaViewportRenderer extends PictureInPictureRenderer<TeslaViewpor
     private static BlockState toIdle(BlockState state) {
         BlockState idle = state.getBlock().defaultBlockState();
         for (var property : state.getProperties()) {
-            if (SHAPE_PROPERTIES.contains(property.getName())) {
+            if (keepsShape(property.getName())) {
                 idle = copy(state, idle, property);
             }
         }

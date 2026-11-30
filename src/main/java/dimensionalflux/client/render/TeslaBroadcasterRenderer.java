@@ -123,8 +123,11 @@ public class TeslaBroadcasterRenderer
         }
         if (state.showArea && state.area != null) {
             Gizmos.cuboid(state.area, GizmoStyle.stroke(state.color | 0xFF000000, 2f), true);
-            // the faces are not culled, so the fill is also visible from inside the area
-            AABB rel = state.area.move(-state.blockPos.getX(), -state.blockPos.getY(), -state.blockPos.getZ());
+            // the faces are not culled, so the fill is also visible from inside the area; they sit a hair inside the
+            // area's edges, so a block face on the same plane (the floor under the area, a wall along its side)
+            // does not flicker through them
+            AABB rel = state.area.move(-state.blockPos.getX(), -state.blockPos.getY(), -state.blockPos.getZ())
+                    .deflate(AREA_FILL_INSET);
             collector.submitCustomGeometry(poseStack, net.minecraft.client.renderer.rendertype.RenderTypes.lightning(),
                     (pose, buffer) -> fillBox(pose, buffer, rel, AREA_FILL));
         }
@@ -146,6 +149,8 @@ public class TeslaBroadcasterRenderer
 
     // the lightning blend adds light, so the low alpha reads as a whitish haze that also works with shader packs
     private static final int AREA_FILL = 0x4CFFFFFF;
+    /** How far the fill sits inside the area's edges, in blocks: enough to keep it off any block face. */
+    private static final double AREA_FILL_INSET = 0.01;
 
     private static void fillBox(com.mojang.blaze3d.vertex.PoseStack.Pose pose, com.mojang.blaze3d.vertex.VertexConsumer buffer,
                                 AABB box, int color) {

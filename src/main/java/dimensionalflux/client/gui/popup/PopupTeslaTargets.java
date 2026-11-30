@@ -143,7 +143,7 @@ public class PopupTeslaTargets extends GuiPopupCore<GuiDimensionalDeviceHome> {
 
     /** Name of a machine: the one the player gave it, or its block name as an input (the broadcaster feeds it). */
     private static String displayName(TeslaViewportCache.Machine m) {
-        return !m.name().isEmpty() ? m.name() : dimensionalflux.common.util.NetworkNames.withRole(dimensionalflux.common.integration.MinerCompat.displayName(m.state()), true);
+        return !m.name().isEmpty() ? m.name() : dimensionalflux.common.util.NetworkNames.withRole(dimensionalflux.common.integration.MultiblockCompat.displayName(m.state()), true);
     }
 
     private BlockPos worldPos(TeslaViewportCache.Machine m) {

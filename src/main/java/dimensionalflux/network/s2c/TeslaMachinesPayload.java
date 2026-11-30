@@ -46,7 +46,7 @@ public record TeslaMachinesPayload(BlockPos broadcaster, boolean history, List<M
                 DfCodecs.MACHINE_NAME, Machine::name,
                 TileTeslaBroadcaster.MachineSettings.STREAM_CODEC, Machine::settings,
                 ByteBufCodecs.LONG_ARRAY, Machine::history,
-                Part.STREAM_CODEC.apply(ByteBufCodecs.<ByteBuf, Part>list(27)), Machine::parts,
+                Part.STREAM_CODEC.apply(ByteBufCodecs.<ByteBuf, Part>list(dimensionalflux.common.integration.MultiblockCompat.MAX_PARTS)), Machine::parts,
                 ByteBufCodecs.stringUtf8(64), Machine::look,
                 Machine::new);
     }

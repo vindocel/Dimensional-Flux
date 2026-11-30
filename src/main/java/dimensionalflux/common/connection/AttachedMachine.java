@@ -36,7 +36,7 @@ public record AttachedMachine(Identifier item, String nameKey, BlockPos pos, lon
     /** The machine a block state stands for, without its own settings. */
     public static AttachedMachine of(BlockState state, BlockPos pos, long change, String customName) {
         return new AttachedMachine(BuiltInRegistries.ITEM.getKey(state.getBlock().asItem()),
-                dimensionalflux.common.integration.MinerCompat.nameKey(state), pos.immutable(), change, customName,
+                dimensionalflux.common.integration.MultiblockCompat.nameKey(state), pos.immutable(), change, customName,
                 Optional.empty());
     }
 

@@ -357,7 +357,7 @@ public class GuiTabStatistics extends GuiTabCore {
             var m = list.get(i + mMachineScroll);
             int ry = y + MACHINE_HEADER + i * MACHINE_ROW;
             int color = MACHINE_COLORS[Math.floorMod(Long.hashCode(m.offset().asLong()), MACHINE_COLORS.length)];
-            String name = m.name().isEmpty() ? dimensionalflux.common.util.NetworkNames.withRole(dimensionalflux.common.integration.MinerCompat.displayName(m.state()), true) : m.name();
+            String name = m.name().isEmpty() ? dimensionalflux.common.util.NetworkNames.withRole(dimensionalflux.common.integration.MultiblockCompat.displayName(m.state()), true) : m.name();
             gr.item(new net.minecraft.world.item.ItemStack(m.state().getBlock()), x + 1, ry + 2);
             String value = dimensionalflux.common.util.EnergyFormat.rate(m.delivered());
             int valueWidth = Math.min(font.width(value), 82);

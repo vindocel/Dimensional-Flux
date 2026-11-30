@@ -158,6 +158,8 @@ Its area window has a live 3D preview of the covered machines, drawn as idle mod
 The **Machines in area** window lists every machine that accepts energy. Each can be renamed, lit up in the world, left out, or given its own priority and limit. Machines are served by priority; **Share equally** (off by default) splits the energy within each priority and passes unused shares on. The Tesla's total limit and the network supply still apply.
 
 > ⛏️ An assembled **[Dimensional Flux Miner](https://www.curseforge.com/minecraft/mc-mods/dimensional-flux-miner)** counts as one machine, even with several of its energy ports in the area, and shows assembled in the preview. Need resources? The Miner makes the ores of its dimension appear, Dimensional Flux Ore included.
+>
+> 🔋 An assembled **[Bigger Reactors Rework](https://www.curseforge.com/minecraft/mc-mods/biggerreactors-rework)** battery works the same way: one machine, however many of its input ports are in the area, listed under its own name and shown whole in the preview.
 
 ---
 
@@ -204,6 +206,7 @@ The mod needs no other content mod. These integrations switch on when the mods a
 | 👥 **FTB Teams** | Sharing network access with a party. |
 | 🗺️ **FTB Chunks** | Device map colors that follow the network color. |
 | ⛏️ **Dimensional Flux Miner** | One-machine delivery to the formed Miner, its assembled Tesla preview and Dimensional Flux Ore in the Miner. |
+| 🔋 **Bigger Reactors Rework** | One-machine delivery to an assembled battery and the whole battery in the Tesla preview. |
 
 Any FE generator, energy store or machine connects through its energy faces, such as the reactors and turbines of **[Bigger Reactors Rework](https://www.curseforge.com/minecraft/mc-mods/biggerreactors-rework)** through an Emitter.
 

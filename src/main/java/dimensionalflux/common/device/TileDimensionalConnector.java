@@ -191,7 +191,10 @@ public abstract class TileDimensionalConnector extends TileDimensionalDevice {
                 || level.getCapability(Capabilities.Energy.BLOCK, machine, getMountingSide().getOpposite()) == null) {
             return List.of();
         }
-        return List.of(AttachedMachine.of(state, machine, getTransferHandler().getDisplayChange(), mMachineName));
+        // a port of a multi-block machine (a Dimensional Flux Miner, a Bigger Reactors battery) lists the whole machine
+        BlockEntity entity = level.getBlockEntity(machine);
+        BlockState shown = entity == null ? state : dimensionalflux.common.integration.MultiblockCompat.displayState(entity);
+        return List.of(AttachedMachine.of(shown, machine, getTransferHandler().getDisplayChange(), mMachineName));
     }
 
     /** @return the face attached to the machine, the only side that exchanges energy */

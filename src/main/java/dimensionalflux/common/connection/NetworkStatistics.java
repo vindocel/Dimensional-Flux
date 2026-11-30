@@ -2,7 +2,7 @@ package dimensionalflux.common.connection;
 
 import dimensionalflux.common.util.SaturatingMath;
 import dimensionalflux.common.device.TileTeslaBroadcaster;
-import dimensionalflux.common.integration.MinerCompat;
+import dimensionalflux.common.integration.MultiblockCompat;
 
 import net.minecraft.world.level.block.entity.BlockEntity;
 import dimensionalflux.common.device.TileDimensionalDevice;
@@ -321,7 +321,7 @@ public class NetworkStatistics {
         mTeslaEnergy.forEach((machine, sample) -> {
             if (machine.getLevel() == null) return;
             var pos = machine.getBlockPos();
-            var entry = AttachedMachine.of(MinerCompat.displayState(machine), pos, 0, sample.tesla.getMachineName(pos));
+            var entry = AttachedMachine.of(MultiblockCompat.displayState(machine), pos, 0, sample.tesla.getMachineName(pos));
             addRanking(consumption, machine.getLevel().dimension().identifier().toString(), pos.asLong(),
                     entryOf(entry, sample.energy));
         });

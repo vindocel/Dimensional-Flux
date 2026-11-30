@@ -59,6 +59,7 @@
   "gui.dimensionalflux.stat.no_batteries": "No batteries",
   "gui.dimensionalflux.hud.now": "Now",
   "gui.dimensionalflux.compat.dfm_miner": "Dimensional Flux Miner",
+  "gui.dimensionalflux.compat.brr_battery": "Bigger Reactors Battery",
   "gui.dimensionalflux.settings.alerts_note": "For the linked network and its members",
   "gui.dimensionalflux.label.network_alerts": "Deficit alerts",
   "gui.dimensionalflux.label.network_alerts_help": "Off by default. Warns the online owner and members in chat and above the hotbar when this network consumes more than it generates for 30 seconds, at most once every 5 minutes (server defaults), while the network has a Dimensional Controller.",
