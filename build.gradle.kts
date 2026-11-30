@@ -142,6 +142,7 @@ tasks.processResources {
     val metadata = mapOf(
         "mod_id" to modId,
         "mod_version" to modVersion,
+        "guide_version" to providers.gradleProperty("guide_version").get(),
         "minecraft_version" to minecraftVersion,
         "neo_version" to neoVersion,
         // the mod list reads the banner and icon from bannerFile and iconFile from 26.3; earlier versions from logoFile

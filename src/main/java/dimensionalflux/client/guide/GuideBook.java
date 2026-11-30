@@ -58,10 +58,18 @@ final class GuideBook {
         return pages.size() / 2;
     }
 
+    /** The guide's own version from the mod metadata; it changes only when the guide's information changes. */
+    static String guideVersion() {
+        return net.neoforged.fml.ModList.get().getModContainerById(dimensionalflux.DimensionalFlux.MODID)
+                .map(container -> String.valueOf(container.getModInfo().getModProperties().getOrDefault("guideVersion", "?")))
+                .orElse("?");
+    }
+
     private void layout() {
         for (GuideElement e : List.of(new Emblem(),
                 new CenteredText(Component.translatable("guide.dimensionalflux.cover.title"), GuideElements.HEADING),
                 new CenteredText(Component.translatable("guide.dimensionalflux.cover.subtitle"), GuideElements.MUTED),
+                new CenteredText(Component.translatable("guide.dimensionalflux.cover.version", guideVersion()), GuideElements.MUTED),
                 new GuideElements.Spacer(2),
                 new GuideElements.Text(Component.translatable("guide.dimensionalflux.cover.intro")))) {
             add(e, null);

@@ -251,6 +251,7 @@
   "guide.dimensionalflux.warning": "WARNING",
   "guide.dimensionalflux.cover.title": "Dimensional Flux Guide",
   "guide.dimensionalflux.cover.subtitle": "Energy without cables, across worlds",
+  "guide.dimensionalflux.cover.version": "Guide version %s",
   "guide.dimensionalflux.cover.intro": "Cables are lovely until the hundredth one. This book shows how to send Forge Energy through the void between dimensions, keep every network under control and charge your gear on the way. Read in any order; the ribbon always brings you back.",
   "guide.dimensionalflux.index.title": "Contents",
   "guide.dimensionalflux.index.howto": "Click a topic or turn the page.",

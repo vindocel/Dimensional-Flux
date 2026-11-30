@@ -13,6 +13,8 @@ description='''Transfer and manage wireless energy across dimensions.'''
 # Icon in the mod list of the Catalogue mod.
 [modproperties.${mod_id}]
     catalogueImageIcon="icon.png"
+    # version of the in-game guide, changed only when its information changes (gradle.properties guide_version)
+    guideVersion="${guide_version}"
 
 [[dependencies.${mod_id}]]
 modId="neoforge"
