@@ -21,6 +21,7 @@ public record NetworkSettings(String name, int color, UUID owner, SecurityLevel 
         wirelessMode = WirelessType.sanitize(wirelessMode);
         wirelessLimit = Math.max(0, wirelessLimit);
         scoreboardTeam = scoreboardTeam.filter(team -> !team.isEmpty());
+        if (sharedTeam.isEmpty() && scoreboardTeam.isEmpty()) wirelessMode = WirelessType.withSharing(wirelessMode, false);
     }
 
     /** The settings of a new network: no alerts, no wireless charging, not shared, energy by priority. */
@@ -38,7 +39,8 @@ public record NetworkSettings(String name, int color, UUID owner, SecurityLevel 
     }
 
     public NetworkSettings withOwner(UUID owner) {
-        return new NetworkSettings(name, color, owner, security, alerts, wirelessMode, wirelessLimit, sharedTeam, scoreboardTeam, shareByDemand);
+        return new NetworkSettings(name, color, owner, security, alerts, WirelessType.withSharing(wirelessMode, false),
+                wirelessLimit, sharedTeam, scoreboardTeam, shareByDemand);
     }
 
     public NetworkSettings withSecurity(SecurityLevel security) {
@@ -54,11 +56,13 @@ public record NetworkSettings(String name, int color, UUID owner, SecurityLevel 
     }
 
     public NetworkSettings withSharedTeam(Optional<UUID> team) {
-        return new NetworkSettings(name, color, owner, security, alerts, wirelessMode, wirelessLimit, team, scoreboardTeam, shareByDemand);
+        int mode = team.equals(sharedTeam) ? wirelessMode : WirelessType.withSharing(wirelessMode, false);
+        return new NetworkSettings(name, color, owner, security, alerts, mode, wirelessLimit, team, scoreboardTeam, shareByDemand);
     }
 
     public NetworkSettings withScoreboardTeam(Optional<String> team) {
-        return new NetworkSettings(name, color, owner, security, alerts, wirelessMode, wirelessLimit, sharedTeam, team, shareByDemand);
+        int mode = team.equals(scoreboardTeam) ? wirelessMode : WirelessType.withSharing(wirelessMode, false);
+        return new NetworkSettings(name, color, owner, security, alerts, mode, wirelessLimit, sharedTeam, team, shareByDemand);
     }
 
     public NetworkSettings withShareByDemand(boolean share) {

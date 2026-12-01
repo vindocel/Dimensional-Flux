@@ -33,6 +33,7 @@ public class PopupMemberEdit extends GuiPopupCore<GuiTabCore> {
     public SimpleButton mCancelMembership;
     public SimpleButton mTransferOwnership;
     private SimpleButton mBlock;
+    private SimpleButton mInventory;
     private int transferShiftPresses;
 
     public PopupMemberEdit(GuiTabCore host, GuiTabMembers membersTab, NetworkMember member) {
@@ -54,7 +55,7 @@ public class PopupMemberEdit extends GuiPopupCore<GuiTabCore> {
 
     @Override
     protected int windowHeight() {
-        return canManage() ? mHost.getAccessLevel().canDelete() ? 161 : 134 : 74;
+        return canManage() ? mHost.getAccessLevel().canDelete() ? 188 : 134 : 74;
     }
 
     private boolean canManage() {
@@ -95,6 +96,9 @@ public class PopupMemberEdit extends GuiPopupCore<GuiTabCore> {
         if (ownerPermission) {
             mTransferOwnership = button(x, y + 132, WIDTH - 2 * INSET, DimensionalTranslate.TRANSFER_OWNERSHIP.get(),
                     0xFFFF5555, false);
+            mInventory = button(x, y + 157, WIDTH - 2 * INSET,
+                    net.minecraft.network.chat.Component.translatable("gui.dimensionalflux.wireless.member_title").getString(),
+                    0xFFFFFFFF, true);
         }
     }
 
@@ -147,6 +151,14 @@ public class PopupMemberEdit extends GuiPopupCore<GuiTabCore> {
         super.onButtonClicked(button, mouseX, mouseY, mouseButton);
         if (mouseButton != InputConstants.MOUSE_BUTTON_LEFT || !button.isClickable() ||
                 mHost.getNetwork().getNetworkID() != networkID) return;
+
+        if (button == mInventory) {
+            if (mHost.findPopup(popup -> popup instanceof PopupMemberCharging charging
+                    && charging.isFor(networkID, member.getPlayerUUID())) == null) {
+                mHost.openPopup(new PopupMemberCharging(mHost, member));
+            }
+            return;
+        }
 
         byte type;
         if (button == mSetAsUser) {

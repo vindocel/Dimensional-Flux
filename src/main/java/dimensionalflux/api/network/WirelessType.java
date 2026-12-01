@@ -17,8 +17,9 @@ public enum WirelessType {
     CURIOS(DimensionalTranslate.CURIOS),
     INVENTORY(DimensionalTranslate.INVENTORY);
 
-    /** Every bit a mode may hold. */
-    private static final int ALL_BITS = (1 << INVENTORY.ordinal()) - 1;
+    private static final int SLOT_BITS = ((1 << INVENTORY.ordinal()) - 1) & ~1;
+    /** Share with the network's team on a Controller or with visitors on a Tesla. */
+    private static final int SHARE_BIT = 1 << 7;
     private static final int ENABLE_BIT = 1;
 
     private final DimensionalTranslate mName;
@@ -38,18 +39,26 @@ public enum WirelessType {
 
     /** The mode without bits it may not hold. */
     public static int sanitize(int mode) {
-        return mode & ALL_BITS;
+        return mode & (SLOT_BITS | ENABLE_BIT | SHARE_BIT);
+    }
+
+    public static boolean isSharing(int mode) {
+        return (mode & SHARE_BIT) != 0;
+    }
+
+    public static int withSharing(int mode, boolean sharing) {
+        return sharing ? mode | SHARE_BIT : mode & ~SHARE_BIT;
     }
 
     /** Whether the mode charges anything: it is on and names at least one group of slots. */
     public static boolean canCharge(int mode) {
-        return (mode & ENABLE_BIT) != 0 && (sanitize(mode) & ~ENABLE_BIT) != 0;
+        return (mode & ENABLE_BIT) != 0 && (mode & SLOT_BITS) != 0;
     }
 
     /** The mode of a slot selection: on when it names a group of slots, off when it names none. */
     public static int fromSelection(int mode) {
-        int slots = sanitize(mode) & ~ENABLE_BIT;
-        return slots == 0 ? 0 : slots | ENABLE_BIT;
+        int slots = mode & SLOT_BITS;
+        return (mode & SHARE_BIT) | (slots == 0 ? 0 : slots | ENABLE_BIT);
     }
 
     @Nonnull

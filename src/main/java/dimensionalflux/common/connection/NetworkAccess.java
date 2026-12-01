@@ -67,9 +67,8 @@ final class NetworkAccess {
     // ---- password ----
 
     boolean acceptsPassword(Player player, String password) {
-        NetworkMember member = mNetwork.getMemberByUUID(player.getUUID());
         return mNetwork.getSecurityLevel() == SecurityLevel.ENCRYPTED && !password.isEmpty() && password.equals(mPassword)
-                && (member == null || member.getAccessLevel() != AccessLevel.BLOCKED);
+                && !mNetwork.isExplicitlyBlocked(player.getUUID());
     }
 
     /** @return whether a link was recorded */
@@ -128,7 +127,7 @@ final class NetworkAccess {
         var player = server == null ? null : server.getPlayerList().getPlayer(owner);
         if (player != null && SuperAdmin.isActive(player)) return true;
         NetworkMember member = mNetwork.getMemberByUUID(owner);
-        if (member != null) return member.getAccessLevel().canUse();
+        if (member != null && !member.isListedOnly()) return member.getAccessLevel().canUse();
         if (mNetwork.getSecurityLevel() == SecurityLevel.PUBLIC) return true;
         if (player != null) return mNetwork.hasSharedTeamAccess(player);
 
@@ -154,10 +153,9 @@ final class NetworkAccess {
 
     private boolean canKeepPasswordLink(IDimensionalDevice device) {
         UUID owner = device.getOwnerUUID();
-        NetworkMember member = mNetwork.getMemberByUUID(owner);
         return mNetwork.getSecurityLevel() == SecurityLevel.ENCRYPTED
                 && owner.equals(mPasswordLinks.get(device.getGlobalPos()))
-                && (member == null || member.getAccessLevel() != AccessLevel.BLOCKED);
+                && !mNetwork.isExplicitlyBlocked(owner);
     }
 
     /**

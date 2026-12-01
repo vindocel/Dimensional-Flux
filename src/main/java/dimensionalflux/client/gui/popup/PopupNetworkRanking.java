@@ -174,8 +174,8 @@ public final class PopupNetworkRanking extends GuiPopupCore<GuiTabCore> {
     }
 
     private void drawEntryIcon(GuiGraphicsExtractor gr, NetworkStatistics.RankEntry entry, int x, int y) {
-        if (NetworkStatistics.INVENTORY_CONSUMPTION.equals(entry.name())) {
-            DfStyle.icon(gr, DfStyle.Icon.USER, x + 2, y + 2, 0xFFFFFFFF);
+        if (entry.player().isPresent()) {
+            DfStyle.playerFace(gr, entry.player().get(), x, y, 12);
             return;
         }
         if (entry.item().isEmpty()) return;
@@ -190,9 +190,10 @@ public final class PopupNetworkRanking extends GuiPopupCore<GuiTabCore> {
     }
 
     private String rankName(NetworkStatistics.RankEntry entry) {
+        if (entry.player().isPresent()) {
+            return Component.translatable("gui.dimensionalflux.stats.player_inventory", entry.custom()).getString();
+        }
         if (!entry.custom().isEmpty()) return entry.custom();
-        String name = Language.getInstance().getOrDefault(entry.name());
-        return NetworkStatistics.INVENTORY_CONSUMPTION.equals(entry.name())
-                ? name : dimensionalflux.common.util.NetworkNames.withRole(name, !generating);
+        return dimensionalflux.common.util.NetworkNames.withRole(Language.getInstance().getOrDefault(entry.name()), !generating);
     }
 }

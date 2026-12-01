@@ -94,6 +94,8 @@ final class DimensionalFluxGameTests {
     private static final Identifier HOME_MACHINE_NAME = DimensionalFlux.location("port_home_machine_name");
     private static final Identifier TESLA_BACKUP = DimensionalFlux.location("port_tesla_backup");
     private static final Identifier TESLA_WIRELESS_BACKUP = DimensionalFlux.location("port_tesla_wireless_backup");
+    private static final Identifier SHARED_INVENTORY = DimensionalFlux.location("shared_inventory");
+    private static final Identifier TESLA_VISITORS = DimensionalFlux.location("tesla_inventory_visitors");
     private static final Identifier TESLA_PER_TICK_INPUT = DimensionalFlux.location("port_tesla_per_tick_input");
     private static final Identifier STEADY_PULL = DimensionalFlux.location("port_steady_pull");
     private static final Identifier GREEDY_PULL = DimensionalFlux.location("port_greedy_pull");
@@ -107,6 +109,7 @@ final class DimensionalFluxGameTests {
     /** The energy store of the stick used as a charged curio. */
     private static final SimpleEnergyHandler CURIO_BATTERY = new SimpleEnergyHandler(1_000_000);
     private static final SimpleEnergyHandler WIRELESS_BATTERY = new SimpleEnergyHandler(1_000_000);
+    private static final SimpleEnergyHandler LIMITED_ITEM = new SimpleEnergyHandler(1_000_000, 300, 0);
     private static final Map<BlockPos, SimpleEnergyHandler> EMITTERS = new HashMap<>();
 
     @SubscribeEvent
@@ -114,6 +117,7 @@ final class DimensionalFluxGameTests {
         // a stick stands in for a charged accessory in the Curios test
         event.registerItem(Capabilities.Energy.ITEM, (stack, access) -> CURIO_BATTERY, net.minecraft.world.item.Items.STICK);
         event.registerItem(Capabilities.Energy.ITEM, (stack, access) -> WIRELESS_BATTERY, net.minecraft.world.item.Items.BLAZE_ROD);
+        event.registerItem(Capabilities.Energy.ITEM, (stack, access) -> LIMITED_ITEM, net.minecraft.world.item.Items.FIRE_CHARGE);
         event.registerBlock(Capabilities.Energy.BLOCK,
                 (level, pos, state, entity, side) -> EMITTERS.get(pos), Blocks.FURNACE);
         // a machine with side configuration: it accepts energy only through its bottom face
@@ -165,6 +169,8 @@ final class DimensionalFluxGameTests {
             registry.register(LOGISTICS_NODE, DimensionalFluxGameTests::logisticsNode);
             registry.register(TESLA_BACKUP, DimensionalFluxGameTests::teslaBackup);
             registry.register(TESLA_WIRELESS_BACKUP, DimensionalFluxGameTests::teslaWirelessBackup);
+            registry.register(SHARED_INVENTORY, DimensionalFluxGameTests::sharedInventory);
+            registry.register(TESLA_VISITORS, DimensionalFluxGameTests::teslaVisitors);
             registry.register(HOME_MACHINE_NAME, DimensionalFluxGameTests::homeMachineName);
             registry.register(BACKUP_PULL, DimensionalFluxGameTests::backupPull);
             registry.register(BACKUP_ACCESS, DimensionalFluxGameTests::backupAccess);
@@ -189,6 +195,8 @@ final class DimensionalFluxGameTests {
         var data = new TestData<>(environment, STRUCTURE, 200, 0, true, Rotation.NONE);
         event.registerTest(CONFIGURATION, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, CONFIGURATION), data));
         event.registerTest(TESLA_WIRELESS_BACKUP, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TESLA_WIRELESS_BACKUP), data));
+        event.registerTest(SHARED_INVENTORY, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, SHARED_INVENTORY), data));
+        event.registerTest(TESLA_VISITORS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TESLA_VISITORS), data));
         for (Identifier id : List.of(TELEMETRY, TRANSFER, STORAGE, SECURITY, CELL, MATERIALS, PLUG_PRIORITY, POINT_PRIORITY, PLACEMENT_ACCESS, CONFIGURATOR_PASTE, CONFIGURATOR_WAND, DEVICE_RECIPES, MONITORING, ORE_GENERATION, MAP_COLORS, SATURATION, SHARD_RECIPES, MOUNTING_FACE, CONNECTOR_ORIENTATION, ACTIVE_STATE, TESLA_AREA, TESLA_OFFSET, TESLA_PREVIEW, HIDE_BLOCK, TESLA_TARGETS, TESLA_INPUTS, MACHINE_EDIT, STAGING_CEILING, REDSTONE_MODE, SHARE_BY_DEMAND, SCOREBOARD_TEAM, RECEIVER_PULL, NETWORK_BRIDGE, BRIDGE_LOOP, STEADY_PULL, GREEDY_PULL, BATTERY_POOL, CHUNK_ONLINE_RULE, WRENCH_PICKUP, SPACED_PULL, TESLA_BACKUP, HOME_MACHINE_NAME, BACKUP_PULL, BACKUP_ACCESS)) {
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -491,6 +499,18 @@ final class DimensionalFluxGameTests {
         return FakePlayerFactory.get(helper.getLevel(), new com.mojang.authlib.GameProfile(UUID.randomUUID(), name));
     }
 
+    private static net.minecraft.server.level.ServerPlayer onlineTester(GameTestHelper helper, String name) {
+        var level = helper.getLevel();
+        var profile = new com.mojang.authlib.GameProfile(UUID.randomUUID(), name);
+        var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
+        var player = new net.minecraft.server.level.ServerPlayer(level.getServer(), level, profile, cookie.clientInformation()) {};
+        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+        new io.netty.channel.embedded.EmbeddedChannel(connection);
+        net.neoforged.neoforge.network.registration.NetworkRegistry.configureMockConnection(connection);
+        level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        return player;
+    }
+
     /** The machine positions each running test registered, so it removes only its own. */
     private static final Map<GameTestHelper, List<BlockPos>> OWNED = new java.util.IdentityHashMap<>();
 
@@ -723,7 +743,7 @@ final class DimensionalFluxGameTests {
         });
     }
 
-    /** The backup shares the inventory budget and the cached Tesla targets still have to be in the area. */
+    /** Only the primary can charge items, after it covers the Tesla's machines by itself. */
     private static void teslaWirelessBackup(GameTestHelper helper) {
         var level = helper.getLevel();
         var player = tester(helper, "PortTeslaWireless");
@@ -739,25 +759,181 @@ final class DimensionalFluxGameTests {
         player.getInventory().setItem(0, new ItemStack(net.minecraft.world.item.Items.BLAZE_ROD));
         player.setPos(net.minecraft.world.phys.Vec3.atBottomCenterOf(helper.absolutePos(pos)));
         var handler = tesla.getTransferHandler();
+        var machinePos = new BlockPos(4, 1, 3);
+        var sink = machine(helper, machinePos, 0, 100, 0);
+        var target = dimensionalflux.common.device.TeslaBroadcasterHandler.Target.of(
+                level.getBlockEntity(helper.absolutePos(machinePos)), Direction.WEST);
+        handler.setTargets(List.of(target));
         level.players().add(player);
         try {
             long initial = WIRELESS_BATTERY.getAmountAsLong();
             handler.onCycleStart();
-            handler.addToBuffer(80);
+            handler.addToBuffer(70);
             handler.onCycleEnd();
-            helper.assertTrue(handler.backupDemand(200) == 120, "Backup did not respect the remaining inventory cap");
-            helper.assertTrue(handler.deliverFromBackup(120) == 120 && WIRELESS_BATTERY.getAmountAsLong() - initial == 200,
-                    "Backup did not finish charging the inventory");
+            helper.assertTrue(handler.backupDemand(230) == 30 && handler.deliverFromBackup(30) == 30
+                            && sink.getAmountAsLong() == 100 && WIRELESS_BATTERY.getAmountAsLong() == initial,
+                    "Partial backup did not cover only the machine deficit");
 
             handler.onCycleStart();
             handler.onCycleEnd();
-            helper.assertTrue(handler.backupDemand(200) == 200, "Backup could not cover the full inventory demand");
-            player.setPos(player.position().add(32, 0, 0));
-            helper.assertTrue(handler.backupDemand(200) == 0 && handler.deliverFromBackup(200) == 0
+            helper.assertTrue(handler.backupDemand(300) == 100 && handler.deliverFromBackup(100) == 100
+                            && sink.getAmountAsLong() == 200 && WIRELESS_BATTERY.getAmountAsLong() == initial,
+                    "Backup-only operation did not cover only the machines");
+
+            handler.onCycleStart();
+            handler.addToBuffer(300);
+            handler.onCycleEnd();
+            helper.assertTrue(handler.backupDemand(300) == 0 && sink.getAmountAsLong() == 300
                             && WIRELESS_BATTERY.getAmountAsLong() - initial == 200,
+                    "Inventory did not resume once the primary could cover the machines");
+
+            handler.setTargets(List.of());
+            handler.onCycleStart();
+            handler.onCycleEnd();
+            helper.assertTrue(handler.backupDemand(200) == 0 && handler.deliverFromBackup(200) == 0,
+                    "An inventory-only request drew backup energy");
+            handler.onCycleStart();
+            handler.onCycleEnd();
+            helper.assertTrue(handler.getHeldForDemand() == 200 && WIRELESS_BATTERY.getAmountAsLong() - initial == 200,
+                    "Unused backup energy charged items in a later tick");
+
+            var output = net.minecraft.world.level.storage.TagValueOutput.createWithContext(
+                    ProblemReporter.DISCARDING, level.registryAccess());
+            handler.save(output);
+            handler.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), output.buildResult()));
+            handler.setTargets(List.of(target));
+            handler.onCycleStart();
+            handler.addToBuffer(70);
+            handler.onCycleEnd();
+            helper.assertTrue(handler.getHeldForDemand() == 170 && sink.getAmountAsLong() == 400
+                            && WIRELESS_BATTERY.getAmountAsLong() - initial == 200,
+                    "Reloaded backup energy was not preserved for machines only");
+
+            handler.onCycleStart();
+            handler.addToBuffer(300);
+            player.setPos(player.position().add(32, 0, 0));
+            handler.onCycleEnd();
+            helper.assertTrue(WIRELESS_BATTERY.getAmountAsLong() - initial == 200,
                     "A cached player outside the Tesla area still received energy");
         } finally {
             level.players().remove(player);
+            releaseMachines(helper);
+        }
+        helper.succeed();
+    }
+
+    private static void sharedInventory(GameTestHelper helper) {
+        var owner = tester(helper, "SharedOwner");
+        var dudu = onlineTester(helper, "Dudu");
+        var thiago = onlineTester(helper, "Thiago");
+        var friend = onlineTester(helper, "Marquinhos");
+        var server = helper.getLevel().getServer();
+        var scoreboard = server.getScoreboard();
+        var team = scoreboard.addPlayerTeam("inventory-test");
+        var network = (dimensionalflux.common.connection.ServerDimensionalNetwork) DimensionalNetworkData.getInstance()
+                .createNetwork(owner, "Shared inventory", 0xCC8833, SecurityLevel.PRIVATE, "");
+        try {
+            for (var player : List.of(owner, dudu, thiago)) scoreboard.addPlayerToTeam(player.getScoreboardName(), team);
+            helper.assertTrue(network.setScoreboardSharing(owner, true) == DimensionalConstants.RESPONSE_SUCCESS, "Team sharing failed");
+            int mode = dimensionalflux.api.network.WirelessType.fromSelection(
+                    1 << dimensionalflux.api.network.WirelessType.HOT_BAR.ordinal());
+            network.setControllerWirelessLimit(4000);
+            helper.assertTrue(network.controllerInventoryLimit(dudu) == 0 && network.canPlayerAccess(dudu),
+                    "Team access enabled inventory charging before opt-in");
+            network.setControllerWirelessMode(dimensionalflux.api.network.WirelessType.withSharing(mode, true));
+            helper.assertTrue(network.controllerInventoryLimit(dudu) == 4000 && network.controllerInventoryLimit(thiago) == 4000,
+                    "The default was not inherited by each teammate");
+            helper.assertTrue(network.editInventoryLimit(dudu, friend.getUUID(), 400) == DimensionalConstants.RESPONSE_NO_OWNER,
+                    "A teammate could grant inventory charging");
+            helper.assertTrue(network.editInventoryLimit(owner, friend.getUUID(), 400) == DimensionalConstants.RESPONSE_SUCCESS
+                            && !network.canPlayerAccess(friend) && !network.isExplicitlyBlocked(friend.getUUID()),
+                    "An inventory-only grant changed the friend's network access");
+            var stored = network.getMemberByUUID(friend.getUUID());
+            var listed = net.minecraft.world.level.storage.TagValueOutput.createWithContext(ProblemReporter.DISCARDING, server.registryAccess());
+            listed.store("member", dimensionalflux.api.network.NetworkMember.CODEC, stored);
+            var read = TagValueInput.create(ProblemReporter.DISCARDING, server.registryAccess(), listed.buildResult())
+                    .read("member", dimensionalflux.api.network.NetworkMember.CODEC).orElseThrow();
+            helper.assertTrue(read.isListedOnly() && read.getInventoryLimit() == 400, "The inventory-only grant lost its role or limit on save");
+
+            for (var player : List.of(dudu, thiago)) player.getInventory().setItem(0, new ItemStack(net.minecraft.world.item.Items.BLAZE_ROD));
+            friend.getInventory().setItem(0, new ItemStack(net.minecraft.world.item.Items.FIRE_CHARGE));
+            var targets = new dimensionalflux.common.util.WirelessCharging.Targets();
+            var stats = network.getStatistics();
+            var players = List.of(dudu, thiago, friend);
+            for (int tick = 1; tick <= 20; tick++) {
+                stats.startProfiling();
+                long actual = targets.charge(tick, players, network::controllerInventoryLimit,
+                        mode, 20_000, false, stats::recordInventoryConsumption);
+                helper.assertTrue(actual == 8300, "Expected 4,000 per teammate and 300 actually accepted by the friend's item");
+                stats.stopProfiling();
+            }
+            var ranking = stats.ranking(false, 0);
+            helper.assertTrue(ranking.size() == 3 && ranking.stream().anyMatch(entry -> entry.custom().equals("Marquinhos")
+                    && entry.player().orElseThrow().equals(friend.getUUID()) && entry.rate() == 300),
+                    "The ranking did not record the friend by UUID and energy actually received");
+            helper.assertTrue(network.editInventoryLimit(owner, thiago.getUUID(), 0) == DimensionalConstants.RESPONSE_SUCCESS
+                            && network.canPlayerAccess(thiago), "Blocking inventory also blocked devices");
+            helper.assertTrue(network.editInventoryLimit(owner, dudu.getUUID(), Long.MAX_VALUE) == DimensionalConstants.RESPONSE_SUCCESS
+                            && network.controllerInventoryLimit(dudu) == Long.MAX_VALUE, "Individual unlimited did not override the team");
+            helper.assertTrue(network.changeMembership(owner, dudu.getUUID(), DimensionalConstants.MEMBERSHIP_BLOCK)
+                            == DimensionalConstants.RESPONSE_SUCCESS && !network.canPlayerAccess(dudu)
+                            && !network.allowsBackup(dudu.getUUID()), "The team member bypassed the network block");
+            long afterBlock = targets.charge(21, players, network::controllerInventoryLimit, mode, 20_000, false,
+                    (player, accepted) -> {});
+            helper.assertTrue(afterBlock == 300, "A blocked cached teammate kept receiving energy");
+            helper.assertTrue(network.changeMembership(owner, dudu.getUUID(), DimensionalConstants.MEMBERSHIP_UNBLOCK)
+                            == DimensionalConstants.RESPONSE_SUCCESS && network.controllerInventoryLimit(dudu) == Long.MAX_VALUE,
+                    "Unblocking lost the separate individual charging limit");
+            network.setScoreboardSharing(owner, false);
+            helper.assertTrue(!dimensionalflux.api.network.WirelessType.isSharing(network.getControllerWirelessMode())
+                    && network.controllerInventoryLimit(friend) == 400, "Removing the team changed an individual grant or kept team charging on");
+        } finally {
+            scoreboard.removePlayerTeam(team);
+            for (var player : List.of(dudu, thiago, friend)) server.getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    private static void teslaVisitors(GameTestHelper helper) {
+        var owner = tester(helper, "TeslaOwner");
+        var visitor = onlineTester(helper, "TeslaVisitor");
+        var level = helper.getLevel();
+        var pos = new BlockPos(3, 1, 3);
+        var network = DimensionalNetworkData.getInstance().createNetwork(owner, "Tesla visitors", 0x339988, SecurityLevel.PRIVATE, "");
+        helper.setBlock(pos, RegistryBlocks.TESLA_BROADCASTER.get());
+        var tesla = helper.getBlockEntity(pos, dimensionalflux.common.device.TileTeslaBroadcaster.class);
+        tesla.setOwnerUUID(owner.getUUID());
+        helper.assertTrue(tesla.connect(network), "Tesla could not link");
+        tesla.setWirelessLimit(200);
+        int mode = dimensionalflux.api.network.WirelessType.fromSelection(
+                1 << dimensionalflux.api.network.WirelessType.HOT_BAR.ordinal());
+        tesla.setWirelessMode(mode);
+        visitor.setPos(net.minecraft.world.phys.Vec3.atBottomCenterOf(helper.absolutePos(pos)));
+        visitor.getInventory().setItem(0, new ItemStack(net.minecraft.world.item.Items.BLAZE_ROD));
+        var handler = tesla.getTransferHandler();
+        try {
+            handler.onCycleStart();
+            helper.assertTrue(handler.getCycleDemand() == 0, "Tesla visitor charging was on by default");
+            tesla.setWirelessMode(dimensionalflux.api.network.WirelessType.withSharing(mode, true));
+            handler.onCycleStart();
+            helper.assertTrue(handler.getCycleDemand() == 200 && !network.canPlayerAccess(visitor),
+                    "A private Tesla did not offer visitor charging independently of a network role");
+            handler.addToBuffer(80);
+            handler.onCycleEnd();
+            helper.assertTrue(handler.backupDemand(120) == 0, "A visitor's inventory made the Tesla request backup energy");
+            for (int i = 0; i < 20; i++) {
+                network.getStatistics().startProfiling();
+                network.getStatistics().stopProfiling();
+            }
+            var primaryEntry = network.getStatistics().ranking(false, 0).getFirst();
+            helper.assertTrue(primaryEntry.rate() == 4 && primaryEntry.player().orElseThrow().equals(visitor.getUUID()),
+                    "The primary did not record the energy accepted by the visitor's items");
+            helper.assertTrue(network.changeMembership(owner, visitor.getUUID(), DimensionalConstants.MEMBERSHIP_BLOCK)
+                    == DimensionalConstants.RESPONSE_SUCCESS, "Owner could not block the visitor");
+            handler.onCycleStart();
+            helper.assertTrue(handler.getCycleDemand() == 0, "An explicitly blocked visitor kept charging");
+        } finally {
+            level.getServer().getPlayerList().remove(visitor);
         }
         helper.succeed();
     }

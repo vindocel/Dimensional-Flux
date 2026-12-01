@@ -69,17 +69,22 @@ public class NetworkStatistics {
     public static final int[] RANKING_MINUTES = RankingHistory.MINUTES;
 
     /** A machine and its amount, in FE/t for the current ranking or total FE for a period. */
-    public record RankEntry(String item, String name, String custom, long rate) {
+    public record RankEntry(String item, String name, String custom, long rate, java.util.Optional<java.util.UUID> player) {
+        public RankEntry(String item, String name, String custom, long rate) {
+            this(item, name, custom, rate, java.util.Optional.empty());
+        }
+
         public static final net.minecraft.network.codec.StreamCodec<io.netty.buffer.ByteBuf, RankEntry> STREAM_CODEC =
                 net.minecraft.network.codec.StreamCodec.composite(
                         net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8, RankEntry::item,
                         net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8, RankEntry::name,
                         net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8, RankEntry::custom,
                         net.minecraft.network.codec.ByteBufCodecs.LONG, RankEntry::rate,
+                        net.minecraft.network.codec.ByteBufCodecs.optional(net.minecraft.core.UUIDUtil.STREAM_CODEC), RankEntry::player,
                         RankEntry::new);
 
         RankEntry withAmount(long amount) {
-            return new RankEntry(item, name, custom, amount);
+            return new RankEntry(item, name, custom, amount, player);
         }
     }
 
@@ -103,7 +108,12 @@ public class NetworkStatistics {
     private final Map<Integer, List<RankEntry>> mHistoricalGeneration = new HashMap<>();
     private final Map<Integer, List<RankEntry>> mHistoricalConsumption = new HashMap<>();
     private int mRecordedSeconds;
-    private long mInventoryEnergy;
+    private final Map<java.util.UUID, InventorySample> mInventoryEnergy = new HashMap<>();
+
+    private static final class InventorySample {
+        String name;
+        long energy;
+    }
 
     public int recordedRankingSeconds() {
         return mRecordedSeconds;
@@ -121,8 +131,11 @@ public class NetworkStatistics {
     }
 
     /** Counts energy actually accepted by items, excluding demand simulations. */
-    public void recordInventoryConsumption(long energy) {
-        mInventoryEnergy = SaturatingMath.add(mInventoryEnergy, energy);
+    public void recordInventoryConsumption(net.minecraft.server.level.ServerPlayer player, long energy) {
+        if (energy <= 0) return;
+        var sample = mInventoryEnergy.computeIfAbsent(player.getUUID(), unused -> new InventorySample());
+        sample.name = player.getGameProfile().name();
+        sample.energy = SaturatingMath.add(sample.energy, energy);
     }
 
     /** Energy given to devices that use this network as their backup, counted as consumption in the next sample. */
@@ -286,7 +299,7 @@ public class NetworkStatistics {
                 .withStyle(net.minecraft.ChatFormatting.GOLD);
         java.util.Set<java.util.UUID> players = new java.util.HashSet<>();
         players.add(network.getOwnerUUID());
-        network.getAllMembers().forEach(m -> players.add(m.getPlayerUUID()));
+        network.getAllMembers().stream().filter(m -> !m.isListedOnly()).forEach(m -> players.add(m.getPlayerUUID()));
         alertsSent++;
         for (java.util.UUID uuid : players) {
             var player = server.getPlayerList().getPlayer(uuid);
@@ -325,13 +338,11 @@ public class NetworkStatistics {
             addRanking(consumption, machine.getLevel().dimension().identifier().toString(), pos.asLong(),
                     entryOf(entry, sample.energy));
         });
-        if (mInventoryEnergy > 0) {
-            consumption.put(INVENTORY_CONSUMPTION,
-                    new RankEntry("minecraft:chest", INVENTORY_CONSUMPTION, "", mInventoryEnergy));
-        }
+        mInventoryEnergy.forEach((player, sample) -> consumption.put("inventory/" + player,
+                new RankEntry("", INVENTORY_CONSUMPTION, sample.name, sample.energy, java.util.Optional.of(player))));
         mConnectorEnergy.clear();
         mTeslaEnergy.clear();
-        mInventoryEnergy = 0;
+        mInventoryEnergy.clear();
 
         generation.forEach((key, entry) -> mRankingHistory.add(key, entry, true));
         consumption.forEach((key, entry) -> mRankingHistory.add(key, entry, false));
@@ -364,10 +375,14 @@ public class NetworkStatistics {
     static List<RankEntry> sortedRanking(java.util.stream.Stream<RankEntry> entries) {
         var byAmount = java.util.Comparator.comparingLong(RankEntry::rate).reversed()
                 .thenComparing(RankEntry::name).thenComparing(RankEntry::custom);
-        // Keep inventory charging visible even when ten machines draw more.
-        return entries.sorted(java.util.Comparator.comparing((RankEntry e) -> !INVENTORY_CONSUMPTION.equals(e.name()))
-                        .thenComparing(byAmount))
-                .limit(RANKING_SIZE).sorted(byAmount).toList();
+        var sorted = entries.sorted(byAmount).toList();
+        if (sorted.size() <= RANKING_SIZE) return sorted;
+        var top = sorted.subList(0, RANKING_SIZE);
+        if (top.stream().anyMatch(entry -> entry.player().isPresent())) return List.copyOf(top);
+        // Keep inventory charging visible when all of the highest consumers are machines.
+        return sorted.stream().filter(entry -> entry.player().isPresent()).findFirst()
+                .map(entry -> java.util.stream.Stream.concat(top.stream().limit(RANKING_SIZE - 1), java.util.stream.Stream.of(entry)).toList())
+                .orElseGet(() -> List.copyOf(top));
     }
 
     /** The figures as the server sends them to the Statistics window. */

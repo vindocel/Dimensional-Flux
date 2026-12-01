@@ -247,6 +247,19 @@ public final class ServerPayloads {
         respond(player, msg.token(), REQUEST_EDIT_MEMBER, code);
     }
 
+    static void onMemberCharging(MemberChargingRequest msg, IPayloadContext context) {
+        ServerPlayer player = player(context);
+        DimensionalNetwork network = DimensionalNetworkData.getNetwork(msg.networkId());
+        DimensionalMenu menu = networkMenu(player, msg.token(), network);
+        int code = RESPONSE_REJECT;
+        if (menu != null && menu.stillValid(player) && menu.mProvider.getNetworkID() == msg.networkId()
+                && network instanceof ServerDimensionalNetwork serverNetwork) {
+            code = serverNetwork.editInventoryLimit(player, msg.target(), msg.limit());
+            if (code == RESPONSE_SUCCESS) NetworkSync.sendView(player, network, NetworkView.MEMBERS);
+        }
+        respond(player, msg.token(), REQUEST_MEMBER_CHARGING, code);
+    }
+
     static void onEditNetwork(EditNetworkRequest msg, IPayloadContext context) {
         ServerPlayer player = player(context);
         String password = msg.security() == SecurityLevel.ENCRYPTED ? msg.password() : "";
@@ -362,7 +375,7 @@ public final class ServerPayloads {
         ServerPlayer player = player(context);
         DimensionalNetwork network = DimensionalNetworkData.getNetwork(msg.networkId());
         DimensionalMenu menu = menu(player, msg.token());
-        if (menu == null || !network.isValid() || menu.mProvider.getNetworkID() != msg.networkId() || msg.limit() < 0) {
+        if (menu == null || !menu.stillValid(player) || !network.isValid() || menu.mProvider.getNetworkID() != msg.networkId() || msg.limit() < 0) {
             respond(player, msg.token(), REQUEST_WIRELESS, RESPONSE_REJECT);
             return;
         }
@@ -376,8 +389,11 @@ public final class ServerPayloads {
             tesla.setWirelessMode(mode);
         } else if (menu.mProvider instanceof TileDimensionalDevice device && device.getDeviceType().isController()
                 || menu.mProvider instanceof ItemDimensionalConfigurator.Provider) {
+            boolean share = network.isSharingWithTeam() && (menu.mProvider instanceof TileDimensionalDevice
+                    && network.getPlayerAccess(player).canDelete()
+                    ? WirelessType.isSharing(mode) : WirelessType.isSharing(network.getControllerWirelessMode()));
             network.setControllerWirelessLimit(msg.limit());
-            network.setControllerWirelessMode(mode);
+            network.setControllerWirelessMode(WirelessType.withSharing(mode, share));
             NetworkSync.broadcastSummary(network);
         } else {
             respond(player, msg.token(), REQUEST_WIRELESS, RESPONSE_REJECT);

@@ -128,6 +128,11 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
         markDirty();
     }
 
+    @Override
+    public boolean isFtbTeamsAvailable() {
+        return FtbTeamsCompat.isAvailable();
+    }
+
     // ---- views for clients ----
 
     /** The explicit members with their presence, then the online players without a role as candidates. */
@@ -439,7 +444,8 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
         if (!getOwnerUUID().equals(player.getUUID())) return DimensionalConstants.RESPONSE_NO_OWNER;
         String team = share && player.getTeam() != null ? player.getTeam().getName() : null;
         if (share && team == null) return DimensionalConstants.RESPONSE_NO_TEAM;
-        update(settings -> settings.withScoreboardTeam(Optional.ofNullable(team)));
+        update(settings -> (share ? settings.withSharedTeam(Optional.empty()) : settings)
+                .withScoreboardTeam(Optional.ofNullable(team)));
         recheckLinks();
         markDirty();
         return DimensionalConstants.RESPONSE_SUCCESS;
@@ -451,7 +457,8 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
         if (share && team == null) return DimensionalConstants.RESPONSE_NO_FTB_TEAM;
         UUID shared = getSharedTeam();
         if (share && shared != null && !shared.equals(team)) return DimensionalConstants.RESPONSE_REJECT;
-        update(settings -> settings.withSharedTeam(Optional.ofNullable(team)));
+        update(settings -> (share ? settings.withScoreboardTeam(Optional.empty()) : settings)
+                .withSharedTeam(Optional.ofNullable(team)));
         recheckLinks();
         markDirty();
         return DimensionalConstants.RESPONSE_SUCCESS;
@@ -487,6 +494,34 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
         return code;
     }
 
+    /** An inventory grant may be given to an online player without adding a network role. */
+    public int editInventoryLimit(ServerPlayer player, UUID target, long limit) {
+        if (!getPlayerAccess(player).canDelete()) return DimensionalConstants.RESPONSE_NO_OWNER;
+        if (getOwnerUUID().equals(target) || limit < NetworkMember.INHERIT_INVENTORY_LIMIT) {
+            return DimensionalConstants.RESPONSE_INVALID_USER;
+        }
+        NetworkMember member = getMemberByUUID(target);
+        if (member == null) {
+            if (limit == NetworkMember.INHERIT_INVENTORY_LIMIT) return DimensionalConstants.RESPONSE_SUCCESS;
+            var recipient = player.level().getServer().getPlayerList().getPlayer(target);
+            if (recipient == null) return DimensionalConstants.RESPONSE_INVALID_USER;
+            member = NetworkMember.candidate(recipient, AccessLevel.BLOCKED);
+            mMemberMap.put(target, member);
+        }
+        member.setInventoryLimit(limit);
+        if (member.isListedOnly() && limit == NetworkMember.INHERIT_INVENTORY_LIMIT) mMemberMap.remove(target);
+        markDirty();
+        return DimensionalConstants.RESPONSE_SUCCESS;
+    }
+
+    private void clearMemberRole(NetworkMember member) {
+        if (member.getInventoryLimit() == NetworkMember.INHERIT_INVENTORY_LIMIT) {
+            mMemberMap.remove(member.getPlayerUUID());
+        } else {
+            member.clearAccessLevel();
+        }
+    }
+
     private int editMembership(Player player, UUID targetUUID, byte type) {
         final AccessLevel access = getPlayerAccess(player);
         boolean editPermission = access.canEdit();
@@ -514,13 +549,13 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
         }
         if (type == DimensionalConstants.MEMBERSHIP_UNBLOCK) {
             if (!ownerPermission) return DimensionalConstants.RESPONSE_NO_OWNER;
-            if (current == null || current.getAccessLevel() != AccessLevel.BLOCKED) {
+            if (current == null || current.isListedOnly() || current.getAccessLevel() != AccessLevel.BLOCKED) {
                 return DimensionalConstants.RESPONSE_INVALID_USER;
             }
-            mMemberMap.remove(targetUUID);
+            clearMemberRole(current);
             return DimensionalConstants.RESPONSE_SUCCESS;
         }
-        if (!ownerPermission && current != null &&
+        if (!ownerPermission && current != null && !current.isListedOnly() &&
                 (current.getAccessLevel() == AccessLevel.ADMIN || current.getAccessLevel() == AccessLevel.BLOCKED)) {
             return DimensionalConstants.RESPONSE_NO_OWNER;
         }
@@ -549,11 +584,13 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
             } else if (type == DimensionalConstants.MEMBERSHIP_SET_USER) {
                 changed = current.setAccessLevel(AccessLevel.USER);
             } else if (type == DimensionalConstants.MEMBERSHIP_CANCEL_MEMBERSHIP) {
-                changed = current.getAccessLevel().canUse() && mMemberMap.remove(targetUUID) != null;
+                changed = !current.isListedOnly() && current.getAccessLevel().canUse();
+                if (changed) clearMemberRole(current);
             } else if (type == DimensionalConstants.MEMBERSHIP_TRANSFER_OWNERSHIP) {
                 if (!ownerPermission) {
                     return DimensionalConstants.RESPONSE_NO_OWNER;
                 }
+                if (current.isListedOnly()) return DimensionalConstants.RESPONSE_INVALID_USER;
                 demoteOwners();
                 update(settings -> settings.withOwner(targetUUID));
                 current.setAccessLevel(AccessLevel.OWNER);

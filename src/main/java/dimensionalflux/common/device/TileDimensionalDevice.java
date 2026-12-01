@@ -424,7 +424,7 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
             long lent = wanted > 0 ? backup.lend(wanted) : 0;
             if (lent > 0) {
                 // energy for neighbors that pull waits in the buffer, so it counts even when the machine took none
-                handler.deliverFromBackup(lent);
+                handler.deliverFromBackup(lent, backup);
                 mLastBackupEnergy = now;
             }
         }

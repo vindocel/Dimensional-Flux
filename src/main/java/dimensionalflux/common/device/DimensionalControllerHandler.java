@@ -40,9 +40,8 @@ public class DimensionalControllerHandler extends TransferHandler {
             return 0;
         }
         DimensionalNetwork network = mDevice.getNetwork();
-        long budget = Math.min(energy, network.getControllerWirelessLimit());
         return mTargets.charge(server.overworld().getGameTime(), server.getPlayerList().getPlayers(),
-                network::canPlayerAccess, mode, budget, simulate);
+                network::controllerInventoryLimit, mode, energy, simulate, network.getStatistics()::recordInventoryConsumption);
     }
 
     @Override
@@ -55,7 +54,6 @@ public class DimensionalControllerHandler extends TransferHandler {
         long sent = charge(Math.min(mBuffer, getLimit()), false);
         mBuffer -= sent;
         mChange = -sent;
-        mDevice.getNetwork().getStatistics().recordInventoryConsumption(sent);
     }
 
     @Override

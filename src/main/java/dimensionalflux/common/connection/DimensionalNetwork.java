@@ -159,8 +159,29 @@ public class DimensionalNetwork {
 
     /** Whether a Controller of this network charges player items now. */
     public boolean hasActiveControllerCharging() {
-        return WirelessType.canCharge(getControllerWirelessMode()) && getControllerWirelessLimit() > 0
-                && !getLogicalDevices(CONTROLLER).isEmpty();
+        return WirelessType.canCharge(getControllerWirelessMode()) && !getLogicalDevices(CONTROLLER).isEmpty();
+    }
+
+    public boolean isSharingWithTeam() {
+        return getScoreboardTeam() != null || getSharedTeam() != null && isFtbTeamsAvailable();
+    }
+
+    public boolean isExplicitlyBlocked(UUID player) {
+        NetworkMember member = getMemberByUUID(player);
+        return member != null && !member.isListedOnly() && member.getAccessLevel() == AccessLevel.BLOCKED;
+    }
+
+    /** Effective FE/t for one player's global charging, independent of the right to link devices. */
+    public long controllerInventoryLimit(Player player) {
+        UUID uuid = player.getUUID();
+        if (getOwnerUUID().equals(uuid)) return getControllerWirelessLimit();
+        if (isExplicitlyBlocked(uuid)) return 0;
+        NetworkMember member = getMemberByUUID(uuid);
+        if (member != null && member.getInventoryLimit() != NetworkMember.INHERIT_INVENTORY_LIMIT) {
+            return member.getInventoryLimit();
+        }
+        return WirelessType.isSharing(getControllerWirelessMode()) && isSharingWithTeam() && hasSharedTeamAccess(player)
+                ? getControllerWirelessLimit() : 0;
     }
 
     @Nullable

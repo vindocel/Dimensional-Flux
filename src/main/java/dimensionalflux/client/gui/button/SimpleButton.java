@@ -11,7 +11,7 @@ import dimensionalflux.client.gui.basic.GuiFocusable;
  */
 public class SimpleButton extends GuiButtonCore {
 
-    private final String mText;
+    private String mText;
     private int mColor;
     private boolean mSelected;
 
@@ -43,6 +43,10 @@ public class SimpleButton extends GuiButtonCore {
 
     public void setColor(int color) {
         mColor = color;
+    }
+
+    public void setText(String text) {
+        mText = text;
     }
 
     public void setSelected(boolean selected) {

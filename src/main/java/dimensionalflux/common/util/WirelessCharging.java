@@ -15,6 +15,8 @@ import dimensionalflux.common.integration.CuriosIntegration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
+import java.util.function.ObjLongConsumer;
+import java.util.function.ToLongFunction;
 
 /**
  * Charges the items players carry, in the slot groups a wireless mode names: main hand, off hand, hot bar, armor
@@ -71,45 +73,45 @@ public final class WirelessCharging {
             mStale = true;
         }
 
-        public long charge(long gameTime, Iterable<? extends ServerPlayer> players, Predicate<ServerPlayer> filter,
-                           int mode, long energy, boolean simulate) {
+        public long charge(long gameTime, Iterable<? extends ServerPlayer> players, ToLongFunction<ServerPlayer> limit,
+                           int mode, long energy, boolean simulate, ObjLongConsumer<ServerPlayer> delivered) {
             if (energy <= 0 || !WirelessType.canCharge(mode)) {
                 return 0;
             }
             if (mStale || mode != mMode || gameTime - mRefreshedAt >= REFRESH_TICKS || gameTime < mRefreshedAt) {
-                refresh(players, filter, mode);
+                refresh(players, limit, mode);
                 mMode = mode;
                 mRefreshedAt = gameTime;
                 mStale = false;
             }
             long left = energy;
-            for (Target target : mTargets) {
+            int count = mTargets.size();
+            int start = count == 0 ? 0 : Math.floorMod(gameTime, count);
+            for (int i = 0; i < count && left > 0; i++) {
+                Target target = mTargets.get((start + i) % count);
                 ServerPlayer player = target.player();
-                if (player.isRemoved() || !player.isAlive() || !filter.test(player)) {
-                    continue;
-                }
+                if (player.isRemoved() || !player.isAlive()) continue;
+                long budget = Math.min(left, limit.applyAsLong(player));
+                if (budget <= 0) continue;
+                long remaining = budget;
                 Inventory inventory = player.getInventory();
                 for (int slot : target.slots()) {
-                    left -= chargeStack(inventory.getItem(slot), ItemAccess.forPlayerSlot(player, slot), left, simulate);
-                    if (left <= 0) {
-                        return energy;
-                    }
+                    remaining -= chargeStack(inventory.getItem(slot), ItemAccess.forPlayerSlot(player, slot), remaining, simulate);
+                    if (remaining <= 0) break;
                 }
-                if (target.curios()) {
-                    left -= CuriosIntegration.charge(player, left, simulate);
-                    if (left <= 0) {
-                        return energy;
-                    }
-                }
+                if (target.curios() && remaining > 0) remaining -= CuriosIntegration.charge(player, remaining, simulate);
+                long accepted = budget - remaining;
+                left -= accepted;
+                if (!simulate && accepted > 0) delivered.accept(player, accepted);
             }
             return energy - left;
         }
 
-        private void refresh(Iterable<? extends ServerPlayer> players, Predicate<ServerPlayer> filter, int mode) {
+        private void refresh(Iterable<? extends ServerPlayer> players, ToLongFunction<ServerPlayer> limit, int mode) {
             List<Target> targets = new ArrayList<>();
             boolean curios = WirelessType.CURIOS.isActivated(mode) && DimensionalFlux.isCuriosLoaded();
             for (ServerPlayer player : players) {
-                if (!player.isAlive() || !filter.test(player)) {
+                if (!player.isAlive() || limit.applyAsLong(player) <= 0) {
                     continue;
                 }
                 Inventory inventory = player.getInventory();

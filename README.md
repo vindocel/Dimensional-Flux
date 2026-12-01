@@ -167,16 +167,17 @@ The **Machines in area** window lists every machine that accepts energy. Each ca
 
 ### 🧲 Charging players' items
 
-- The **Controller** charges the items of every eligible player, across dimensions, while it is linked and loaded.
+- A linked, loaded **Controller** charges the network owner's items across dimensions. The owner can opt in to charging a shared FTB Teams or scoreboard team and manage individual grants and limits in Members.
 - Slot groups: hot bar, armor and hands, plus accessory slots with **Curios**.
-- Each **Tesla** has its own charging settings for players inside its area; Controllers share theirs per network, and global charging takes priority on the same network.
-- A total inventory FE/t limit caps the charging budget.
+- A **Tesla** can opt in to charging visitors inside its area. The Tesla serves players who are not already eligible for global charging on that network.
+- The Controller sets a cap per player. A Tesla's recipients share its inventory budget, using energy left over after the primary network has covered its machines. An explicit network block stops inventory charging.
 
 ### 📊 Statistics and live readings
 
 - Current input and output, with one-minute and one-hour network averages.
 - Separate input and output chart lanes and storage gauges.
 - Generation and consumption rankings for Now, 10, 20 and 60 minutes.
+- Inventory charging appears under each recipient's name and player face in consumption rankings.
 - Individual Tesla-machine readings and recent histories.
 - Optional deficit alerts, sent through a loaded Controller.
 - A **Configurator** HUD with live transfer and battery readings: sneak-use it on a device to copy, use it on another to paste, sneak-use it in the air to clear.

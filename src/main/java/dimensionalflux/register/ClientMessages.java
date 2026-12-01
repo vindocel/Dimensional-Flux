@@ -67,6 +67,10 @@ public final class ClientMessages {
         send(new EditMemberRequest(token, network.getNetworkID(), target, action));
     }
 
+    public static void editMemberCharging(int token, DimensionalNetwork network, UUID target, long limit) {
+        send(new MemberChargingRequest(token, network.getNetworkID(), target, limit));
+    }
+
     public static void setTeamSharing(int token, DimensionalNetwork network, boolean share) {
         send(new TeamSharingRequest(token, network.getNetworkID(), share, false));
     }

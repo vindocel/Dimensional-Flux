@@ -129,6 +129,10 @@ public abstract class TransferHandler {
         return 0;
     }
 
+    public long deliverFromBackup(long energy, DimensionalNetwork source) {
+        return deliverFromBackup(energy);
+    }
+
     /** Clears the state the network cycle left behind. */
     public void onNetworkChanged() {
         mChange = 0;

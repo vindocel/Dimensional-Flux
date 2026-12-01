@@ -12,7 +12,7 @@ import dimensionalflux.network.s2c.*;
 public final class DfPayloads {
 
     /** Raise when a payload changes shape, so older clients cannot join. */
-    public static final String VERSION = "2";
+    public static final String VERSION = "3";
 
     private DfPayloads() {
     }
@@ -26,6 +26,7 @@ public final class DfPayloads {
         registrar.playToServer(LinkDeviceRequest.TYPE, LinkDeviceRequest.STREAM_CODEC, ServerPayloads::onLinkDevice);
         registrar.playToServer(LinkConfiguratorRequest.TYPE, LinkConfiguratorRequest.STREAM_CODEC, ServerPayloads::onLinkConfigurator);
         registrar.playToServer(EditMemberRequest.TYPE, EditMemberRequest.STREAM_CODEC, ServerPayloads::onEditMember);
+        registrar.playToServer(MemberChargingRequest.TYPE, MemberChargingRequest.STREAM_CODEC, ServerPayloads::onMemberCharging);
         registrar.playToServer(EditNetworkRequest.TYPE, EditNetworkRequest.STREAM_CODEC, ServerPayloads::onEditNetwork);
         registrar.playToServer(EditConnectionsRequest.TYPE, EditConnectionsRequest.STREAM_CODEC, ServerPayloads::onEditConnections);
         registrar.playToServer(NetworkViewRequest.TYPE, NetworkViewRequest.STREAM_CODEC, ServerPayloads::onNetworkView);

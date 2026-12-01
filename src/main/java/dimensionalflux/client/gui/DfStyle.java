@@ -843,6 +843,13 @@ public final class DfStyle {
         return 0;
     }
 
+    public static void playerFace(GuiGraphicsExtractor graphics, java.util.UUID player, int x, int y, int size) {
+        var connection = net.minecraft.client.Minecraft.getInstance().getConnection();
+        var info = connection == null ? null : connection.getPlayerInfo(player);
+        var skin = info == null ? net.minecraft.client.resources.DefaultPlayerSkin.get(player) : info.getSkin();
+        net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(graphics, skin, x, y, size);
+    }
+
     public static void scrollingPanelText(GuiGraphicsExtractor g, Font font, String text, int x, int y, int width, int color) {
         scrollingText(g, font, forPanel(text), x, y, width, onPanel(color));
     }

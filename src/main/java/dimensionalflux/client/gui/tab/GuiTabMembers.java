@@ -21,8 +21,6 @@ import dimensionalflux.common.integration.FtbTeamsCompat;
 import dimensionalflux.register.ClientMessages;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.PlayerFaceExtractor;
-import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -375,8 +373,6 @@ public class GuiTabMembers extends GuiListTab<NetworkMember> {
         boolean hovered = element == mHoveredMember;
         UUID playerId = element.getPlayerUUID();
         var minecraft = Minecraft.getInstance();
-        var connection = minecraft.getConnection();
-        var playerInfo = connection == null ? null : connection.getPlayerInfo(playerId);
         var team = minecraft.level == null ? null
                 : minecraft.level.getScoreboard().getPlayersTeam(element.getCachedName());
         //? if >=26.3 {
@@ -388,8 +384,7 @@ public class GuiTabMembers extends GuiListTab<NetworkMember> {
         if (hovered) {
             SteelframePaint.fill(gr, x + 1, y + 1, x + CONTENT_WIDTH - 1, y + mGrid.height() - 1, 0x20FFFFFF);
         }
-        var skin = playerInfo == null ? DefaultPlayerSkin.get(playerId) : playerInfo.getSkin();
-        PlayerFaceExtractor.extractRenderState(gr, skin, x + 2, y + 2, FACE_SIZE);
+        DfStyle.playerFace(gr, playerId, x + 2, y + 2, FACE_SIZE);
         SteelframePaint.fill(gr, x + 13, y + 13, x + 19, y + 19, 0xFF263136);
         SteelframePaint.fill(gr, x + 14, y + 14, x + 18, y + 18, element.isOnline() ? 0xFF7FDB91 : 0xFF9BA4AB);
 
