@@ -1,12 +1,17 @@
 package dimensionalflux.network;
 
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.gui.components.toasts.SystemToast;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import dimensionalflux.api.DimensionalConstants;
+import dimensionalflux.api.DimensionalTranslate;
+import dimensionalflux.DimensionalFlux;
 import dimensionalflux.client.ClientCache;
+import dimensionalflux.client.ClientCompat;
 import dimensionalflux.client.render.TeslaViewportCache;
 import dimensionalflux.common.connection.DimensionalMenu;
 import dimensionalflux.common.connection.NetworkSummary;
@@ -72,6 +77,12 @@ public final class ClientPayloads {
     }
 
     private static void onResponse(ResponsePayload msg, IPayloadContext context) {
+        if (msg.token() == ResponsePayload.NO_MENU && msg.key() == DimensionalConstants.REQUEST_TILE_NETWORK
+                && msg.code() == DimensionalConstants.RESPONSE_HAS_CONTROLLER) {
+            ClientCompat.toast(SystemToast.SystemToastId.WORLD_ACCESS_FAILURE, Component.literal(DimensionalFlux.NAME),
+                    DimensionalTranslate.HAS_CONTROLLER.makeComponent());
+            return;
+        }
         notifyScreen(player(context), msg.token(), msg.key(), msg.code());
     }
 

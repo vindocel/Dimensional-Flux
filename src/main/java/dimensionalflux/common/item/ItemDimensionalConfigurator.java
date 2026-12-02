@@ -18,6 +18,7 @@ import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import dimensionalflux.api.DimensionalDataComponents;
+import dimensionalflux.api.DimensionalConstants;
 import dimensionalflux.api.DimensionalTranslate;
 import dimensionalflux.api.device.IDimensionalProvider;
 import dimensionalflux.common.connection.DimensionalMenu;
@@ -25,6 +26,8 @@ import dimensionalflux.common.connection.DimensionalNetwork;
 import dimensionalflux.common.connection.DimensionalNetworkData;
 import dimensionalflux.common.data.DimensionalDeviceConfigComponent;
 import dimensionalflux.common.device.TileDimensionalDevice;
+import dimensionalflux.network.NetworkSync;
+import dimensionalflux.network.s2c.ResponsePayload;
 
 import javax.annotation.Nonnull;
 import javax.annotation.ParametersAreNonnullByDefault;
@@ -155,11 +158,18 @@ public class ItemDimensionalConfigurator extends Item {
     private static void pasteOn(TileDimensionalDevice device, ItemStack stack, ServerPlayer player) {
         if (!hasConfig(stack)) {
             player.sendOverlayMessage(DimensionalTranslate.CONFIG_EMPTY);
-        } else if (device.pasteConfiguration(stack, player)) {
+            return;
+        }
+        int result = device.pasteConfigurationResult(stack, player);
+        if (result == DimensionalConstants.RESPONSE_SUCCESS) {
             player.sendSystemMessage(DimensionalTranslate.CONFIG_PASTED);
             play(player, SoundEvents.AMETHYST_BLOCK_CHIME, 0.8f, 1.3f);
         } else {
-            player.sendOverlayMessage(DimensionalTranslate.ACCESS_DENIED);
+            if (result == DimensionalConstants.RESPONSE_HAS_CONTROLLER) {
+                NetworkSync.respond(player, ResponsePayload.NO_MENU, DimensionalConstants.REQUEST_TILE_NETWORK, result);
+            } else {
+                player.sendOverlayMessage(DimensionalTranslate.ACCESS_DENIED);
+            }
             play(player, SoundEvents.DISPENSER_FAIL, 0.8f, 1.0f);
         }
     }

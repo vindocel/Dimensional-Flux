@@ -839,15 +839,20 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
     /**
      * Applies Dimensional Configurator settings to this placed device and links it to the stored network at once.
      *
-     * @return false when the player has no access to the stored network; the other settings still apply
+     * @return whether the stored network was applied
      */
     public final boolean pasteConfiguration(@Nonnull ItemStack stack, @Nonnull Player player) {
+        return pasteConfigurationResult(stack, player) == DimensionalConstants.RESPONSE_SUCCESS;
+    }
+
+    /** Applies the settings and reports the result of applying the stored network. */
+    public final int pasteConfigurationResult(@Nonnull ItemStack stack, @Nonnull Player player) {
         assert level != null && !level.isClientSide();
         DimensionalNetwork previous = mNetwork;
         applyComponentsFromItemStack(stack);
         DimensionalNetwork target = DimensionalNetworkData.getNetwork(mNetworkID);
-        boolean linked = target == previous || relink(target, player);
-        if (!linked) {
+        int result = target == previous ? DimensionalConstants.RESPONSE_SUCCESS : relink(target, player);
+        if (result != DimensionalConstants.RESPONSE_SUCCESS) {
             // the other settings stay; the link goes back to what it was
             mNetworkID = previous.getNetworkID();
         }
@@ -856,20 +861,22 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
         }
         mSettingsChanged = true;
         markChunkUnsaved();
-        return linked;
+        return result;
     }
 
     /** Moves the device to another network for a player, who becomes its owner; none unlinks it. */
-    private boolean relink(DimensionalNetwork target, Player player) {
+    private int relink(DimensionalNetwork target, Player player) {
         if (!target.isValid()) {
             disconnect();
-            return true;
+            return DimensionalConstants.RESPONSE_SUCCESS;
         }
-        if (!target.canPlayerAccess(player) || !connect(target)) {
-            return false;
+        if (!target.canPlayerAccess(player)) return DimensionalConstants.RESPONSE_ACCESS_DENIED;
+        if (getDeviceType().isController() && target.hasController()) return DimensionalConstants.RESPONSE_HAS_CONTROLLER;
+        if (!connect(target)) {
+            return DimensionalConstants.RESPONSE_ACCESS_DENIED;
         }
         setOwnerUUID(player.getUUID());
-        return true;
+        return DimensionalConstants.RESPONSE_SUCCESS;
     }
 
     /**

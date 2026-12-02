@@ -185,7 +185,7 @@ public final class ServerPayloads {
             return;
         }
         DimensionalNetwork network = DimensionalNetworkData.getNetwork(msg.networkId());
-        if (device.getDeviceType().isController() && !network.getLogicalDevices(DimensionalNetwork.CONTROLLER).isEmpty()) {
+        if (device.getDeviceType().isController() && network.hasController()) {
             respond(player, msg.token(), REQUEST_TILE_NETWORK, RESPONSE_HAS_CONTROLLER);
             return;
         }

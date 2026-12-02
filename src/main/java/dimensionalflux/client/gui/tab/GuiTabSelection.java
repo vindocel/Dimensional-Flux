@@ -15,6 +15,7 @@ import dimensionalflux.api.network.SecurityLevel;
 import dimensionalflux.api.network.WirelessType;
 import dimensionalflux.client.ClientCache;
 import dimensionalflux.client.gui.DfStyle;
+import dimensionalflux.client.gui.ResponseNotice;
 import dimensionalflux.client.gui.EnumNavigationTab;
 import dimensionalflux.client.gui.basic.GuiButtonCore;
 import dimensionalflux.client.gui.list.GuiListTab;
@@ -45,6 +46,10 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
 
     private static final int DELETE_BUTTON_SIZE = 14;
     private static final int BACKUP_EXTRA_HEIGHT = 4;
+    private static final int PANEL_HEIGHT = 183;
+    private static final int LIST_WIDTH = 184;
+    private static final int NOTICE_Y = 178;
+    private final ResponseNotice mLinkNotice = new ResponseNotice();
     private EditButton mDisconnect;
     private SimpleButton mSortButton;
     private int mRowMouseX, mRowMouseY;
@@ -68,13 +73,14 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
 
     @Override
     public int panelHeight() {
-        return 183;
+        int noticeHeight = mLinkNotice.height(font, LIST_WIDTH);
+        return noticeHeight == 0 ? PANEL_HEIGHT : NOTICE_Y + noticeHeight + 6;
     }
 
     @Override
     public void init() {
         super.init();
-        mGrid = new RowGrid(contentLeft(12), topPos + 54, 22, 5, 184, 21);
+        mGrid = new RowGrid(contentLeft(12), topPos + 54, 22, 5, LIST_WIDTH, 21);
         mPageBar = new PageBar(this, mGrid.x(), topPos + 169, mGrid.width(), getNetwork().getNetworkColor());
         setRows(ClientCache.getAllNetworks());
         mDisconnect = null;
@@ -127,6 +133,7 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
         mRowMouseX = mouseX;
         mRowMouseY = mouseY;
         super.drawForegroundLayer(gr, mouseX, mouseY, deltaTicks);
+        mLinkNotice.drawOnPanel(gr, font, mGrid.x(), topPos + NOTICE_Y, LIST_WIDTH);
     }
 
     @Override
@@ -287,6 +294,7 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
             return;
         }
         if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT) {
+            mLinkNotice.clear();
             mSelectedNetwork = network;
             setConnectedNetwork(network, ClientCache.getRecentPassword(network.getNetworkID()));
         }
@@ -324,6 +332,7 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
     public void onButtonClicked(GuiButtonCore button, float mouseX, float mouseY, int mouseButton) {
         super.onButtonClicked(button, mouseX, mouseY, mouseButton);
         if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT && button == mDisconnect) {
+            mLinkNotice.clear();
             setConnectedNetwork(DimensionalNetwork.INVALID, "");
         } else if (button == mSortButton && (mouseButton == InputConstants.MOUSE_BUTTON_LEFT || mouseButton == InputConstants.MOUSE_BUTTON_RIGHT)) {
             if (mouseButton == InputConstants.MOUSE_BUTTON_RIGHT) DfStyle.playClick();
@@ -344,6 +353,10 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
                 openPopup(new PopupNetworkPassword(this));
             } else if (code == DimensionalConstants.RESPONSE_SUCCESS) {
                 onLinked();
+            } else if (code == DimensionalConstants.RESPONSE_HAS_CONTROLLER) {
+                closePopup(findPopup(popup -> popup instanceof PopupNetworkPassword));
+                mSelectedNetwork = null;
+                mLinkNotice.show(code);
             }
         } else if (key == DimensionalConstants.REQUEST_UPDATE_NETWORK) {
             setRows(ClientCache.getAllNetworks());
@@ -387,6 +400,7 @@ public class GuiTabSelection extends GuiListTab<DimensionalNetwork> {
 
     /** The link was accepted: remember the password and, for the configurator, show the stored network at once. */
     private void onLinked() {
+        mLinkNotice.clear();
         var passwordWindow = findPopup(popup -> popup instanceof PopupNetworkPassword);
         if (mSelectedNetwork != null) {
             if (passwordWindow instanceof PopupNetworkPassword window) {

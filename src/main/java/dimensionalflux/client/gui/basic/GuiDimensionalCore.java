@@ -96,7 +96,7 @@ public abstract class GuiDimensionalCore extends GuiPopupHost {
      */
     private void onResponse(DimensionalMenu menu, int key, int code) {
         DimensionalTranslate message = DimensionalTranslate.fromResponseCode(code);
-        if (message != null && !answersInScreen(key)) {
+        if (message != null && !answersInScreen(key, code)) {
             ClientCompat.toast(SystemToast.SystemToastId.WORLD_ACCESS_FAILURE, Component.literal(DimensionalFlux.NAME),
                     message.getComponent());
         }
@@ -112,12 +112,12 @@ public abstract class GuiDimensionalCore extends GuiPopupHost {
     }
 
     /**
-     * Members, Player Access, Inventory charging and team sharing never use toasts: their screens show every reason
-     * themselves, as a tooltip on the frozen control or as text in the window.
+     * Requests whose refusals are displayed by their own screens.
      */
-    private static boolean answersInScreen(int key) {
+    private static boolean answersInScreen(int key, int code) {
         return key == DimensionalConstants.REQUEST_EDIT_MEMBER || key == DimensionalConstants.REQUEST_MEMBER_CHARGING
-                || key == DimensionalConstants.REQUEST_TEAM_SHARING;
+                || key == DimensionalConstants.REQUEST_TEAM_SHARING
+                || key == DimensionalConstants.REQUEST_TILE_NETWORK && code == DimensionalConstants.RESPONSE_HAS_CONTROLLER;
     }
 
     private final java.util.Map<Integer, java.util.ArrayDeque<PendingPopupResponse>> popupResponses = new java.util.HashMap<>();
