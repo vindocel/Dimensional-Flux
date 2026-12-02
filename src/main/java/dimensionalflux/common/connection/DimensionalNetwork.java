@@ -53,6 +53,7 @@ public class DimensionalNetwork {
     NetworkSettings mSettings;
     /** Client: whether the server runs FTB Teams, so the members screen can offer sharing. */
     boolean mFtbTeamsAvailable;
+    boolean mHasController;
 
     final NetworkStatistics mStatistics = new NetworkStatistics(this);
     final Map<UUID, NetworkMember> mMemberMap = new HashMap<>();
@@ -168,7 +169,7 @@ public class DimensionalNetwork {
 
     public boolean isExplicitlyBlocked(UUID player) {
         NetworkMember member = getMemberByUUID(player);
-        return member != null && !member.isListedOnly() && member.getAccessLevel() == AccessLevel.BLOCKED;
+        return member != null && member.isBlocked();
     }
 
     /** Effective FE/t for one player's global charging, independent of the right to link devices. */
@@ -223,7 +224,8 @@ public class DimensionalNetwork {
     public NetworkSummary summary() {
         NetworkSettings s = mSettings;
         return new NetworkSummary(mID, s.name(), s.color(), s.owner(), s.security(), s.alerts(), s.wirelessMode(),
-                s.wirelessLimit(), s.sharedTeam(), FtbTeamsCompat.isAvailable(), s.scoreboardTeam(), s.shareByDemand());
+                s.wirelessLimit(), s.sharedTeam(), FtbTeamsCompat.isAvailable(), s.scoreboardTeam(), s.shareByDemand(),
+                hasController());
     }
 
     /** Takes the settings the server sent. */
@@ -233,6 +235,21 @@ public class DimensionalNetwork {
                 summary.alerts(), summary.wirelessMode(), summary.wirelessLimit(), summary.sharedTeam(),
                 summary.scoreboardTeam(), summary.shareByDemand());
         mFtbTeamsAvailable = summary.ftbTeamsAvailable();
+        mHasController = summary.hasController();
+    }
+
+    /**
+     * Whether at least one Dimensional Controller is linked to this network, loaded or not. Admin roles, blocks,
+     * ownership transfer and individual inventory charging need one.
+     */
+    public boolean hasController() {
+        return mHasController;
+    }
+
+    /** Whether the explicit rules of a player stop all access: the block outranks every other kind of access. */
+    public boolean isBlocked(UUID player) {
+        NetworkMember member = getMemberByUUID(player);
+        return member != null && member.isBlocked();
     }
 
     // members and connections

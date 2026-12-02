@@ -119,7 +119,7 @@ All text lives in the language files (`guide.dimensionalflux.*`), in English and
 | **Private** | members only |
 | **Locked** | guests with the password |
 
-Owners assign **User** or **Administrator** access and can block individual players; a block wins over every other kind of access. A network can also be shared with a vanilla scoreboard team (`/team`) and, when installed, an **FTB Teams** party.
+In **Members**, owners and administrators can give players **User** access and share the network with the owner's vanilla scoreboard team (`/team`) or **FTB Teams** party. With a Controller linked, owners can manage administrators and transfer ownership. Owners and administrators can block players they can manage, and lifting a block restores the player's underlying access. Individual Player Access windows can stay open side by side.
 
 ### 🔢 Priorities and limits
 
@@ -167,9 +167,9 @@ The **Machines in area** window lists every machine that accepts energy. Each ca
 
 ### 🧲 Charging players' items
 
-- A linked, loaded **Controller** charges the network owner's items across dimensions. The owner can opt in to charging a shared FTB Teams or scoreboard team and manage individual grants and limits in Members.
+- A linked, loaded **Controller** charges the network owner's items across dimensions. Owners and administrators can opt in to charging the shared team with **Team inventory** and manage individual grants and limits in **Members**. Individual charging grants work without assigning a network role.
 - Slot groups: hot bar, armor and hands, plus accessory slots with **Curios**.
-- A **Tesla** can opt in to charging visitors inside its area. The Tesla serves players who are not already eligible for global charging on that network.
+- A **Tesla** can opt in to charging visitors inside its area with **Player inventory**. The Tesla serves players who are not already eligible for global charging on that network.
 - The Controller sets a cap per player. A Tesla's recipients share its inventory budget, using energy left over after the primary network has covered its machines. An explicit network block stops inventory charging.
 
 ### 📊 Statistics and live readings
@@ -178,6 +178,7 @@ The **Machines in area** window lists every machine that accepts energy. Each ca
 - Separate input and output chart lanes and storage gauges.
 - Generation and consumption rankings for Now, 10, 20 and 60 minutes.
 - Inventory charging appears under each recipient's name and player face in consumption rankings.
+- Connection tooltips emphasize the dimension of each device or machine.
 - Individual Tesla-machine readings and recent histories.
 - Optional deficit alerts, sent through a loaded Controller.
 - A **Configurator** HUD with live transfer and battery readings: sneak-use it on a device to copy, use it on another to paste, sneak-use it in the air to clear.

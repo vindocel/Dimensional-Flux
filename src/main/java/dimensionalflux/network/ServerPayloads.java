@@ -145,6 +145,11 @@ public final class ServerPayloads {
         if (player.level().isLoaded(msg.pos()) && player.level().getBlockEntity(msg.pos()) instanceof TileDimensionalDevice device
                 && device.canPlayerAccess(player)) {
             if (msg.settings().contains(DimensionalConstants.BACKUP_NETWORK)) {
+                // only Admins and the owner of the device's own network choose or clear its backup
+                if (!device.getNetwork().getPlayerAccess(player).canEdit()) {
+                    respond(player, msg.token(), REQUEST_EDIT_TILE, RESPONSE_NO_ADMIN);
+                    return;
+                }
                 DimensionalNetwork backup = DimensionalNetworkData.getNetwork(
                         msg.settings().getIntOr(DimensionalConstants.BACKUP_NETWORK, DimensionalConstants.INVALID_NETWORK_ID));
                 if (backup.isValid() && !backup.canPlayerAccess(player)) {
@@ -243,6 +248,8 @@ public final class ServerPayloads {
                 serverNetwork.recheckLinks();
             }
             NetworkSync.sendView(player, network, NetworkView.MEMBERS);
+            // the player whose role changed may have a screen of this network open
+            NetworkSync.refreshOpenScreens(network);
         }
         respond(player, msg.token(), REQUEST_EDIT_MEMBER, code);
     }
@@ -380,7 +387,8 @@ public final class ServerPayloads {
             return;
         }
         if (!network.getPlayerAccess(player).canEdit()) {
-            respond(player, msg.token(), REQUEST_WIRELESS, RESPONSE_NO_ADMIN);
+            // only Admins and the owner configure wireless charging on a Controller or Tesla Broadcaster
+            respond(player, msg.token(), REQUEST_WIRELESS, RESPONSE_NO_PERMISSION);
             return;
         }
         int mode = WirelessType.fromSelection(msg.mode());
@@ -390,7 +398,7 @@ public final class ServerPayloads {
         } else if (menu.mProvider instanceof TileDimensionalDevice device && device.getDeviceType().isController()
                 || menu.mProvider instanceof ItemDimensionalConfigurator.Provider) {
             boolean share = network.isSharingWithTeam() && (menu.mProvider instanceof TileDimensionalDevice
-                    && network.getPlayerAccess(player).canDelete()
+                    && network.getPlayerAccess(player).canEdit()
                     ? WirelessType.isSharing(mode) : WirelessType.isSharing(network.getControllerWirelessMode()));
             network.setControllerWirelessLimit(msg.limit());
             network.setControllerWirelessMode(WirelessType.withSharing(mode, share));
@@ -553,6 +561,7 @@ public final class ServerPayloads {
             code = msg.scoreboard() ? network.setScoreboardSharing(player, msg.share()) : network.setTeamSharing(player, msg.share());
             if (code == RESPONSE_SUCCESS) {
                 NetworkSync.broadcastSummary(network);
+                NetworkSync.refreshOpenScreens(network);
             }
         }
         respond(player, msg.token(), REQUEST_TEAM_SHARING, code);

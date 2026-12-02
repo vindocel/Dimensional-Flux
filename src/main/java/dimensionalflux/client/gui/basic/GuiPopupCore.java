@@ -36,6 +36,7 @@ public abstract class GuiPopupCore<T extends GuiDimensionalCore> extends GuiFocu
     private int mOffsetY;
     private boolean mMoving;
     private boolean mPositionRestored;
+    private int mResponseAttempt;
     private double mGrabX;
     private double mGrabY;
 
@@ -54,7 +55,8 @@ public abstract class GuiPopupCore<T extends GuiDimensionalCore> extends GuiFocu
      * this runs after every {@link #init()}.
      */
     final void restorePosition() {
-        if (!mPositionRestored) {
+        boolean first = !mPositionRestored;
+        if (first) {
             int[] last = LAST_OFFSETS.get(positionKey());
             if (last != null) {
                 mOffsetX = last[0];
@@ -66,7 +68,30 @@ public abstract class GuiPopupCore<T extends GuiDimensionalCore> extends GuiFocu
         mOffsetX = 0;
         mOffsetY = 0;
         moveTo(x, y);
+        if (first && cascadeOnOpen()) cascadePosition();
         onMoveFinished();
+    }
+
+    protected boolean cascadeOnOpen() {
+        return false;
+    }
+
+    /** Keeps the top bars of newly opened windows of the same type within reach. */
+    private void cascadePosition() {
+        var occupied = mHost.getPopups().stream().filter(window -> window != this && window.getClass() == getClass())
+                .toList();
+        int originX = mOffsetX, originY = mOffsetY;
+        int step = BAR + 4;
+        for (int i = 0; i <= occupied.size(); i++) {
+            moveTo(originX + i * step, originY + i * step);
+            if (occupied.stream().noneMatch(window -> Math.abs(window.winLeft() - winLeft()) < step
+                    && Math.abs(window.winTop() - winTop()) < step)) return;
+        }
+        for (int i = 1; i <= occupied.size(); i++) {
+            moveTo(originX - i * step, originY - i * step);
+            if (occupied.stream().noneMatch(window -> Math.abs(window.winLeft() - winLeft()) < step
+                    && Math.abs(window.winTop() - winTop()) < step)) return;
+        }
     }
 
     @Override
@@ -78,6 +103,17 @@ public abstract class GuiPopupCore<T extends GuiDimensionalCore> extends GuiFocu
 
     protected String positionKey() {
         return getClass().getName();
+    }
+
+    /** Called with each answer of the server to a request of the screen this window is open on. */
+    protected void onServerResponse(int key, int code) {
+    }
+
+    protected final void expectResponse(int key, java.util.function.IntConsumer action) {
+        int attempt = ++mResponseAttempt;
+        mHost.expectPopupResponse(key, this, code -> {
+            if (mResponseAttempt == attempt) action.accept(code);
+        });
     }
 
     // ---- window bounds, relative to leftPos and topPos ----

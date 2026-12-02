@@ -7,6 +7,7 @@ import dimensionalflux.api.network.AccessLevel;
 import dimensionalflux.api.network.NetworkMember;
 import dimensionalflux.api.network.SecurityLevel;
 import dimensionalflux.client.gui.DfStyle;
+import dimensionalflux.client.gui.ResponseNotice;
 import dimensionalflux.client.gui.EnumNavigationTab;
 import dimensionalflux.client.gui.basic.GuiButtonCore;
 import dimensionalflux.client.gui.list.GuiListTab;
@@ -56,6 +57,10 @@ public class GuiTabMembers extends GuiListTab<NetworkMember> {
     private static final boolean[] CELL_ACCENT = {true, false, true};
     private SimpleButton mSortButton;
     private int memberRefreshTicks;
+    /** Why the server refused the last change of team sharing, written in the status line of its card. */
+    private final ResponseNotice mTeamNotice = new ResponseNotice();
+    /** Whether that change was the /team card's own switch rather than the FTB Teams or combined card. */
+    private boolean mNoticeOnScoreboard;
 
     public GuiTabMembers(@Nonnull DimensionalMenu menu, @Nonnull Player player) {
         super(menu, player);
@@ -92,7 +97,8 @@ public class GuiTabMembers extends GuiListTab<NetworkMember> {
         mSortButton = null;
         if (getNetwork().isValid()) {
             updateSortButton();
-            boolean owner = getNetwork().getOwnerUUID().equals(mPlayer.getUUID());
+            // the owner and Admins change team sharing; it always binds the owner's team
+            boolean owner = getAccessLevel().canEdit();
             int switchX = mGrid.x() + CONTENT_WIDTH - DfStyle.SWITCH_WIDTH - 8;
             if (combinedTeams()) {
                 int width = DfStyle.cellsWidth(3);
@@ -113,7 +119,7 @@ public class GuiTabMembers extends GuiListTab<NetworkMember> {
             if (!combinedTeams() && showScoreboardSharing() && owner) {
                 mScoreboardSharing = new SwitchButton(this, switchX,
                         topPos + scoreboardY() + (TEAM_HEIGHT - DfStyle.SWITCH_HEIGHT) / 2, isScoreboardSharing());
-                mScoreboardSharing.setClickable(isScoreboardSharing() || mPlayer.getTeam() != null);
+                mScoreboardSharing.setClickable(isScoreboardSharing() || ownerTeam() != null);
                 mButtons.add(mScoreboardSharing);
             }
         }
@@ -156,8 +162,17 @@ public class GuiTabMembers extends GuiListTab<NetworkMember> {
 
     /** The scoreboard team row shows while the network is shared with a team or its owner is on one. */
     private boolean showScoreboardSharing() {
-        return getNetwork().isValid() && (isScoreboardSharing()
-                || getNetwork().getOwnerUUID().equals(mPlayer.getUUID()) && mPlayer.getTeam() != null);
+        return getNetwork().isValid() && (isScoreboardSharing() || getAccessLevel().canEdit() && ownerTeam() != null);
+    }
+
+    /** The owner's scoreboard team as this client sees it, by the owner's name in the member list. */
+    @Nullable
+    private String ownerTeam() {
+        var level = Minecraft.getInstance().level;
+        NetworkMember owner = getNetwork().getMemberByUUID(getNetwork().getOwnerUUID());
+        if (level == null || owner == null) return null;
+        var team = level.getScoreboard().getPlayersTeam(owner.getCachedName());
+        return team == null ? null : team.getName();
     }
 
     private boolean isScoreboardSharing() {
@@ -264,14 +279,14 @@ public class GuiTabMembers extends GuiListTab<NetworkMember> {
                 }
             }
             DfStyle.scrollingText(gr, font, title, x + 30, y + 6, textWidth, DfStyle.screenTextColor());
-            DfStyle.scrollingText(gr, font, status, x + 30, y + 19, textWidth, DfStyle.screenLabelColor());
+            drawTeamStatus(gr, status, false, x + 30, y + 19, textWidth);
         } else if (showTeamSharing()) {
             y = topPos + TEAM_Y;
             DfStyle.glass(gr, x, y, CONTENT_WIDTH, TEAM_HEIGHT);
             DfStyle.icon(gr, DfStyle.Icon.MEMBERS, x + 8, y + 9, 16, 0xFFFFFFFF);
             int textWidth = CONTENT_WIDTH - 38 - (mTeamSharing == null ? 0 : DfStyle.SWITCH_WIDTH + 8);
             DfStyle.scrollingText(gr, font, "FTB Teams", x + 30, y + 6, textWidth, DfStyle.screenTextColor());
-            DfStyle.scrollingText(gr, font, sharingStatus(), x + 30, y + 19, textWidth, DfStyle.screenLabelColor());
+            drawTeamStatus(gr, sharingStatus(), false, x + 30, y + 19, textWidth);
         }
         if (!combinedTeams() && showScoreboardSharing()) {
             y = topPos + scoreboardY();
@@ -279,12 +294,19 @@ public class GuiTabMembers extends GuiListTab<NetworkMember> {
             DfStyle.icon(gr, DfStyle.Icon.MEMBERS, x + 8, y + 9, 16, 0xFFFFFFFF);
             int textWidth = CONTENT_WIDTH - 38 - (mScoreboardSharing == null ? 0 : DfStyle.SWITCH_WIDTH + 8);
             DfStyle.scrollingText(gr, font, DimensionalTranslate.SCOREBOARD_TEAM.get(), x + 30, y + 6, textWidth, DfStyle.screenTextColor());
-            DfStyle.scrollingText(gr, font, scoreboardStatus(), x + 30, y + 19, textWidth, DfStyle.screenLabelColor());
+            drawTeamStatus(gr, scoreboardStatus(), true, x + 30, y + 19, textWidth);
         }
 
         DfStyle.scrollingPanelText(gr, font, DimensionalTranslate.MEMBER_PLAYERS.get(), x, mGrid.y() - 18,
                 CONTENT_WIDTH - SORT_WIDTH - 8, DfStyle.statAccent());
         SteelframePaint.fill(gr, x, mGrid.y() - 3, x + CONTENT_WIDTH, mGrid.y() - 2, DfStyle.statAccent());
+    }
+
+    /** The status line of a team card, or for a few seconds why the server refused its last change. */
+    private void drawTeamStatus(GuiGraphicsExtractor gr, String status, boolean scoreboardCard, int x, int y, int width) {
+        String refused = mNoticeOnScoreboard == scoreboardCard ? mTeamNotice.text() : null;
+        DfStyle.scrollingText(gr, font, refused != null ? refused : status, x, y, width,
+                refused != null ? ResponseNotice.GLASS_COLOR : DfStyle.screenLabelColor());
     }
 
     private String sharingStatus() {
@@ -338,11 +360,17 @@ public class GuiTabMembers extends GuiListTab<NetworkMember> {
         }
         if (mouseButton != InputConstants.MOUSE_BUTTON_LEFT) return;
         if (button == mTeamSelector && getNetwork().isValid()) {
+            mTeamNotice.clear();
+            mNoticeOnScoreboard = false;
             chooseTeam(cellAt(mouseX));
         } else if (button == mTeamSharing && getNetwork().isValid()) {
+            mTeamNotice.clear();
+            mNoticeOnScoreboard = false;
             ClientMessages.setTeamSharing(getToken(), getNetwork(), !isSharing());
             mTeamSharing.setClickable(false);
         } else if (button == mScoreboardSharing && getNetwork().isValid()) {
+            mTeamNotice.clear();
+            mNoticeOnScoreboard = true;
             ClientMessages.setScoreboardSharing(getToken(), getNetwork(), !isScoreboardSharing());
             mScoreboardSharing.setClickable(false);
         } else if (button == mSortButton) {
@@ -355,8 +383,10 @@ public class GuiTabMembers extends GuiListTab<NetworkMember> {
     protected void onRowClicked(NetworkMember element, int mouseButton) {
         if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT && canOpenMember(element)) {
             var host = windowHost();
-            host.closePopup(host.findPopup(popup -> popup instanceof PopupMemberEdit));
-            host.openPopup(new PopupMemberEdit(host, this, element));
+            var existing = host.findPopup(popup -> popup instanceof PopupMemberEdit editor
+                    && editor.isFor(getNetwork().getNetworkID(), element.getPlayerUUID()));
+            if (existing != null) host.focusPopup(existing);
+            else host.openPopup(new PopupMemberEdit(host, this, element));
         }
     }
 
@@ -431,8 +461,10 @@ public class GuiTabMembers extends GuiListTab<NetworkMember> {
                 ? DimensionalTranslate.MEMBER_NO_ACCESS.get() : access.getName();
     }
 
+    /** A player without an individual role whom the shared team (FTB or /team) lets in, as the server reported. */
     private boolean hasTeamAccess(NetworkMember element) {
-        return element.isListedOnly() && element.getAccessLevel() == AccessLevel.BLOCKED && isOnSharedTeam(element);
+        return element.isListedOnly() && element.getAccessLevel() == AccessLevel.BLOCKED
+                && (element.hasTeamAccess() || isOnSharedTeam(element));
     }
 
     private boolean isOnSharedTeam(NetworkMember element) {
@@ -443,7 +475,9 @@ public class GuiTabMembers extends GuiListTab<NetworkMember> {
     public String memberStatus(NetworkMember element) {
         String online = (element.isOnline() ? DimensionalTranslate.MEMBER_ONLINE : DimensionalTranslate.MEMBER_OFFLINE).get();
         if (isOnSharedTeam(element)) online += " • FTB Teams";
-        if (!element.isListedOnly()) return online + " • " + DimensionalTranslate.MEMBER_DIRECT_ACCESS.get();
+        if (element.hasRole() && !element.isBlocked()) {
+            return online + " • " + DimensionalTranslate.MEMBER_DIRECT_ACCESS.get();
+        }
         return online;
     }
 
@@ -463,6 +497,8 @@ public class GuiTabMembers extends GuiListTab<NetworkMember> {
         if (key == DimensionalConstants.REQUEST_UPDATE_NETWORK) {
             refreshMembers();
         } else if (key == DimensionalConstants.REQUEST_TEAM_SHARING) {
+            // no toast: the card writes the reason of a refusal in its own status line
+            mTeamNotice.show(code);
             if (mTeamSharing != null) mTeamSharing.setClickable(true);
             if (mScoreboardSharing != null) mScoreboardSharing.setClickable(true);
             if (mTeamSelector != null) mTeamSelector.setClickable(true);

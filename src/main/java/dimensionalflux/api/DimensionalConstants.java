@@ -25,6 +25,10 @@ public final class DimensionalConstants {
     public static final int RESPONSE_NO_FTB_TEAM = 9;
     public static final int RESPONSE_ACCESS_DENIED = 10;
     public static final int RESPONSE_NO_TEAM = 11;
+    /** The change needs at least one Dimensional Controller linked to the network. */
+    public static final int RESPONSE_NO_CONTROLLER = 12;
+    /** A User tried to configure wireless charging on a Controller or Tesla Broadcaster. */
+    public static final int RESPONSE_NO_PERMISSION = 13;
 
     // Requests a screen sends, echoed back with their answer.
     public static final int REQUEST_CREATE_NETWORK = 1;

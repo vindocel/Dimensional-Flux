@@ -45,6 +45,23 @@ public final class NetworkSync {
         PacketDistributor.sendToAllPlayers(new NetworkSummaryPayload(List.of(network.summary())));
     }
 
+    /**
+     * After a change of roles, blocks, ownership or team sharing: sends the network's summary and member list to every
+     * online player whose open device or configurator screen holds that network, so the screens follow the new access
+     * without being reopened (an open Charge Items tab shows or hides its controls).
+     */
+    public static void refreshOpenScreens(DimensionalNetwork network) {
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return;
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (player.containerMenu instanceof dimensionalflux.common.connection.DimensionalMenu menu
+                    && menu.mProvider.getNetworkID() == network.getNetworkID()) {
+                sendView(player, network, NetworkView.SUMMARY);
+                sendView(player, network, NetworkView.MEMBERS);
+            }
+        }
+    }
+
     /** Sends a view of a network to the player who asked for it. */
     public static void sendView(ServerPlayer player, DimensionalNetwork network, NetworkView view) {
         int id = network.getNetworkID();

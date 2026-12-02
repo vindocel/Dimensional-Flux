@@ -129,6 +129,13 @@ final class NetworkAccess {
         NetworkMember member = mNetwork.getMemberByUUID(owner);
         if (member != null && !member.isListedOnly()) return member.getAccessLevel().canUse();
         if (mNetwork.getSecurityLevel() == SecurityLevel.PUBLIC) return true;
+        return hasTeamAccess(owner);
+    }
+
+    /** Whether the network's shared FTB party or scoreboard team includes a player, online or not. */
+    boolean hasTeamAccess(UUID owner) {
+        var server = ServerLifecycleHooks.getCurrentServer();
+        var player = server == null ? null : server.getPlayerList().getPlayer(owner);
         if (player != null) return mNetwork.hasSharedTeamAccess(player);
 
         UUID team = mNetwork.getSharedTeam();

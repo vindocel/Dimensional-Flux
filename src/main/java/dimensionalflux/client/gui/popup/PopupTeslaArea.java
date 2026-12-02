@@ -6,7 +6,6 @@ import dimensionalflux.client.gui.DfStyle;
 import dimensionalflux.client.gui.GuiDimensionalDeviceHome;
 import dimensionalflux.client.gui.basic.GuiButtonCore;
 import dimensionalflux.client.gui.basic.GuiPopupCore;
-import dimensionalflux.client.gui.button.SimpleButton;
 import dimensionalflux.client.gui.button.SwitchButton;
 import dimensionalflux.client.render.TeslaViewportCache;
 import dimensionalflux.client.render.TeslaViewportRenderer;
@@ -48,8 +47,8 @@ public class PopupTeslaArea extends GuiPopupCore<GuiDimensionalDeviceHome> {
     private static final int WIN_Y = -46;
     private static final int WIN_W = 300;
     /** Height on a large screen; on a short screen the window and its preview get shorter to fit. */
-    private static final int WIN_H = 262;
-    private static final int MIN_WIN_H = 150;
+    private static final int WIN_H = 248;
+    private static final int MIN_WIN_H = 136;
 
     // sliders in two columns (Size and X, then Y and Z), so the preview gets most of the window
     private static final int COLUMN_X = 8;
@@ -64,6 +63,7 @@ public class PopupTeslaArea extends GuiPopupCore<GuiDimensionalDeviceHome> {
     private static final int VIEW_X = 8;
     private static final int VIEW_Y = 66;
     private static final int VIEW_W = WIN_W - 2 * VIEW_X;
+    private static final int VIEW_BOTTOM = 8;
     private static final int VIEW_BG = 0xFF0E1216;
     private static final int VIEW_BORDER = 0xFF2B3138;
 
@@ -81,7 +81,6 @@ public class PopupTeslaArea extends GuiPopupCore<GuiDimensionalDeviceHome> {
     private int mDragging = -1;
 
     private SwitchButton mShowArea;
-    private SimpleButton mDone;
 
     // preview camera
     private boolean mOrbiting;
@@ -107,8 +106,6 @@ public class PopupTeslaArea extends GuiPopupCore<GuiDimensionalDeviceHome> {
         mShowArea = new SwitchButton(this, ox() + COLUMN_X + TRACK_X, oy() + SWITCH_ROW - 3,
                 mTesla.isShowingArea());
         mButtons.add(mShowArea);
-        mDone = new SimpleButton(this, ox() + (WIN_W - 48) / 2, oy() + winH() - 18, 48, 12, DimensionalTranslate.DONE.get());
-        mButtons.add(mDone);
         fitView();
         requestMachines();
     }
@@ -145,9 +142,9 @@ public class PopupTeslaArea extends GuiPopupCore<GuiDimensionalDeviceHome> {
         return Mth.clamp(room, MIN_WIN_H, WIN_H);
     }
 
-    /** Height of the preview, which takes what the sliders and the Done button leave. */
+    /** Height available for the preview under the controls. */
     private int viewH() {
-        return winH() - VIEW_Y - 22;
+        return winH() - VIEW_Y - VIEW_BOTTOM;
     }
 
     @Override
@@ -442,8 +439,6 @@ public class PopupTeslaArea extends GuiPopupCore<GuiDimensionalDeviceHome> {
             CompoundTag tag = new CompoundTag();
             tag.putBoolean(TileTeslaBroadcaster.SHOW_AREA, mShowArea.isChecked());
             ClientMessages.editTile(mHost.getToken(), mTesla, tag);
-        } else if (button == mDone) {
-            mHost.closePopup(this);
         }
     }
 }

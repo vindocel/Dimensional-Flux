@@ -122,7 +122,7 @@ public class TeslaBroadcasterRenderer
                     (pose, buffer) -> arcs.render(pose, buffer, now));
         }
         if (state.showArea && state.area != null) {
-            Gizmos.cuboid(state.area, GizmoStyle.stroke(state.color | 0xFF000000, 2f), true);
+            Gizmos.cuboid(state.area, GizmoStyle.stroke(state.color | 0xFF000000, 3f), true);
             // the faces are not culled, so the fill is also visible from inside the area; they sit a hair inside the
             // area's edges, so a block face on the same plane (the floor under the area, a wall along its side)
             // does not flicker through them

@@ -96,6 +96,8 @@ final class DimensionalFluxGameTests {
     private static final Identifier TESLA_WIRELESS_BACKUP = DimensionalFlux.location("port_tesla_wireless_backup");
     private static final Identifier SHARED_INVENTORY = DimensionalFlux.location("shared_inventory");
     private static final Identifier TESLA_VISITORS = DimensionalFlux.location("tesla_inventory_visitors");
+    private static final Identifier PLAYER_ACCESS = DimensionalFlux.location("player_access");
+    private static final Identifier MEMBER_CHARGING_SLOTS = DimensionalFlux.location("member_charging_slots");
     private static final Identifier TESLA_PER_TICK_INPUT = DimensionalFlux.location("port_tesla_per_tick_input");
     private static final Identifier STEADY_PULL = DimensionalFlux.location("port_steady_pull");
     private static final Identifier GREEDY_PULL = DimensionalFlux.location("port_greedy_pull");
@@ -110,6 +112,9 @@ final class DimensionalFluxGameTests {
     private static final SimpleEnergyHandler CURIO_BATTERY = new SimpleEnergyHandler(1_000_000);
     private static final SimpleEnergyHandler WIRELESS_BATTERY = new SimpleEnergyHandler(1_000_000);
     private static final SimpleEnergyHandler LIMITED_ITEM = new SimpleEnergyHandler(1_000_000, 300, 0);
+    /** A breeze rod in the main hand and an iron helmet in the armor slot of the member charging test. */
+    private static final SimpleEnergyHandler HAND_CELL = new SimpleEnergyHandler(1000);
+    private static final SimpleEnergyHandler ARMOR_CELL = new SimpleEnergyHandler(1_000_000);
     private static final Map<BlockPos, SimpleEnergyHandler> EMITTERS = new HashMap<>();
 
     @SubscribeEvent
@@ -118,6 +123,8 @@ final class DimensionalFluxGameTests {
         event.registerItem(Capabilities.Energy.ITEM, (stack, access) -> CURIO_BATTERY, net.minecraft.world.item.Items.STICK);
         event.registerItem(Capabilities.Energy.ITEM, (stack, access) -> WIRELESS_BATTERY, net.minecraft.world.item.Items.BLAZE_ROD);
         event.registerItem(Capabilities.Energy.ITEM, (stack, access) -> LIMITED_ITEM, net.minecraft.world.item.Items.FIRE_CHARGE);
+        event.registerItem(Capabilities.Energy.ITEM, (stack, access) -> HAND_CELL, net.minecraft.world.item.Items.BREEZE_ROD);
+        event.registerItem(Capabilities.Energy.ITEM, (stack, access) -> ARMOR_CELL, net.minecraft.world.item.Items.IRON_HELMET);
         event.registerBlock(Capabilities.Energy.BLOCK,
                 (level, pos, state, entity, side) -> EMITTERS.get(pos), Blocks.FURNACE);
         // a machine with side configuration: it accepts energy only through its bottom face
@@ -171,6 +178,8 @@ final class DimensionalFluxGameTests {
             registry.register(TESLA_WIRELESS_BACKUP, DimensionalFluxGameTests::teslaWirelessBackup);
             registry.register(SHARED_INVENTORY, DimensionalFluxGameTests::sharedInventory);
             registry.register(TESLA_VISITORS, DimensionalFluxGameTests::teslaVisitors);
+            registry.register(PLAYER_ACCESS, DimensionalFluxGameTests::playerAccess);
+            registry.register(MEMBER_CHARGING_SLOTS, DimensionalFluxGameTests::memberChargingSlots);
             registry.register(HOME_MACHINE_NAME, DimensionalFluxGameTests::homeMachineName);
             registry.register(BACKUP_PULL, DimensionalFluxGameTests::backupPull);
             registry.register(BACKUP_ACCESS, DimensionalFluxGameTests::backupAccess);
@@ -197,6 +206,8 @@ final class DimensionalFluxGameTests {
         event.registerTest(TESLA_WIRELESS_BACKUP, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TESLA_WIRELESS_BACKUP), data));
         event.registerTest(SHARED_INVENTORY, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, SHARED_INVENTORY), data));
         event.registerTest(TESLA_VISITORS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TESLA_VISITORS), data));
+        event.registerTest(PLAYER_ACCESS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, PLAYER_ACCESS), data));
+        event.registerTest(MEMBER_CHARGING_SLOTS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MEMBER_CHARGING_SLOTS), data));
         for (Identifier id : List.of(TELEMETRY, TRANSFER, STORAGE, SECURITY, CELL, MATERIALS, PLUG_PRIORITY, POINT_PRIORITY, PLACEMENT_ACCESS, CONFIGURATOR_PASTE, CONFIGURATOR_WAND, DEVICE_RECIPES, MONITORING, ORE_GENERATION, MAP_COLORS, SATURATION, SHARD_RECIPES, MOUNTING_FACE, CONNECTOR_ORIENTATION, ACTIVE_STATE, TESLA_AREA, TESLA_OFFSET, TESLA_PREVIEW, HIDE_BLOCK, TESLA_TARGETS, TESLA_INPUTS, MACHINE_EDIT, STAGING_CEILING, REDSTONE_MODE, SHARE_BY_DEMAND, SCOREBOARD_TEAM, RECEIVER_PULL, NETWORK_BRIDGE, BRIDGE_LOOP, STEADY_PULL, GREEDY_PULL, BATTERY_POOL, CHUNK_ONLINE_RULE, WRENCH_PICKUP, SPACED_PULL, TESLA_BACKUP, HOME_MACHINE_NAME, BACKUP_PULL, BACKUP_ACCESS)) {
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -833,6 +844,7 @@ final class DimensionalFluxGameTests {
         var network = (dimensionalflux.common.connection.ServerDimensionalNetwork) DimensionalNetworkData.getInstance()
                 .createNetwork(owner, "Shared inventory", 0xCC8833, SecurityLevel.PRIVATE, "");
         try {
+            linkController(helper, new BlockPos(1, 2, 1), owner, network);
             for (var player : List.of(owner, dudu, thiago)) scoreboard.addPlayerToTeam(player.getScoreboardName(), team);
             helper.assertTrue(network.setScoreboardSharing(owner, true) == DimensionalConstants.RESPONSE_SUCCESS, "Team sharing failed");
             int mode = dimensionalflux.api.network.WirelessType.fromSelection(
@@ -843,7 +855,7 @@ final class DimensionalFluxGameTests {
             network.setControllerWirelessMode(dimensionalflux.api.network.WirelessType.withSharing(mode, true));
             helper.assertTrue(network.controllerInventoryLimit(dudu) == 4000 && network.controllerInventoryLimit(thiago) == 4000,
                     "The default was not inherited by each teammate");
-            helper.assertTrue(network.editInventoryLimit(dudu, friend.getUUID(), 400) == DimensionalConstants.RESPONSE_NO_OWNER,
+            helper.assertTrue(network.editInventoryLimit(dudu, friend.getUUID(), 400) == DimensionalConstants.RESPONSE_NO_ADMIN,
                     "A teammate could grant inventory charging");
             helper.assertTrue(network.editInventoryLimit(owner, friend.getUUID(), 400) == DimensionalConstants.RESPONSE_SUCCESS
                             && !network.canPlayerAccess(friend) && !network.isExplicitlyBlocked(friend.getUUID()),
@@ -894,6 +906,250 @@ final class DimensionalFluxGameTests {
         helper.succeed();
     }
 
+    /** Links a Dimensional Controller, which unlocks Admin roles, blocks, ownership transfer and inventory rules. */
+    private static dimensionalflux.common.device.TileDimensionalDevice linkController(GameTestHelper helper, BlockPos pos,
+            net.minecraft.world.entity.player.Player owner, dimensionalflux.common.connection.DimensionalNetwork network) {
+        helper.setBlock(pos, RegistryBlocks.DIMENSIONAL_CONTROLLER.get());
+        var controller = helper.getBlockEntity(pos, dimensionalflux.common.device.TileDimensionalDevice.class);
+        controller.setOwnerUUID(owner.getUUID());
+        helper.assertTrue(controller.connect(network), "The Controller could not link");
+        return controller;
+    }
+
+    /**
+     * Player Access rules: without a Controller only plain access can change; the owner alone promotes, demotes and
+     * transfers ownership; an Admin manages Users but not other Admins; a block outranks team access, freezes every
+     * other change and, once lifted, gives back the saved role; the member list tells which players the team admits.
+     */
+    private static void playerAccess(GameTestHelper helper) {
+        var owner = tester(helper, "AccessOwner");
+        var admin = onlineTester(helper, "AccessAdmin");
+        var user = onlineTester(helper, "AccessUser");
+        var mate = onlineTester(helper, "AccessMate");
+        var server = helper.getLevel().getServer();
+        var scoreboard = server.getScoreboard();
+        var team = scoreboard.addPlayerTeam("access-test");
+        var network = (dimensionalflux.common.connection.ServerDimensionalNetwork) DimensionalNetworkData.getInstance()
+                .createNetwork(owner, "Player access", 0x5577CC, SecurityLevel.PRIVATE, "");
+        try {
+            // without a Controller: plain access only
+            helper.assertTrue(!network.hasController(), "A new network reported a Controller");
+            helper.assertTrue(network.changeMembership(owner, user.getUUID(), DimensionalConstants.MEMBERSHIP_SET_USER)
+                    == DimensionalConstants.RESPONSE_SUCCESS, "Allow access needed a Controller");
+            helper.assertTrue(network.changeMembership(owner, user.getUUID(), DimensionalConstants.MEMBERSHIP_SET_ADMIN)
+                    == DimensionalConstants.RESPONSE_NO_CONTROLLER, "Promotion worked without a Controller");
+            helper.assertTrue(network.changeMembership(owner, user.getUUID(), DimensionalConstants.MEMBERSHIP_BLOCK)
+                    == DimensionalConstants.RESPONSE_NO_CONTROLLER, "A block worked without a Controller");
+            helper.assertTrue(network.editInventoryLimit(owner, user.getUUID(), 500)
+                    == DimensionalConstants.RESPONSE_NO_CONTROLLER, "An inventory rule was saved without a Controller");
+            var controller = linkController(helper, new BlockPos(1, 2, 1), owner, network);
+            helper.assertTrue(network.hasController(), "The linked Controller was not seen");
+
+            // roles: only the owner promotes
+            helper.assertTrue(network.changeMembership(owner, admin.getUUID(), DimensionalConstants.MEMBERSHIP_SET_USER)
+                    == DimensionalConstants.RESPONSE_SUCCESS, "Owner could not allow access");
+            helper.assertTrue(network.changeMembership(user, admin.getUUID(), DimensionalConstants.MEMBERSHIP_SET_ADMIN)
+                    == DimensionalConstants.RESPONSE_NO_ADMIN, "A User changed a role");
+            helper.assertTrue(network.changeMembership(owner, admin.getUUID(), DimensionalConstants.MEMBERSHIP_SET_ADMIN)
+                    == DimensionalConstants.RESPONSE_SUCCESS && network.getPlayerAccess(admin) == AccessLevel.ADMIN,
+                    "Owner could not promote");
+            helper.assertTrue(network.changeMembership(admin, user.getUUID(), DimensionalConstants.MEMBERSHIP_SET_ADMIN)
+                    == DimensionalConstants.RESPONSE_NO_OWNER, "An Admin promoted a User");
+            helper.assertTrue(network.changeMembership(admin, mate.getUUID(), DimensionalConstants.MEMBERSHIP_SET_ADMIN)
+                    == DimensionalConstants.RESPONSE_NO_OWNER, "An Admin promoted a player without access");
+
+            // an Admin manages Users, never another Admin or the owner
+            var second = onlineTester(helper, "AccessSecondAdmin");
+            network.changeMembership(owner, second.getUUID(), DimensionalConstants.MEMBERSHIP_SET_USER);
+            network.changeMembership(owner, second.getUUID(), DimensionalConstants.MEMBERSHIP_SET_ADMIN);
+            for (byte action : new byte[]{DimensionalConstants.MEMBERSHIP_BLOCK, DimensionalConstants.MEMBERSHIP_SET_USER,
+                    DimensionalConstants.MEMBERSHIP_CANCEL_MEMBERSHIP}) {
+                helper.assertTrue(network.changeMembership(admin, second.getUUID(), action) == DimensionalConstants.RESPONSE_NO_OWNER,
+                        "An Admin changed another Admin with action " + action);
+            }
+            helper.assertTrue(network.editInventoryLimit(admin, second.getUUID(), 100) == DimensionalConstants.RESPONSE_NO_OWNER,
+                    "An Admin changed another Admin's inventory charging");
+            helper.assertTrue(network.changeMembership(admin, owner.getUUID(), DimensionalConstants.MEMBERSHIP_BLOCK)
+                    == DimensionalConstants.RESPONSE_INVALID_USER, "An Admin blocked the owner");
+            helper.assertTrue(network.changeMembership(admin, user.getUUID(), DimensionalConstants.MEMBERSHIP_TRANSFER_OWNERSHIP)
+                    == DimensionalConstants.RESPONSE_NO_OWNER, "An Admin transferred ownership");
+            helper.assertTrue(network.editInventoryLimit(admin, user.getUUID(), 700) == DimensionalConstants.RESPONSE_SUCCESS
+                    && network.controllerInventoryLimit(user) == 700, "An Admin could not set a User's inventory charging");
+
+            // the block outranks team access, freezes other changes and keeps the saved role
+            helper.assertTrue(network.changeMembership(admin, user.getUUID(), DimensionalConstants.MEMBERSHIP_BLOCK)
+                    == DimensionalConstants.RESPONSE_SUCCESS && !network.canPlayerAccess(user)
+                    && network.controllerInventoryLimit(user) == 0, "An Admin could not block a User");
+            helper.assertTrue(network.changeMembership(owner, user.getUUID(), DimensionalConstants.MEMBERSHIP_SET_ADMIN)
+                    == DimensionalConstants.RESPONSE_INVALID_USER, "A blocked player was promoted");
+            helper.assertTrue(network.editInventoryLimit(owner, user.getUUID(), 100) == DimensionalConstants.RESPONSE_INVALID_USER,
+                    "A blocked player's inventory charging changed");
+            helper.assertTrue(network.changeMembership(admin, user.getUUID(), DimensionalConstants.MEMBERSHIP_UNBLOCK)
+                    == DimensionalConstants.RESPONSE_SUCCESS && network.getPlayerAccess(user) == AccessLevel.USER
+                    && network.controllerInventoryLimit(user) == 700, "Unblocking did not give back the role and the rule");
+
+            for (var player : List.of(owner, mate)) scoreboard.addPlayerToTeam(player.getScoreboardName(), team);
+            helper.assertTrue(network.setScoreboardSharing(user, true) == DimensionalConstants.RESPONSE_NO_ADMIN,
+                    "A User changed team sharing");
+            helper.assertTrue(network.setScoreboardSharing(admin, true) == DimensionalConstants.RESPONSE_SUCCESS
+                    && "access-test".equals(network.getScoreboardTeam()), "An Admin could not share with the owner's team");
+            helper.assertTrue(network.membersView().stream().anyMatch(m -> m.getPlayerUUID().equals(mate.getUUID()) && m.hasTeamAccess())
+                    && network.membersView().stream().noneMatch(m -> m.getPlayerUUID().equals(user.getUUID()) && m.hasTeamAccess()),
+                    "The member list did not mark team access");
+            helper.assertTrue(network.changeMembership(owner, mate.getUUID(), DimensionalConstants.MEMBERSHIP_SET_ADMIN)
+                    == DimensionalConstants.RESPONSE_SUCCESS, "A team member could not be promoted");
+            helper.assertTrue(network.changeMembership(owner, mate.getUUID(), DimensionalConstants.MEMBERSHIP_BLOCK)
+                    == DimensionalConstants.RESPONSE_SUCCESS && network.getPlayerAccess(mate) == AccessLevel.BLOCKED,
+                    "The team member bypassed the block");
+            var saved = net.minecraft.world.level.storage.TagValueOutput.createWithContext(ProblemReporter.DISCARDING, server.registryAccess());
+            saved.store("member", dimensionalflux.api.network.NetworkMember.CODEC, network.getMemberByUUID(mate.getUUID()));
+            var read = TagValueInput.create(ProblemReporter.DISCARDING, server.registryAccess(), saved.buildResult())
+                    .read("member", dimensionalflux.api.network.NetworkMember.CODEC).orElseThrow();
+            helper.assertTrue(read.isBlocked() && read.hasRole() && read.getRole() == AccessLevel.ADMIN,
+                    "The block or the saved role was lost on save");
+            helper.assertTrue(network.changeMembership(owner, mate.getUUID(), DimensionalConstants.MEMBERSHIP_UNBLOCK)
+                    == DimensionalConstants.RESPONSE_SUCCESS && network.getPlayerAccess(mate) == AccessLevel.ADMIN,
+                    "Unblocking did not give back the Admin role");
+
+            // a block can be lifted after the last Controller is gone
+            helper.assertTrue(network.changeMembership(owner, user.getUUID(), DimensionalConstants.MEMBERSHIP_BLOCK)
+                    == DimensionalConstants.RESPONSE_SUCCESS, "Owner could not block a User");
+            controller.disconnect();
+            helper.assertTrue(!network.hasController(), "The unlinked Controller was still counted");
+            helper.assertTrue(network.changeMembership(owner, user.getUUID(), DimensionalConstants.MEMBERSHIP_UNBLOCK)
+                    == DimensionalConstants.RESPONSE_SUCCESS && network.getPlayerAccess(user) == AccessLevel.USER,
+                    "A block could not be lifted without a Controller");
+            helper.assertTrue(network.changeMembership(owner, admin.getUUID(), DimensionalConstants.MEMBERSHIP_TRANSFER_OWNERSHIP)
+                    == DimensionalConstants.RESPONSE_NO_CONTROLLER, "Ownership moved without a Controller");
+            controller = linkController(helper, new BlockPos(1, 2, 1), owner, network);
+
+            // ownership: owner only, with a Controller; the old owner becomes a User
+            helper.assertTrue(network.changeMembership(owner, admin.getUUID(), DimensionalConstants.MEMBERSHIP_TRANSFER_OWNERSHIP)
+                    == DimensionalConstants.RESPONSE_SUCCESS && network.getOwnerUUID().equals(admin.getUUID())
+                    && network.getPlayerAccess(owner) == AccessLevel.USER, "Ownership did not move to the Admin");
+        } finally {
+            scoreboard.removePlayerTeam(team);
+            for (var player : server.getPlayerList().getPlayers().stream()
+                    .filter(p -> p.getGameProfile().name().startsWith("Access")).toList()) {
+                server.getPlayerList().remove(player);
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Every player charged by a Controller gets the slot groups the network owner chose in the Controller's Wireless
+     * tab; a per-player rule only sets the FE/t. A plain User cannot change those groups: the server answers
+     * RESPONSE_NO_PERMISSION and keeps the mode.
+     */
+    private static void memberChargingSlots(GameTestHelper helper) {
+        var owner = tester(helper, "SlotsOwner");
+        var user = onlineTester(helper, "SlotsUser");
+        var server = helper.getLevel().getServer();
+        var network = (dimensionalflux.common.connection.ServerDimensionalNetwork) DimensionalNetworkData.getInstance()
+                .createNetwork(owner, "Member slots", 0x44AA77, SecurityLevel.PRIVATE, "");
+        int handsOnly = dimensionalflux.api.network.WirelessType.fromSelection(
+                1 << dimensionalflux.api.network.WirelessType.MAIN_HAND.ordinal());
+        int handsAndArmor = dimensionalflux.api.network.WirelessType.fromSelection(
+                (1 << dimensionalflux.api.network.WirelessType.MAIN_HAND.ordinal())
+                        | (1 << dimensionalflux.api.network.WirelessType.ARMOR.ordinal()));
+        try {
+            var controller = linkController(helper, new BlockPos(1, 2, 1), owner, network);
+            helper.assertTrue(network.changeMembership(owner, user.getUUID(), DimensionalConstants.MEMBERSHIP_SET_USER)
+                    == DimensionalConstants.RESPONSE_SUCCESS && network.getPlayerAccess(user) == AccessLevel.USER,
+                    "The member was not a plain User");
+            helper.assertTrue(network.editInventoryLimit(owner, user.getUUID(), 1000) == DimensionalConstants.RESPONSE_SUCCESS
+                    && network.controllerInventoryLimit(user) == 1000, "The member's 1,000 FE/t rule was not saved");
+            network.setControllerWirelessMode(handsOnly);
+
+            user.getInventory().setSelectedSlot(0);
+            user.getInventory().setItem(0, new ItemStack(net.minecraft.world.item.Items.BREEZE_ROD));
+            user.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(net.minecraft.world.item.Items.IRON_HELMET));
+            long hand0 = HAND_CELL.getAmountAsLong(), armor0 = ARMOR_CELL.getAmountAsLong();
+            var targets = new dimensionalflux.common.util.WirelessCharging.Targets();
+            var players = List.of(user);
+            long sent = targets.charge(1, players, network::controllerInventoryLimit, network.getControllerWirelessMode(),
+                    20_000, false, (player, accepted) -> {});
+            long handGain = HAND_CELL.getAmountAsLong() - hand0, armorGain = ARMOR_CELL.getAmountAsLong() - armor0;
+            helper.assertTrue(handGain > 0 && armorGain == 0 && sent == handGain && sent <= 1000,
+                    "Hands only: expected the main hand to charge and the armor not, got hand " + handGain + ", armor " + armorGain);
+
+            // a User asks the Controller to add the armor: refused, mode unchanged
+            int token = 77;
+            user.containerMenu = new dimensionalflux.common.connection.DimensionalMenu(token, user.getInventory(), controller);
+            var channel = (io.netty.channel.embedded.EmbeddedChannel) user.connection.getConnection().channel();
+            while (channel.readOutbound() != null) {
+                // drop what was sent before the request
+            }
+            var context = (net.neoforged.neoforge.network.handling.IPayloadContext) java.lang.reflect.Proxy.newProxyInstance(
+                    DimensionalFluxGameTests.class.getClassLoader(),
+                    new Class<?>[]{net.neoforged.neoforge.network.handling.IPayloadContext.class},
+                    (proxy, method, args) -> switch (method.getName()) {
+                        case "player" -> user;
+                        case "toString" -> "test context";
+                        default -> throw new UnsupportedOperationException(method.getName());
+                    });
+            try {
+                var handle = Class.forName("dimensionalflux.network.ServerPayloads").getDeclaredMethod("onWirelessMode",
+                        dimensionalflux.network.c2s.WirelessModeRequest.class, net.neoforged.neoforge.network.handling.IPayloadContext.class);
+                handle.setAccessible(true);
+                handle.invoke(null, new dimensionalflux.network.c2s.WirelessModeRequest(token, handsAndArmor, network.getNetworkID(), 5000), context);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("Could not call the wireless request handler", e);
+            }
+            Integer code = null;
+            for (Object sentPacket; (sentPacket = channel.readOutbound()) != null; ) {
+                if (sentPacket instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket packet
+                        && packet.payload() instanceof dimensionalflux.network.s2c.ResponsePayload response
+                        && response.token() == token) {
+                    code = response.code();
+                }
+            }
+            helper.assertTrue(code != null && code == DimensionalConstants.RESPONSE_NO_PERMISSION,
+                    "A User's wireless request was not answered with RESPONSE_NO_PERMISSION: " + code);
+            helper.assertTrue(network.getControllerWirelessMode() == handsOnly,
+                    "A User changed the Controller's wireless mode");
+
+            // the owner adds the armor: now the member's helmet charges too
+            network.setControllerWirelessMode(handsAndArmor);
+            long hand1 = HAND_CELL.getAmountAsLong(), armor1 = ARMOR_CELL.getAmountAsLong();
+            for (int tick = 2; tick <= 3; tick++) {
+                targets.charge(tick, players, network::controllerInventoryLimit, network.getControllerWirelessMode(),
+                        20_000, false, (player, accepted) -> {});
+            }
+            helper.assertTrue(HAND_CELL.getAmountAsLong() == HAND_CELL.getCapacityAsLong()
+                    && ARMOR_CELL.getAmountAsLong() > armor1,
+                    "Hands and armor: the armor did not charge (hand " + (HAND_CELL.getAmountAsLong() - hand1)
+                            + ", armor " + (ARMOR_CELL.getAmountAsLong() - armor1) + ")");
+            helper.assertTrue(ARMOR_CELL.getAmountAsLong() - armor1 + HAND_CELL.getAmountAsLong() - hand1 <= 2000,
+                    "The member got more than the 1,000 FE/t rule per tick");
+
+            // the owner unticks every slot group: nobody is charged, but the per-player rule stays saved
+            network.setControllerWirelessMode(dimensionalflux.api.network.WirelessType.fromSelection(0));
+            long armor2 = ARMOR_CELL.getAmountAsLong();
+            long none = 0;
+            for (int tick = 4; tick <= 5; tick++) {
+                none += targets.charge(tick, players, network::controllerInventoryLimit, network.getControllerWirelessMode(),
+                        20_000, false, (player, accepted) -> {});
+            }
+            helper.assertTrue(none == 0 && ARMOR_CELL.getAmountAsLong() == armor2,
+                    "A member was charged while the owner had no slot group ticked: " + none);
+            helper.assertTrue(network.controllerInventoryLimit(user) == 1000,
+                    "Unticking every slot group lost the member's 1,000 FE/t rule");
+
+            // ticked again: charging resumes with the same per-player limit
+            network.setControllerWirelessMode(handsAndArmor);
+            long resumed = targets.charge(6, players, network::controllerInventoryLimit, network.getControllerWirelessMode(),
+                    20_000, false, (player, accepted) -> {});
+            helper.assertTrue(resumed == 1000 && ARMOR_CELL.getAmountAsLong() - armor2 == 1000,
+                    "Charging did not resume at the saved 1,000 FE/t after the slots were ticked again: " + resumed);
+            user.containerMenu = user.inventoryMenu;
+        } finally {
+            server.getPlayerList().remove(user);
+        }
+        helper.succeed();
+    }
+
     private static void teslaVisitors(GameTestHelper helper) {
         var owner = tester(helper, "TeslaOwner");
         var visitor = onlineTester(helper, "TeslaVisitor");
@@ -928,6 +1184,9 @@ final class DimensionalFluxGameTests {
             var primaryEntry = network.getStatistics().ranking(false, 0).getFirst();
             helper.assertTrue(primaryEntry.rate() == 4 && primaryEntry.player().orElseThrow().equals(visitor.getUUID()),
                     "The primary did not record the energy accepted by the visitor's items");
+            helper.assertTrue(network.changeMembership(owner, visitor.getUUID(), DimensionalConstants.MEMBERSHIP_BLOCK)
+                    == DimensionalConstants.RESPONSE_NO_CONTROLLER, "A block worked without a Controller on the network");
+            linkController(helper, new BlockPos(1, 1, 1), owner, network);
             helper.assertTrue(network.changeMembership(owner, visitor.getUUID(), DimensionalConstants.MEMBERSHIP_BLOCK)
                     == DimensionalConstants.RESPONSE_SUCCESS, "Owner could not block the visitor");
             handler.onCycleStart();

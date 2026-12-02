@@ -45,8 +45,6 @@ public final class DimensionalTranslate {
     public static final DimensionalTranslate MEMBER_OFFLINE = gui("members.offline");
     public static final DimensionalTranslate MEMBER_DIRECT_ACCESS = gui("members.direct_access");
     public static final DimensionalTranslate MEMBER_NO_ACCESS = gui("members.no_access");
-    public static final DimensionalTranslate MEMBER_BLOCK = gui("members.block");
-    public static final DimensionalTranslate MEMBER_UNBLOCK = gui("members.unblock");
     public static final DimensionalTranslate MEMBER_TRANSFER_HINT = gui("members.transfer_hint");
     public static final DimensionalTranslate NETWORK_FULL_NAME = gui("network.fullname");
     public static final DimensionalTranslate NETWORK_SECURITY = gui("network.security");
@@ -182,7 +180,6 @@ public final class DimensionalTranslate {
     public static final DimensionalTranslate BATCH_DISCONNECT_BUTTON = gui("button.batchdisconnect");
     public static final DimensionalTranslate APPLY = gui("button.apply");
     public static final DimensionalTranslate CLOSE = gui("button.close");
-    public static final DimensionalTranslate DONE = gui("button.done");
     public static final DimensionalTranslate CANCEL = gui("button.cancel");
     public static final DimensionalTranslate CREATE = gui("button.create");
     public static final DimensionalTranslate CONNECT = gui("button.connect");
@@ -206,6 +203,8 @@ public final class DimensionalTranslate {
     public static final DimensionalTranslate BANNED_LOADING = gui("response.bannedloading");
     public static final DimensionalTranslate NO_FTB_TEAM = gui("response.no_ftb_team");
     public static final DimensionalTranslate NO_SCOREBOARD_TEAM = gui("response.no_team");
+    public static final DimensionalTranslate NEEDS_CONTROLLER = gui("response.needs_controller");
+    public static final DimensionalTranslate NO_PERMISSION = gui("response.no_permission");
     public static final DimensionalTranslate SCOREBOARD_TEAM = gui("team.scoreboard");
     public static final DimensionalTranslate SCOREBOARD_TEAM_OFF = gui("team.scoreboard.off");
     public static final DimensionalTranslate SCOREBOARD_TEAM_SHARE = gui("team.scoreboard.share");
@@ -237,7 +236,6 @@ public final class DimensionalTranslate {
     public static final DimensionalTranslate TRANSFER_OWNERSHIP = gui("label.transferownership");
     public static final DimensionalTranslate USERNAME = gui("label.playername");
     public static final DimensionalTranslate ACCESS = gui("label.playeraccess");
-    public static final DimensionalTranslate CANCEL_MEMBERSHIP = gui("label.cancelmembership");
     public static final DimensionalTranslate CONFIGURATOR_HELP = gui("label.configurator_help");
     public static final DimensionalTranslate CONFIGURATOR_WRENCH_MODE = gui("label.configurator_wrench_mode");
     public static final DimensionalTranslate CONFIGURATOR_CONFIGURE_MODE = gui("label.configurator_configure_mode");
@@ -288,6 +286,8 @@ public final class DimensionalTranslate {
             case DimensionalConstants.RESPONSE_NO_FTB_TEAM -> NO_FTB_TEAM;
             case DimensionalConstants.RESPONSE_ACCESS_DENIED -> NETWORK_ACCESS_DENIED;
             case DimensionalConstants.RESPONSE_NO_TEAM -> NO_SCOREBOARD_TEAM;
+            case DimensionalConstants.RESPONSE_NO_CONTROLLER -> NEEDS_CONTROLLER;
+            // RESPONSE_NO_PERMISSION has no toast: the Charge Items tab itself shows the text to a User
             default -> null;
         };
     }

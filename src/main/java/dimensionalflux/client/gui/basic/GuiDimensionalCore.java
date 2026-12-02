@@ -90,10 +90,13 @@ public abstract class GuiDimensionalCore extends GuiPopupHost {
         ClientMessages.deleteNetwork(getToken(), network, 0);
     }
 
-    /** Runs on the main thread. A positive answer shows a toast; every answer reaches the screen and its windows. */
+    /**
+     * Runs on the main thread. A refusal shows a toast, except for the requests whose screens write the reason inside
+     * themselves; every answer reaches the screen and its windows.
+     */
     private void onResponse(DimensionalMenu menu, int key, int code) {
         DimensionalTranslate message = DimensionalTranslate.fromResponseCode(code);
-        if (message != null) {
+        if (message != null && !answersInScreen(key)) {
             ClientCompat.toast(SystemToast.SystemToastId.WORLD_ACCESS_FAILURE, Component.literal(DimensionalFlux.NAME),
                     message.getComponent());
         }
@@ -108,11 +111,42 @@ public abstract class GuiDimensionalCore extends GuiPopupHost {
         dispatchResponseAction(key, code);
     }
 
+    /**
+     * Members, Player Access, Inventory charging and team sharing never use toasts: their screens show every reason
+     * themselves, as a tooltip on the frozen control or as text in the window.
+     */
+    private static boolean answersInScreen(int key) {
+        return key == DimensionalConstants.REQUEST_EDIT_MEMBER || key == DimensionalConstants.REQUEST_MEMBER_CHARGING
+                || key == DimensionalConstants.REQUEST_TEAM_SHARING;
+    }
+
+    private final java.util.Map<Integer, java.util.ArrayDeque<PendingPopupResponse>> popupResponses = new java.util.HashMap<>();
+
+    private record PendingPopupResponse(GuiPopupCore<?> popup, java.util.function.IntConsumer action) {}
+
+    /**
+     * Member requests are handled in send order and each returns one response, including refusals.
+     * Keep their destinations in the same order even if a window is closed before its reply arrives.
+     */
+    final void expectPopupResponse(int key, GuiPopupCore<?> popup, java.util.function.IntConsumer action) {
+        popupResponses.computeIfAbsent(key, ignored -> new java.util.ArrayDeque<>())
+                .addLast(new PendingPopupResponse(popup, action));
+    }
+
     final void dispatchResponseAction(int key, int code) {
+        var pending = popupResponses.get(key);
+        if (pending != null) {
+            var response = pending.removeFirst();
+            if (pending.isEmpty()) popupResponses.remove(key);
+            if (getPopups().contains(response.popup())) response.action().accept(code);
+            return;
+        }
         onResponseAction(key, code);
         for (GuiPopupCore<?> popup : getPopups()) {
             if (popup instanceof GuiTabPopup tab) {
                 tab.dispatchResponseAction(key, code);
+            } else {
+                popup.onServerResponse(key, code);
             }
         }
     }

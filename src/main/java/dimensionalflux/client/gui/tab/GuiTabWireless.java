@@ -25,6 +25,9 @@ import javax.annotation.Nullable;
 
 public class GuiTabWireless extends GuiTabCore {
     private static final int SHARE_ROW_HEIGHT = 18;
+    /** Panel height for a player who may not configure charging: only the denial text is shown. */
+    private static final int DENIED_HEIGHT = 56;
+    private static final int DENIED_TEXT_WIDTH = 148;
 
     public SimpleButton mApply;
     public int mWirelessMode;
@@ -51,7 +54,17 @@ public class GuiTabWireless extends GuiTabCore {
     public int panelWidth() { return DfStyle.PANEL_W; }
 
     @Override
-    public int panelHeight() { return DfStyle.PANEL_H + (showsShare() ? SHARE_ROW_HEIGHT : 0); }
+    public int panelHeight() {
+        return isDenied() ? DENIED_HEIGHT : DfStyle.PANEL_H + (showsShare() ? SHARE_ROW_HEIGHT : 0);
+    }
+
+    /**
+     * Whether the viewer may not configure charging here (a plain User): the tab then shows none of its controls,
+     * only the denial text. A change of size lays the window out again, so the controls return when access changes.
+     */
+    private boolean isDenied() {
+        return getNetwork().isValid() && !getAccessLevel().canEdit();
+    }
 
     private boolean isTesla() {
         return menu.mProvider instanceof TileTeslaBroadcaster;
@@ -61,8 +74,8 @@ public class GuiTabWireless extends GuiTabCore {
         return getNetwork().isValid() && (isTesla() || isController() && getNetwork().isSharingWithTeam());
     }
 
-    private int teamRowOffset() {
-        return mShare != null && !isTesla() ? SHARE_ROW_HEIGHT : 0;
+    private int shareRowOffset() {
+        return mShare == null ? 0 : SHARE_ROW_HEIGHT;
     }
 
     private boolean isController() {
@@ -70,7 +83,7 @@ public class GuiTabWireless extends GuiTabCore {
     }
 
     private boolean canChangeShare() {
-        return isTesla() ? getAccessLevel().canEdit() : isController() && getAccessLevel().canDelete();
+        return isTesla() ? getAccessLevel().canEdit() : isController() && getAccessLevel().canEdit();
     }
 
     private Object currentTeamScope() {
@@ -86,23 +99,37 @@ public class GuiTabWireless extends GuiTabCore {
 
     @Override
     protected void drawForegroundLayer(GuiGraphicsExtractor gr, int mouseX, int mouseY, float deltaTicks) {
-        if (getNetwork().isValid()) {
+        if (isDenied() || mApply == null && getNetwork().isValid()) {
+            // a User sees nothing of the settings, only that the function is not theirs
+            var lines = font.split(DimensionalTranslate.NO_PERMISSION.makeComponent(), DENIED_TEXT_WIDTH);
+            int lineHeight = font.lineHeight + 1;
+            int y = topPos + (DENIED_HEIGHT - lines.size() * lineHeight) / 2 + 1;
+            for (var line : lines) {
+                var text = new StringBuilder();
+                line.accept((index, style, codePoint) -> {
+                    text.appendCodePoint(codePoint);
+                    return true;
+                });
+                DfStyle.centered(gr, font, text.toString(), contentLeft(DfStyle.PANEL_W / 2), y, DfStyle.TEXT);
+                y += lineHeight;
+            }
+        } else if (getNetwork().isValid()) {
             renderNetwork(gr, getNetwork().getNetworkName(), getNetwork().getNetworkColor(),
                     contentLeft(12), topPos + 8, 148);
             var scope = menu.mProvider instanceof TileTeslaBroadcaster
                     ? DimensionalTranslate.WIRELESS_LOCAL : DimensionalTranslate.WIRELESS_GLOBAL;
-            int teamOffset = teamRowOffset();
-            DfStyle.scrollingPanelText(gr, font, scope.get(), contentLeft(12), topPos + 25 + teamOffset,
+            int shareOffset = shareRowOffset();
+            DfStyle.scrollingPanelText(gr, font, scope.get(), contentLeft(12), topPos + 25 + shareOffset,
                     148, DfStyle.statAccent());
             DfStyle.statHeading(gr, font, Component.translatable(isTesla() ? "gui.dimensionalflux.wireless.limit_heading"
                             : "gui.dimensionalflux.wireless.per_player_limit").getString(),
-                    contentLeft(12), topPos + 113 + teamOffset, 148);
+                    contentLeft(12), topPos + 113 + shareOffset, 148);
             if (unlimited) mLimit.drawPlaceholder(gr, DimensionalTranslate.UNLIMITED.get(), DfStyle.screenLabelColor());
             if (mShare != null) {
                 var label = Component.translatable(isTesla() ? "gui.dimensionalflux.wireless.share_visitors"
                         : "gui.dimensionalflux.wireless.share_team");
                 int labelX = contentLeft(12);
-                int labelWidth = mShare.x - labelX - (isTesla() ? 16 : 4);
+                int labelWidth = mShare.x - labelX - 4;
                 DfStyle.scrollingPanelText(gr, font, label.getString(), labelX, mShare.y + 2, labelWidth, DfStyle.TEXT);
                 if (mShare.isMouseHovered(mouseX, mouseY)) {
                     gr.setTooltipForNextFrame(font, Component.translatable(isTesla()
@@ -120,21 +147,23 @@ public class GuiTabWireless extends GuiTabCore {
     public void init() {
         super.init();
         mShare = null;
-        if (!getNetwork().isValid()) return;
+        mApply = null;
+        mLimit = null;
+        mUnlimited = null;
+        if (!getNetwork().isValid() || isDenied()) return;
         if (showsShare()) {
-            int shareY = topPos + (isTesla() ? 149 : 23);
-            mShare = new SwitchButton(this, contentLeft(160 - DfStyle.SWITCH_WIDTH), shareY, false);
+            mShare = new SwitchButton(this, contentLeft(160 - DfStyle.SWITCH_WIDTH), topPos + 23, false);
             mButtons.add(mShare);
         }
-        int teamOffset = teamRowOffset();
+        int shareOffset = shareRowOffset();
         InventoryButton.reloadIcons();
-        mButtons.add(new InventoryButton(this, contentLeft(30), topPos + 37 + teamOffset, 16, 52, WirelessType.CURIOS));
-        mButtons.add(new InventoryButton(this, contentLeft(78), topPos + 37 + teamOffset, 16, 52, WirelessType.ARMOR));
-        mButtons.add(new InventoryButton(this, contentLeft(60), topPos + 73 + teamOffset, 16, 16, WirelessType.MAIN_HAND));
-        mButtons.add(new InventoryButton(this, contentLeft(96), topPos + 73 + teamOffset, 16, 16, WirelessType.OFF_HAND));
-        mButtons.add(new InventoryButton(this, contentLeft(30), topPos + 91 + teamOffset, 112, 16, WirelessType.HOT_BAR));
+        mButtons.add(new InventoryButton(this, contentLeft(30), topPos + 37 + shareOffset, 16, 52, WirelessType.CURIOS));
+        mButtons.add(new InventoryButton(this, contentLeft(78), topPos + 37 + shareOffset, 16, 52, WirelessType.ARMOR));
+        mButtons.add(new InventoryButton(this, contentLeft(60), topPos + 73 + shareOffset, 16, 16, WirelessType.MAIN_HAND));
+        mButtons.add(new InventoryButton(this, contentLeft(96), topPos + 73 + shareOffset, 16, 16, WirelessType.OFF_HAND));
+        mButtons.add(new InventoryButton(this, contentLeft(30), topPos + 91 + shareOffset, 112, 16, WirelessType.HOT_BAR));
 
-        int limitY = topPos + 129 + teamOffset;
+        int limitY = topPos + 129 + shareOffset;
         mLimit = DimensionalEditBox.create("FE/t: ", font, contentLeft(12), limitY, 128, 16)
                 .setDigitsOnly();
         mLimit.setMaxLength(19);
@@ -157,7 +186,7 @@ public class GuiTabWireless extends GuiTabCore {
                 }
             }
         };
-        int applyY = topPos + 151 + (mShare == null ? 0 : SHARE_ROW_HEIGHT);
+        int applyY = topPos + 151 + shareOffset;
         mApply = new SimpleButton(this, contentLeft(44), applyY, 84, 16, DimensionalTranslate.APPLY.get());
         mButtons.add(mUnlimited);
         mButtons.add(mApply);
@@ -235,7 +264,8 @@ public class GuiTabWireless extends GuiTabCore {
 
     @Override
     public void onButtonClicked(GuiButtonCore button, float mouseX, float mouseY, int mouseButton) {
-        if (mouseButton != InputConstants.MOUSE_BUTTON_LEFT || !button.isClickable()) return;
+        // a User never sends a wireless request: the tab shows only the denial text
+        if (mouseButton != InputConstants.MOUSE_BUTTON_LEFT || !button.isClickable() || isDenied()) return;
         if (button instanceof InventoryButton slot) {
             int mask = slot.isHand() ? 1 << WirelessType.MAIN_HAND.ordinal() | 1 << WirelessType.OFF_HAND.ordinal()
                     : 1 << slot.mType.ordinal();

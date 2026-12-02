@@ -15,6 +15,7 @@ import dimensionalflux.common.integration.FtbTeamsCompat;
 import dimensionalflux.common.util.SaturatingMath;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import java.util.*;
 
 /**
@@ -74,6 +75,7 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
             network.mConnectionMap.put(snapshot.pos(), new PhantomDimensionalDevice(snapshot));
         }
         network.mAccess.load(save);
+        network.mHasController = network.hasController();
         return network;
     }
 
@@ -141,12 +143,13 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
         var players = ServerLifecycleHooks.getCurrentServer().getPlayerList();
         List<NetworkMember> members = new ArrayList<>(mMemberMap.size() + players.getPlayerCount());
         for (NetworkMember member : mMemberMap.values()) {
-            members.add(member.listed(players.getPlayer(member.getPlayerUUID()) != null));
+            UUID uuid = member.getPlayerUUID();
+            members.add(member.listed(players.getPlayer(uuid) != null, mAccess.hasTeamAccess(uuid)));
         }
         for (ServerPlayer player : players.getPlayers()) {
             if (getMemberByUUID(player.getUUID()) == null) {
                 members.add(NetworkMember.candidate(player, SuperAdmin.isActive(player)
-                        ? AccessLevel.SUPER_ADMIN : AccessLevel.BLOCKED));
+                        ? AccessLevel.SUPER_ADMIN : AccessLevel.BLOCKED, hasSharedTeamAccess(player)));
             }
         }
         return members;
@@ -160,6 +163,32 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
             snapshots.add(device.snapshot());
         }
         return snapshots;
+    }
+
+    // ---- controller gate ----
+
+    /** Set when the connections change, so the next tick tells clients whether a Controller is still linked. */
+    private boolean mControllerCheck = true;
+
+    /** Any Dimensional Controller linked to the network, loaded or not. */
+    @Override
+    public boolean hasController() {
+        // the connection map holds loaded and unloaded devices and changes at once, unlike the loaded groups
+        for (IDimensionalDevice device : mConnectionMap.values()) {
+            if (device.getDeviceType().isController()) return true;
+        }
+        return false;
+    }
+
+    /** Sends the summary again when a Controller was the first linked or the last removed. */
+    private void checkControllerChange() {
+        if (!mControllerCheck) return;
+        mControllerCheck = false;
+        boolean has = hasController();
+        if (has != mHasController) {
+            mHasController = has;
+            dimensionalflux.network.NetworkSync.broadcastSummary(this);
+        }
     }
 
     // ---- loaded devices ----
@@ -228,6 +257,7 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
         }
         mConnectionMap.put(device.getGlobalPos(), device);
         mAccess.onLinked(device.getGlobalPos());
+        mControllerCheck = true;
         markDirty();
         return true;
     }
@@ -248,6 +278,7 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
         } else {
             mConnectionMap.remove(device.getGlobalPos());
             mAccess.onRemoved(device.getGlobalPos());
+            mControllerCheck = true;
         }
         markDirty();
     }
@@ -263,6 +294,7 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
             revokeUnauthorizedLinks();
             handleConnectionQueue();
         }
+        checkControllerChange();
 
         mBufferLimiter = 0;
         mGuestDemandLast = mGuestDemand;
@@ -402,6 +434,7 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
         }
         mConnectionMap.remove(device.getGlobalPos());
         mAccess.onRemoved(device.getGlobalPos());
+        mControllerCheck = true;
         markDirty();
         return false;
     }
@@ -419,6 +452,7 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
                 // the unloaded block still carries the old network id until it loads
                 mConnectionMap.remove(device.getGlobalPos());
                 mAccess.revokeUnloaded(device.getGlobalPos());
+                mControllerCheck = true;
             }
         }
         if (!revoked.isEmpty()) {
@@ -439,10 +473,13 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
         return true;
     }
 
-    /** Starts or stops sharing with the owner's scoreboard team (`/team`). */
+    /**
+     * Starts or stops sharing with the owner's scoreboard team (`/team`). The owner or an Admin may change it; it
+     * always binds the owner's team.
+     */
     public int setScoreboardSharing(ServerPlayer player, boolean share) {
-        if (!getOwnerUUID().equals(player.getUUID())) return DimensionalConstants.RESPONSE_NO_OWNER;
-        String team = share && player.getTeam() != null ? player.getTeam().getName() : null;
+        if (!getPlayerAccess(player).canEdit()) return DimensionalConstants.RESPONSE_NO_ADMIN;
+        String team = share ? ownerScoreboardTeam(player) : null;
         if (share && team == null) return DimensionalConstants.RESPONSE_NO_TEAM;
         update(settings -> (share ? settings.withSharedTeam(Optional.empty()) : settings)
                 .withScoreboardTeam(Optional.ofNullable(team)));
@@ -451,9 +488,10 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
         return DimensionalConstants.RESPONSE_SUCCESS;
     }
 
+    /** Starts or stops sharing with the owner's FTB party; the owner or an Admin may change it. */
     public int setTeamSharing(ServerPlayer player, boolean share) {
-        if (!getOwnerUUID().equals(player.getUUID())) return DimensionalConstants.RESPONSE_NO_OWNER;
-        UUID team = share ? FtbTeamsCompat.currentParty(player) : null;
+        if (!getPlayerAccess(player).canEdit()) return DimensionalConstants.RESPONSE_NO_ADMIN;
+        UUID team = share ? FtbTeamsCompat.serverParty(getOwnerUUID()) : null;
         if (share && team == null) return DimensionalConstants.RESPONSE_NO_FTB_TEAM;
         UUID shared = getSharedTeam();
         if (share && shared != null && !shared.equals(team)) return DimensionalConstants.RESPONSE_REJECT;
@@ -462,6 +500,19 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
         recheckLinks();
         markDirty();
         return DimensionalConstants.RESPONSE_SUCCESS;
+    }
+
+    /** The scoreboard team of the network owner, online or not; null without one. */
+    @Nullable
+    private String ownerScoreboardTeam(ServerPlayer requester) {
+        var server = requester.level().getServer();
+        var owner = server.getPlayerList().getPlayer(getOwnerUUID());
+        if (owner != null) return owner.getTeam() == null ? null : owner.getTeam().getName();
+        NetworkMember member = getMemberByUUID(getOwnerUUID());
+        String name = member != null ? member.getCachedName()
+                : server.services().nameToIdCache().get(getOwnerUUID()).map(profile -> profile.name()).orElse(null);
+        var team = name == null ? null : server.getScoreboard().getPlayersTeam(name);
+        return team == null ? null : team.getName();
     }
 
     @Override
@@ -494,134 +545,170 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
         return code;
     }
 
-    /** An inventory grant may be given to an online player without adding a network role. */
+    /**
+     * Whether a player with the given access may change the access, block or inventory charging of a target. The
+     * owner and a super admin may manage anyone but the owner; an Admin only players without an Admin or Owner role.
+     */
+    private static boolean mayManage(AccessLevel actor, @Nullable NetworkMember target) {
+        if (actor.canDelete()) return true;
+        if (!actor.canEdit()) return false;
+        if (target == null || !target.hasRole()) return true;
+        AccessLevel role = target.getRole();
+        return role != AccessLevel.ADMIN && role != AccessLevel.OWNER;
+    }
+
+    /** Whether a player could use the network if no block stood in the way: a saved role, the team or public access. */
+    private boolean hasAccessApartFromBlock(UUID target, @Nullable NetworkMember member) {
+        if (member != null && member.hasRole()) return true;
+        return getSecurityLevel() == SecurityLevel.PUBLIC || mAccess.hasTeamAccess(target);
+    }
+
+    @Nullable
+    private static ServerPlayer onlinePlayer(UUID uuid) {
+        var server = ServerLifecycleHooks.getCurrentServer();
+        return server == null ? null : server.getPlayerList().getPlayer(uuid);
+    }
+
+    /**
+     * Sets one player's inventory charging rule: {@link NetworkMember#INHERIT_INVENTORY_LIMIT} follows the team, 0
+     * stops it, any other value is the player's own limit. A rule may be given to an online player without adding a
+     * network role. Needs a Controller on the network; an Admin may not change it for another Admin.
+     */
     public int editInventoryLimit(ServerPlayer player, UUID target, long limit) {
-        if (!getPlayerAccess(player).canDelete()) return DimensionalConstants.RESPONSE_NO_OWNER;
+        AccessLevel access = getPlayerAccess(player);
+        if (!access.canEdit()) return DimensionalConstants.RESPONSE_NO_ADMIN;
         if (getOwnerUUID().equals(target) || limit < NetworkMember.INHERIT_INVENTORY_LIMIT) {
             return DimensionalConstants.RESPONSE_INVALID_USER;
         }
+        if (!hasController()) return DimensionalConstants.RESPONSE_NO_CONTROLLER;
         NetworkMember member = getMemberByUUID(target);
+        if (!mayManage(access, member)) return DimensionalConstants.RESPONSE_NO_OWNER;
+        if (member != null && member.isBlocked()) return DimensionalConstants.RESPONSE_INVALID_USER;
         if (member == null) {
             if (limit == NetworkMember.INHERIT_INVENTORY_LIMIT) return DimensionalConstants.RESPONSE_SUCCESS;
-            var recipient = player.level().getServer().getPlayerList().getPlayer(target);
+            ServerPlayer recipient = onlinePlayer(target);
             if (recipient == null) return DimensionalConstants.RESPONSE_INVALID_USER;
-            member = NetworkMember.candidate(recipient, AccessLevel.BLOCKED);
+            member = NetworkMember.candidate(recipient, AccessLevel.BLOCKED, false);
             mMemberMap.put(target, member);
         }
         member.setInventoryLimit(limit);
-        if (member.isListedOnly() && limit == NetworkMember.INHERIT_INVENTORY_LIMIT) mMemberMap.remove(target);
+        if (member.isEmpty()) mMemberMap.remove(target);
         markDirty();
         return DimensionalConstants.RESPONSE_SUCCESS;
     }
 
+    /** Removes the explicit role; the entry stays while a block or a charging rule is left on it. */
     private void clearMemberRole(NetworkMember member) {
-        if (member.getInventoryLimit() == NetworkMember.INHERIT_INVENTORY_LIMIT) {
-            mMemberMap.remove(member.getPlayerUUID());
-        } else {
-            member.clearAccessLevel();
-        }
+        member.clearAccessLevel();
+        if (member.isEmpty()) mMemberMap.remove(member.getPlayerUUID());
     }
 
+    /**
+     * The role rules: Admins manage Users and players without a role; only the owner (or a super admin) manages
+     * Admins, promotes and demotes, and transfers ownership. Promoting, blocking and transferring need a Controller on
+     * the network. While a player is blocked nothing else about them changes until the block is lifted.
+     */
     private int editMembership(Player player, UUID targetUUID, byte type) {
         final AccessLevel access = getPlayerAccess(player);
-        boolean editPermission = access.canEdit();
-        boolean ownerPermission = access.canDelete();
-        if (!editPermission) {
+        if (!access.canEdit()) {
             return DimensionalConstants.RESPONSE_NO_ADMIN;
         }
-
-        final boolean self = player.getUUID().equals(targetUUID);
+        final boolean ownerPermission = access.canDelete();
         final NetworkMember current = getMemberByUUID(targetUUID);
-
-        if (getOwnerUUID().equals(targetUUID) || current != null && current.getAccessLevel() == AccessLevel.OWNER) {
+        if (getOwnerUUID().equals(targetUUID)
+                || current != null && current.hasRole() && current.getRole() == AccessLevel.OWNER) {
             return DimensionalConstants.RESPONSE_INVALID_USER;
         }
+        if (!mayManage(access, current)) {
+            return DimensionalConstants.RESPONSE_NO_OWNER;
+        }
+        final boolean blocked = current != null && current.isBlocked();
+
         if (type == DimensionalConstants.MEMBERSHIP_BLOCK) {
-            if (!ownerPermission) return DimensionalConstants.RESPONSE_NO_OWNER;
+            if (!hasController()) return DimensionalConstants.RESPONSE_NO_CONTROLLER;
+            if (blocked) return DimensionalConstants.RESPONSE_INVALID_USER;
             if (current != null) {
-                return current.setAccessLevel(AccessLevel.BLOCKED)
-                        ? DimensionalConstants.RESPONSE_SUCCESS : DimensionalConstants.RESPONSE_INVALID_USER;
+                current.setBlocked(true);
+                return DimensionalConstants.RESPONSE_SUCCESS;
             }
-            var target = ServerLifecycleHooks.getCurrentServer().getPlayerList().getPlayer(targetUUID);
+            ServerPlayer target = onlinePlayer(targetUUID);
             if (target == null) return DimensionalConstants.RESPONSE_INVALID_USER;
-            mMemberMap.put(targetUUID, NetworkMember.create(target, AccessLevel.BLOCKED));
+            NetworkMember member = NetworkMember.candidate(target, AccessLevel.BLOCKED, false);
+            member.setBlocked(true);
+            mMemberMap.put(targetUUID, member);
             return DimensionalConstants.RESPONSE_SUCCESS;
         }
         if (type == DimensionalConstants.MEMBERSHIP_UNBLOCK) {
-            if (!ownerPermission) return DimensionalConstants.RESPONSE_NO_OWNER;
-            if (current == null || current.isListedOnly() || current.getAccessLevel() != AccessLevel.BLOCKED) {
-                return DimensionalConstants.RESPONSE_INVALID_USER;
-            }
-            clearMemberRole(current);
+            // lifting a block needs no Controller, so nobody stays locked out after the last one is removed
+            if (!blocked) return DimensionalConstants.RESPONSE_INVALID_USER;
+            current.setBlocked(false);
+            if (current.isEmpty()) mMemberMap.remove(targetUUID);
             return DimensionalConstants.RESPONSE_SUCCESS;
         }
-        if (!ownerPermission && current != null && !current.isListedOnly() &&
-                (current.getAccessLevel() == AccessLevel.ADMIN || current.getAccessLevel() == AccessLevel.BLOCKED)) {
-            return DimensionalConstants.RESPONSE_NO_OWNER;
+        if (blocked) {
+            // the block outranks everything else; the other settings wait until it is lifted
+            return DimensionalConstants.RESPONSE_INVALID_USER;
         }
 
-        if (current == null && (type == DimensionalConstants.MEMBERSHIP_SET_USER ||
-                type == DimensionalConstants.MEMBERSHIP_SET_ADMIN)) {
-            if (type == DimensionalConstants.MEMBERSHIP_SET_ADMIN && !ownerPermission) {
-                return DimensionalConstants.RESPONSE_NO_OWNER;
-            }
-            final Player target = ServerLifecycleHooks.getCurrentServer().getPlayerList().getPlayer(targetUUID);
-            if (target != null) {
-                NetworkMember m = NetworkMember.create(target,
-                        type == DimensionalConstants.MEMBERSHIP_SET_ADMIN ? AccessLevel.ADMIN : AccessLevel.USER);
-                mMemberMap.put(m.getPlayerUUID(), m);
+        switch (type) {
+            case DimensionalConstants.MEMBERSHIP_SET_USER -> {
+                if (current != null && current.hasRole() && current.getRole() == AccessLevel.ADMIN) {
+                    // demoting an Admin: owner only, which mayManage already checked
+                    if (!hasController()) return DimensionalConstants.RESPONSE_NO_CONTROLLER;
+                }
+                if (current != null) {
+                    return current.setAccessLevel(AccessLevel.USER)
+                            ? DimensionalConstants.RESPONSE_SUCCESS : DimensionalConstants.RESPONSE_INVALID_USER;
+                }
+                ServerPlayer target = onlinePlayer(targetUUID);
+                if (target == null) return DimensionalConstants.RESPONSE_INVALID_USER;
+                mMemberMap.put(targetUUID, NetworkMember.create(target, AccessLevel.USER));
                 return DimensionalConstants.RESPONSE_SUCCESS;
             }
-            // the player is offline
-            return DimensionalConstants.RESPONSE_INVALID_USER;
-        } else if (current != null) {
-            boolean changed = false;
-            if (type == DimensionalConstants.MEMBERSHIP_SET_ADMIN) {
-                if (!ownerPermission) {
-                    return DimensionalConstants.RESPONSE_NO_OWNER;
+            case DimensionalConstants.MEMBERSHIP_SET_ADMIN -> {
+                if (!ownerPermission) return DimensionalConstants.RESPONSE_NO_OWNER;
+                if (!hasController()) return DimensionalConstants.RESPONSE_NO_CONTROLLER;
+                if (!hasAccessApartFromBlock(targetUUID, current)) return DimensionalConstants.RESPONSE_INVALID_USER;
+                if (current != null) {
+                    return current.setAccessLevel(AccessLevel.ADMIN)
+                            ? DimensionalConstants.RESPONSE_SUCCESS : DimensionalConstants.RESPONSE_INVALID_USER;
                 }
-                changed = current.setAccessLevel(AccessLevel.ADMIN);
-            } else if (type == DimensionalConstants.MEMBERSHIP_SET_USER) {
-                changed = current.setAccessLevel(AccessLevel.USER);
-            } else if (type == DimensionalConstants.MEMBERSHIP_CANCEL_MEMBERSHIP) {
-                changed = !current.isListedOnly() && current.getAccessLevel().canUse();
-                if (changed) clearMemberRole(current);
-            } else if (type == DimensionalConstants.MEMBERSHIP_TRANSFER_OWNERSHIP) {
-                if (!ownerPermission) {
-                    return DimensionalConstants.RESPONSE_NO_OWNER;
+                ServerPlayer target = onlinePlayer(targetUUID);
+                if (target == null) return DimensionalConstants.RESPONSE_INVALID_USER;
+                mMemberMap.put(targetUUID, NetworkMember.create(target, AccessLevel.ADMIN));
+                return DimensionalConstants.RESPONSE_SUCCESS;
+            }
+            case DimensionalConstants.MEMBERSHIP_CANCEL_MEMBERSHIP -> {
+                if (current == null || !current.hasRole()) return DimensionalConstants.RESPONSE_INVALID_USER;
+                clearMemberRole(current);
+                return DimensionalConstants.RESPONSE_SUCCESS;
+            }
+            case DimensionalConstants.MEMBERSHIP_TRANSFER_OWNERSHIP -> {
+                if (!ownerPermission) return DimensionalConstants.RESPONSE_NO_OWNER;
+                if (!hasController()) return DimensionalConstants.RESPONSE_NO_CONTROLLER;
+                if (current != null) {
+                    demoteOwners();
+                    update(settings -> settings.withOwner(targetUUID));
+                    current.setAccessLevel(AccessLevel.OWNER);
+                    return DimensionalConstants.RESPONSE_SUCCESS;
                 }
-                if (current.isListedOnly()) return DimensionalConstants.RESPONSE_INVALID_USER;
+                ServerPlayer target = onlinePlayer(targetUUID);
+                if (target == null) return DimensionalConstants.RESPONSE_INVALID_USER;
                 demoteOwners();
+                mMemberMap.put(targetUUID, NetworkMember.create(target, AccessLevel.OWNER));
                 update(settings -> settings.withOwner(targetUUID));
-                current.setAccessLevel(AccessLevel.OWNER);
-                changed = true;
+                return DimensionalConstants.RESPONSE_SUCCESS;
             }
-            return changed ? DimensionalConstants.RESPONSE_SUCCESS : DimensionalConstants.RESPONSE_INVALID_USER;
-        } else if (type == DimensionalConstants.MEMBERSHIP_TRANSFER_OWNERSHIP) {
-            if (!ownerPermission) {
-                return DimensionalConstants.RESPONSE_NO_OWNER;
-            }
-            // a super admin can still take ownership
-            if (self && access == AccessLevel.OWNER) {
+            default -> {
                 return DimensionalConstants.RESPONSE_INVALID_USER;
             }
-            Player target = ServerLifecycleHooks.getCurrentServer().getPlayerList().getPlayer(targetUUID);
-            if (target != null) {
-                demoteOwners();
-                NetworkMember m = NetworkMember.create(target, AccessLevel.OWNER);
-                mMemberMap.put(m.getPlayerUUID(), m);
-                update(settings -> settings.withOwner(targetUUID));
-                return DimensionalConstants.RESPONSE_SUCCESS;
-            }
-            return DimensionalConstants.RESPONSE_INVALID_USER;
         }
-        return DimensionalConstants.RESPONSE_INVALID_USER;
     }
 
     /** Before ownership moves, the previous owner becomes a user. */
     private void demoteOwners() {
         for (NetworkMember member : getAllMembers()) {
-            if (member.getAccessLevel().canDelete()) {
+            if (member.hasRole() && member.getRole() == AccessLevel.OWNER) {
                 member.setAccessLevel(AccessLevel.USER);
             }
         }

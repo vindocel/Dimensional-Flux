@@ -36,9 +36,9 @@ Every network has a name, a color, its own members and full statistics. Around i
 | 🎨 **Your network, your color** | Sixteen dye colors or any custom color; devices, screens and particles follow it. |
 | 🔐 **Public, Private or Locked** | Members, roles, blocks, passwords, FTB Teams and `/team` sharing. |
 | 🔋 **Batteries that matter** | Device buffers never hold a stock: the Dimensional Battery keeps the reserve. |
-| 📊 **Full statistics** | Input and output now, over a minute and an hour, with the top machines. |
-| 🧲 **Wireless charging** | Armor, hands, hot bar and Curios slots, everywhere or inside an area. |
-| 🔁 **Backup network** | A backup network covers whatever the main one cannot supply. |
+| 📊 **Full statistics** | Live input and output, network averages and rankings for machines and player inventory charging. |
+| 🧲 **Wireless charging** | Charge armor, hands, the hot bar and Curios slots across dimensions or inside a Tesla's area. |
+| 🔁 **Backup network** | A backup network covers a Receiver's or Tesla Broadcaster's machine shortfall. |
 | 📖 **An animated guide** | A 3D book that opens in your hand. |
 
 ![Wireless energy across dimensions](https://cdn.modrinth.com/data/ufMZiRnE/images/e59ba1fa64fe5d5df40d8e46f12476156bbcb29f.png)
@@ -91,8 +91,9 @@ Stores what the network does not use now and gives it back when it runs short, a
 
 The heart of a network: wireless charging across dimensions and the statistics of the whole network.
 
-- 🧲 Charges armor, hands, hot bar and Curios slots, with a total FE/t limit.
-- 📊 Live input and output, top consumers and generators, every connection.
+- 🧲 Charges the network owner's items across dimensions. Enable **Team inventory** in **Charge Items** to include the FTB Teams or `/team` group shared with the network. The configured FE/t limit applies to each player.
+- 👤 In **Members**, owners and administrators can grant inventory charging to individual players, set a custom or unlimited rate, or turn off charging for a player while preserving their network access.
+- 📊 Live input and output, top consumers and generators, and connected devices. The consumption ranking shows each charging recipient's name, player face and actual transfer rate.
 - ⚠️ Deficit alerts before the reserve runs out.
 
 ---
@@ -105,8 +106,10 @@ Powers every machine inside its area, with no cables and no connectors.
 
 - 📐 Area from 9 to 32 blocks, offset on each axis.
 - 🧊 Live 3D preview of the covered machines.
+- 🔦 **Show Area** draws a network-colored outline in the world.
 - ✅ Turn each machine on or off, rename it, give it its own priority and limit.
 - 📋 Sort machines by name or current consumption, and enable **Share equally** when equal sharing is wanted.
+- 🧲 Enable **Player inventory** to charge visitors inside the area. Recipients share the Tesla's inventory budget. A network block excludes that player, and charging pauses whenever the primary network falls short of machine demand.
 - ⚡ Electric arcs while it works.
 
 ---
@@ -118,6 +121,7 @@ Powers every machine inside its area, with no cables and no connectors.
 Copies the network and settings of one device and pastes them on another: perfect for a wall of Receivers.
 
 - 🖱️ Sneak + use to copy, use to paste, sneak in the air to clear.
+- 🛠️ Switch to wrench mode to pick up a device with its settings and stored energy. If your inventory is full, the device drops at your feet.
 - 🖥️ A live panel with input, output and battery charge of the device you look at.
 - 👁️ Shows hidden devices nearby.
 
@@ -144,25 +148,27 @@ Every device opens a screen with side tabs; each tab opens a window you can move
 ![Choosing and creating networks](https://cdn.modrinth.com/data/ufMZiRnE/images/3cd6378f9aa1ac2fee2cd06056640fc79f1893c1.png)
 
 - 🔐 **Public**, **Private** or **Locked** with a password.
-- ✏️ Hold **Shift** and click the pencil to edit another network directly from the list, or its trash button to delete it, when permitted.
-- 🔁 Right click a network to make it the **backup**.
+- ✏️ Hold **Shift** and click the pencil to edit another network from the list, or its trash button to open the deletion confirmation, when permitted.
+- 🔁 On a Receiver or Tesla Broadcaster, owners and administrators can right-click a network they can access to set it as the **backup**.
 
 ![Statistics and connections](https://cdn.modrinth.com/data/ufMZiRnE/images/b32051b048be2c127c99452f1f0820e4a2113aad.png)
 
 - 📈 Input in green, output in red, the balance and the storage gauge.
 - 🔦 Light any machine up through the walls from the connections list.
+- 🌐 Connections tooltips highlight the dimension of each machine and device.
 - 🔢 **Connections** and **Machines in area** offer **Automatic**, **Name**, **Highest consumption** and **Lowest consumption** ordering.
 
 ![Tesla Broadcaster and machines in area](https://cdn.modrinth.com/data/ufMZiRnE/images/a11734a3f0d33909b3218c06bc953a181ef146b2.png)
 
 ![Members and network options](https://cdn.modrinth.com/data/ufMZiRnE/images/837aa187263b52c90e31606d527a3d26c39367a5.png)
 
-- 👥 Users, administrators and blocks; share with your FTB Teams party or your `/team`.
+- 👥 Open separate **Player Access** windows from **Members** to manage players side by side. A network block overrides individual, team and public access, and lifting it restores the previous settings.
+- 🛡️ Owners and administrators can configure inventory charging and share the network with the owner's FTB Teams party or `/team`. A linked Controller enables player blocks, administrator role changes, ownership transfer and individual charging rules.
 - ⚖️ **Distribution**: serve by priority, or share what is left in proportion to what each machine asks for.
 
 ![Charging items](https://cdn.modrinth.com/data/ufMZiRnE/images/7093595892f44aada27163211a96814c6e7f7f60.png)
 
-- 🧲 Choose which slots charge and the total FE/t they may take.
+- 🧲 Choose which slots charge. Controllers use a limit per player, and Tesla Broadcasters use a shared inventory limit for their area.
 
 ![The dark look](https://cdn.modrinth.com/data/ufMZiRnE/images/b63da3ebbc0eaf21c2436fb0d787f898e44da553.png)
 
@@ -176,6 +182,7 @@ Craft the guide with a **Book** and a **Dimensional Flux Shard**. The book opens
 
 - 📚 Every device, priorities, limits, batteries and monitoring, chapter by chapter.
 - 🧾 Crafting grids read live from your server.
+- 🎨 The cover shows the mod catalogue icon and the guide's own version.
 
 ---
 

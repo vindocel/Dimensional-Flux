@@ -277,6 +277,11 @@ public class GuiTabConnections extends GuiListTab<IDimensionalDevice> {
         return Component.literal(text).withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.ITALIC);
     }
 
+    private static Component dimensionLine(GlobalPos pos) {
+        return Component.translatable("gui.dimensionalflux.connection.dimension",
+                Component.literal(NetworkNames.dimension(pos)).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+    }
+
     /** The name, the transfer and the settings of a row; a machine also names the device behind it. */
     private static List<Component> details(IDimensionalDevice row) {
         List<Component> lines = new ArrayList<>();
@@ -294,7 +299,7 @@ public class GuiTabConnections extends GuiListTab<IDimensionalDevice> {
             lines.add(faint("X: " + pos.getX() + " Y: " + pos.getY() + " Z: " + pos.getZ()));
             lines.add(line(DimensionalTranslate.PRIORITY, ChatFormatting.GREEN + priorityText(source)));
             lines.add(line(DimensionalTranslate.TRANSFER_LIMIT, ChatFormatting.GREEN + limitText(source)));
-            lines.add(faint(NetworkNames.dimension(source.getGlobalPos())));
+            lines.add(dimensionLine(source.getGlobalPos()));
             return lines;
         }
         lines.add(row.getCustomName().isEmpty()
@@ -313,7 +318,7 @@ public class GuiTabConnections extends GuiListTab<IDimensionalDevice> {
         lines.add(line(DimensionalTranslate.TRANSFER_LIMIT, ChatFormatting.GREEN + limitText(row)));
         lines.add(line(DimensionalTranslate.PRIORITY, ChatFormatting.GREEN + priorityText(row)));
         lines.add(faint(NetworkNames.position(row.getGlobalPos())));
-        lines.add(faint(NetworkNames.dimension(row.getGlobalPos())));
+        lines.add(dimensionLine(row.getGlobalPos()));
         return lines;
     }
 
