@@ -25,7 +25,7 @@ import java.util.function.Consumer;
 public class DimensionalEmitterBlock extends DimensionalConnectorBlock {
 
     public DimensionalEmitterBlock(Properties props) {
-        super(props, 4, 12, 4.5);
+        super(props, DeviceShapes.EMITTER);
     }
 
     @Override

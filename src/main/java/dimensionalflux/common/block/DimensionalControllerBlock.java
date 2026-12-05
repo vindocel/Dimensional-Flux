@@ -68,6 +68,30 @@ public class DimensionalControllerBlock extends DimensionalDeviceBlock {
     protected BlockState mirror(BlockState state, Mirror mirror) {
         return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
+    private static final net.minecraft.world.phys.shapes.VoxelShape[] SHAPES = DeviceShapes.horizontal(DeviceShapes.CONTROLLER);
+
+    /** Outline and collision follow the model; see {@link DeviceShapes#FULL_BLOCK_SUPPORT} for the rest. */
+    @Override
+    protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state, net.minecraft.world.level.BlockGetter level,
+                                                                  BlockPos pos, net.minecraft.world.phys.shapes.CollisionContext context) {
+        return SHAPES[state.getValue(FACING).get2DDataValue()];
+    }
+
+    @Override
+    protected net.minecraft.world.phys.shapes.VoxelShape getBlockSupportShape(BlockState state,
+                                                                              net.minecraft.world.level.BlockGetter level, BlockPos pos) {
+        return DeviceShapes.FULL_BLOCK_SUPPORT;
+    }
+
+    @Override
+    protected boolean propagatesSkylightDown(BlockState state) {
+        return false;
+    }
+
+    @Override
+    protected float getShadeBrightness(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos) {
+        return DeviceShapes.FULL_BLOCK_SHADE;
+    }
 
     @Override
     public void appendDeviceTooltip(Consumer<Component> tooltip) {

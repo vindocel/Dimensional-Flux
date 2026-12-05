@@ -78,6 +78,22 @@ public final class ServerPayloads {
         return null;
     }
 
+    /**
+     * The device a device request is about, when it is the device the player's open screen shows: its chunk is
+     * loaded and the token names the menu of that very device. Null otherwise, so a request can neither reach a
+     * device the player is not looking at nor load a chunk.
+     */
+    @Nullable
+    private static TileDimensionalDevice screenDevice(ServerPlayer player, int token, BlockPos pos) {
+        DimensionalMenu menu = menu(player, token);
+        if (menu != null && player.level().isLoaded(pos)
+                && player.level().getBlockEntity(pos) instanceof TileDimensionalDevice device
+                && menu.mProvider == device) {
+            return device;
+        }
+        return null;
+    }
+
     /** Rejects a request that a well-behaved client never sends. */
     private static void invalid(IPayloadContext context, String reason) {
         ServerPlayer player = player(context);
@@ -138,12 +154,8 @@ public final class ServerPayloads {
 
     static void onEditDevice(EditDeviceRequest msg, IPayloadContext context) {
         ServerPlayer player = player(context);
-        if (menu(player, msg.token()) == null) {
-            respond(player, msg.token(), REQUEST_EDIT_TILE, RESPONSE_REJECT);
-            return;
-        }
-        if (player.level().isLoaded(msg.pos()) && player.level().getBlockEntity(msg.pos()) instanceof TileDimensionalDevice device
-                && device.canPlayerAccess(player)) {
+        TileDimensionalDevice device = screenDevice(player, msg.token(), msg.pos());
+        if (device != null && device.canPlayerAccess(player)) {
             if (msg.settings().contains(DimensionalConstants.BACKUP_NETWORK)) {
                 // only Admins and the owner of the device's own network choose or clear its backup
                 if (!device.getNetwork().getPlayerAccess(player).canEdit()) {
@@ -173,7 +185,8 @@ public final class ServerPayloads {
             invalid(context, "network password");
             return;
         }
-        if (!(player.level().getBlockEntity(msg.pos()) instanceof TileDimensionalDevice device)) {
+        TileDimensionalDevice device = screenDevice(player, msg.token(), msg.pos());
+        if (device == null) {
             respond(player, msg.token(), REQUEST_TILE_NETWORK, RESPONSE_REJECT);
             return;
         }

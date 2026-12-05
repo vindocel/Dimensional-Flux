@@ -48,18 +48,24 @@ public class RegistryBlocks {
         helper.register(DIMENSIONAL_BLOCK_KEY, new dimensionalflux.common.block.DimensionalBlock(properties(DIMENSIONAL_BLOCK_KEY).mapColor(MapColor.COLOR_PURPLE)));
         helper.register(DIMENSIONAL_EMITTER_KEY, new DimensionalEmitterBlock(properties(DIMENSIONAL_EMITTER_KEY).noOcclusion()));
         helper.register(DIMENSIONAL_RECEIVER_KEY, new DimensionalReceiverBlock(properties(DIMENSIONAL_RECEIVER_KEY).noOcclusion()));
-        helper.register(DIMENSIONAL_CONTROLLER_KEY, new DimensionalControllerBlock(properties(DIMENSIONAL_CONTROLLER_KEY).noOcclusion()
+        helper.register(DIMENSIONAL_CONTROLLER_KEY, new DimensionalControllerBlock(properties(DIMENSIONAL_CONTROLLER_KEY).noOcclusion().isRedstoneConductor(RegistryBlocks::fullBlockConductor)
                 .lightLevel(s -> s.getValue(DimensionalControllerBlock.CONNECTED) &&
                         !s.getValue(dimensionalflux.common.block.DimensionalDeviceBlock.HIDDEN) ? 9 : 0)));
-        helper.register(DIMENSIONAL_BATTERY_KEY, new DimensionalBatteryBlock(properties(DIMENSIONAL_BATTERY_KEY).noOcclusion()
+        helper.register(DIMENSIONAL_BATTERY_KEY, new DimensionalBatteryBlock(properties(DIMENSIONAL_BATTERY_KEY).noOcclusion().isRedstoneConductor(RegistryBlocks::fullBlockConductor)
                 .lightLevel(s -> s.getValue(DimensionalBatteryBlock.CONNECTED) &&
                         !s.getValue(dimensionalflux.common.block.DimensionalDeviceBlock.HIDDEN) ? 7 : 0)));
-        helper.register(CREATIVE_DIMENSIONAL_BATTERY_KEY, new CreativeDimensionalBatteryBlock(properties(CREATIVE_DIMENSIONAL_BATTERY_KEY).noOcclusion()));
+        helper.register(CREATIVE_DIMENSIONAL_BATTERY_KEY, new CreativeDimensionalBatteryBlock(properties(CREATIVE_DIMENSIONAL_BATTERY_KEY).noOcclusion().isRedstoneConductor(RegistryBlocks::fullBlockConductor)));
         helper.register(TESLA_BROADCASTER_KEY, new dimensionalflux.common.block.TeslaBroadcasterBlock(
                 properties(TESLA_BROADCASTER_KEY).strength(3f, 1000F).noOcclusion().lightLevel(s -> 7)));
         helper.register(FLUX_SHARD_ORE_KEY, new dimensionalflux.common.block.FluxOreBlock(oreProperties(FLUX_SHARD_ORE_KEY, MapColor.STONE, 3.0F, SoundType.STONE)));
         helper.register(DEEPSLATE_FLUX_SHARD_ORE_KEY,
                 new dimensionalflux.common.block.FluxOreBlock(oreProperties(DEEPSLATE_FLUX_SHARD_ORE_KEY, MapColor.DEEPSLATE, 4.5F, SoundType.DEEPSLATE)));
+    }
+
+    /** The Controller and the batteries conduct redstone as the full blocks they were before their shapes followed the model. */
+    private static boolean fullBlockConductor(net.minecraft.world.level.block.state.BlockState state,
+                                              net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos) {
+        return true;
     }
 
     private static BlockBehaviour.Properties properties(Identifier id) {

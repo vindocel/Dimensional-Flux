@@ -44,6 +44,29 @@ public class DimensionalReceiverRenderer
     // antenna pivot at the front of the joint, in block units (x 8, y 8, z 8.5 pixels)
     private static final float PX = 8f / 16f, PY = 8f / 16f, PZ = 8.5f / 16f;
 
+    /**
+     * The same placement as {@link #submit}, as a matrix: the block state rotation, then the antenna turned around
+     * its joint by {yaw, pitch, roll}. The outline of the antenna follows it.
+     */
+    public static org.joml.Matrix4f headMatrix(Direction facing, int rotation, float[] head) {
+        int rx = facing == Direction.UP ? 270 : facing == Direction.DOWN ? 90 : 0;
+        int ry = switch (facing) {
+            case EAST -> 90;
+            case SOUTH -> 180;
+            case WEST -> 270;
+            default -> facing.getAxis().isVertical() ? rotation * 90 : 0;
+        };
+        return new org.joml.Matrix4f()
+                .translate(0.5f, 0.5f, 0.5f)
+                .rotate(new Quaternionf().rotateYXZ(-ry * Mth.DEG_TO_RAD, -rx * Mth.DEG_TO_RAD, 0f))
+                .translate(-0.5f, -0.5f, -0.5f)
+                .translate(PX, PY, PZ)
+                .rotateY(head[0] * Mth.DEG_TO_RAD)
+                .rotateX(head[1] * Mth.DEG_TO_RAD)
+                .rotateZ(head[2] * Mth.DEG_TO_RAD)
+                .translate(-PX, -PY, -PZ);
+    }
+
     public static class State extends BlockEntityRenderState {
         Direction facing = Direction.NORTH;
         int rotation;

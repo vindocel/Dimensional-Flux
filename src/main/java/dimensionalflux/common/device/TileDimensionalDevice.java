@@ -94,6 +94,8 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
     /** The player whose screen shows this device; not saved. */
     @Nullable
     private Player mPlayerUsing;
+    /** The history version last sent to the viewer, or -1 to send it with the next figures. */
+    private int mSentHistoryVersion = -1;
 
     /** Empty for the localized block name. Saved. */
     @Nonnull
@@ -216,7 +218,9 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
             sendBlockUpdate();
             mSettingsChanged = false;
         } else if (mPlayerUsing instanceof ServerPlayer viewer) {
-            NetworkSync.sendDeviceGui(viewer, this);
+            int version = mHistory.version();
+            NetworkSync.sendDeviceGui(viewer, this, version != mSentHistoryVersion);
+            mSentHistoryVersion = version;
         }
     }
 
@@ -614,7 +618,8 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
      */
     public void applySettings(CompoundTag tag) {
         assert !level.isClientSide();
-        if (tag.isEmpty()) {
+        // a device broken in this tick may still be listed until its network ticks: it must not take a chunk ticket
+        if (tag.isEmpty() || isRemoved()) {
             return;
         }
         if (tag.contains(DimensionalConstants.CUSTOM_NAME)) {
@@ -675,9 +680,11 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
     }
 
     /** Client: takes the live figures the server sends while this device's screen is open. */
-    public void applyGuiSync(long change, long buffer, long[] input, long[] output) {
+    public void applyGuiSync(long change, long buffer, boolean history, long[] input, long[] output) {
         getTransferHandler().syncFromServer(change, buffer);
-        mHistory.replace(input, output);
+        if (history) {
+            mHistory.replace(input, output);
+        }
     }
 
     // ---- access ----
@@ -908,6 +915,8 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
     public void onPlayerOpened(Player player) {
         assert mPlayerUsing == null;
         mPlayerUsing = player;
+        // the new viewer gets the whole history with the first figures
+        mSentHistoryVersion = -1;
     }
 
     @Override

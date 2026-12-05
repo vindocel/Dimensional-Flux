@@ -90,6 +90,8 @@ final class DimensionalFluxGameTests {
     private static final Identifier TESLA_BATTERY_GROUP = DimensionalFlux.location("port_tesla_battery_group");
     private static final Identifier TESLA_MINER_OFF = DimensionalFlux.location("port_tesla_miner_off");
     private static final Identifier BACKUP_ACCESS = DimensionalFlux.location("port_backup_access");
+    private static final Identifier DEVICE_SHAPES = DimensionalFlux.location("device_shapes");
+    private static final Identifier DEVICE_REQUESTS = DimensionalFlux.location("device_requests");
     private static final Identifier BACKUP_PULL = DimensionalFlux.location("port_backup_pull");
     private static final Identifier HOME_MACHINE_NAME = DimensionalFlux.location("port_home_machine_name");
     private static final Identifier TESLA_BACKUP = DimensionalFlux.location("port_tesla_backup");
@@ -183,6 +185,8 @@ final class DimensionalFluxGameTests {
             registry.register(HOME_MACHINE_NAME, DimensionalFluxGameTests::homeMachineName);
             registry.register(BACKUP_PULL, DimensionalFluxGameTests::backupPull);
             registry.register(BACKUP_ACCESS, DimensionalFluxGameTests::backupAccess);
+            registry.register(DEVICE_SHAPES, DimensionalFluxGameTests::deviceShapes);
+            registry.register(DEVICE_REQUESTS, DimensionalFluxGameTests::deviceRequests);
             registry.register(TESLA_MINER_OFF, DimensionalFluxGameTests::teslaMinerOff);
             registry.register(TESLA_BATTERY_GROUP, DimensionalFluxGameTests::teslaBatteryGroup);
             registry.register(TESLA_PER_TICK_INPUT, DimensionalFluxGameTests::teslaPerTickInput);
@@ -208,7 +212,7 @@ final class DimensionalFluxGameTests {
         event.registerTest(TESLA_VISITORS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TESLA_VISITORS), data));
         event.registerTest(PLAYER_ACCESS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, PLAYER_ACCESS), data));
         event.registerTest(MEMBER_CHARGING_SLOTS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MEMBER_CHARGING_SLOTS), data));
-        for (Identifier id : List.of(TELEMETRY, TRANSFER, STORAGE, SECURITY, CELL, MATERIALS, PLUG_PRIORITY, POINT_PRIORITY, PLACEMENT_ACCESS, CONFIGURATOR_PASTE, CONFIGURATOR_WAND, DEVICE_RECIPES, MONITORING, ORE_GENERATION, MAP_COLORS, SATURATION, SHARD_RECIPES, MOUNTING_FACE, CONNECTOR_ORIENTATION, ACTIVE_STATE, TESLA_AREA, TESLA_OFFSET, TESLA_PREVIEW, HIDE_BLOCK, TESLA_TARGETS, TESLA_INPUTS, MACHINE_EDIT, STAGING_CEILING, REDSTONE_MODE, SHARE_BY_DEMAND, SCOREBOARD_TEAM, RECEIVER_PULL, NETWORK_BRIDGE, BRIDGE_LOOP, STEADY_PULL, GREEDY_PULL, BATTERY_POOL, CHUNK_ONLINE_RULE, WRENCH_PICKUP, SPACED_PULL, TESLA_BACKUP, HOME_MACHINE_NAME, BACKUP_PULL, BACKUP_ACCESS)) {
+        for (Identifier id : List.of(TELEMETRY, TRANSFER, STORAGE, SECURITY, CELL, MATERIALS, PLUG_PRIORITY, POINT_PRIORITY, PLACEMENT_ACCESS, CONFIGURATOR_PASTE, CONFIGURATOR_WAND, DEVICE_RECIPES, MONITORING, ORE_GENERATION, MAP_COLORS, SATURATION, SHARD_RECIPES, MOUNTING_FACE, CONNECTOR_ORIENTATION, ACTIVE_STATE, TESLA_AREA, TESLA_OFFSET, TESLA_PREVIEW, HIDE_BLOCK, TESLA_TARGETS, TESLA_INPUTS, MACHINE_EDIT, STAGING_CEILING, REDSTONE_MODE, SHARE_BY_DEMAND, SCOREBOARD_TEAM, RECEIVER_PULL, NETWORK_BRIDGE, BRIDGE_LOOP, STEADY_PULL, GREEDY_PULL, BATTERY_POOL, CHUNK_ONLINE_RULE, WRENCH_PICKUP, SPACED_PULL, TESLA_BACKUP, HOME_MACHINE_NAME, BACKUP_PULL, BACKUP_ACCESS, DEVICE_SHAPES, DEVICE_REQUESTS)) {
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
         // the deficit alert waits 30 seconds, so its test runs longer
@@ -2513,6 +2517,140 @@ final class DimensionalFluxGameTests {
      * Map colors: the Dimensional Block is purple, and a device takes the map color closest to its network color
      * (grey without a network), for both a red and a blue network.
      */
+    /**
+     * Outline and collision shapes follow the block models in every orientation, while the Controller and the
+     * batteries keep the support, light and redstone behavior of the full blocks they were.
+     */
+    private static void deviceShapes(GameTestHelper helper) {
+        var empty = net.minecraft.world.level.EmptyBlockGetter.INSTANCE;
+        for (var block : List.of(RegistryBlocks.DIMENSIONAL_EMITTER.get(), RegistryBlocks.DIMENSIONAL_RECEIVER.get())) {
+            for (Direction facing : Direction.values()) {
+                for (int rotation = 0; rotation < 4; rotation++) {
+                    var state = block.defaultBlockState()
+                            .setValue(dimensionalflux.common.block.DimensionalConnectorBlock.FACING, facing)
+                            .setValue(dimensionalflux.common.block.DimensionalConnectorBlock.ROTATION, rotation);
+                    var shape = state.getShape(empty, BlockPos.ZERO);
+                    var bounds = shape.bounds();
+                    String where = block.getName().getString() + " facing " + facing + " rotation " + rotation;
+                    helper.assertTrue(bounds.minX >= 0 && bounds.minY >= 0 && bounds.minZ >= 0
+                            && bounds.maxX <= 1 && bounds.maxY <= 1 && bounds.maxZ <= 1, where + " leaves its block: " + bounds);
+                    Direction mount = facing.getOpposite();
+                    helper.assertTrue(shapeHas(shape, 8 + mount.getStepX() * 7.5, 8 + mount.getStepY() * 7.5, 8 + mount.getStepZ() * 7.5),
+                            where + " does not cover its mounting plate");
+                    helper.assertTrue(!shapeHas(shape, 8 + facing.getStepX() * 7.5, 8 + facing.getStepY() * 7.5, 8 + facing.getStepZ() * 7.5),
+                            where + " reaches the opposite face");
+                    helper.assertTrue(bounds.getXsize() * bounds.getYsize() * bounds.getZsize() < 0.5,
+                            where + " is not fitted to its model: " + bounds);
+                }
+            }
+        }
+        // the receiver hub sits off center, so a turn of the floor rotation must turn the shape
+        var receiver = RegistryBlocks.DIMENSIONAL_RECEIVER.get().defaultBlockState()
+                .setValue(dimensionalflux.common.block.DimensionalConnectorBlock.FACING, Direction.UP);
+        var turned0 = receiver.getShape(empty, BlockPos.ZERO);
+        var turned1 = receiver.setValue(dimensionalflux.common.block.DimensionalConnectorBlock.ROTATION, 1).getShape(empty, BlockPos.ZERO);
+        helper.assertTrue(net.minecraft.world.phys.shapes.Shapes.joinIsNotEmpty(turned0, turned1,
+                        net.minecraft.world.phys.shapes.BooleanOp.ONLY_FIRST),
+                "The floor rotation does not turn the Receiver shape");
+
+        // the Controller wiring panel is at the back: south when it faces north, west when it faces east
+        var controller = RegistryBlocks.DIMENSIONAL_CONTROLLER.get().defaultBlockState();
+        var north = controller.getShape(empty, BlockPos.ZERO);
+        // the junction box of the wiring sits at x 12.5-13.5, z 12.75-14.75 of the north-facing model
+        helper.assertTrue(shapeHas(north, 13, 8, 14) && !shapeHas(north, 8, 8, 2), "The Controller shape facing north is not open at the front");
+        var east = controller.setValue(dimensionalflux.common.block.DimensionalControllerBlock.FACING, Direction.EAST).getShape(empty, BlockPos.ZERO);
+        helper.assertTrue(shapeHas(east, 2, 8, 13) && !shapeHas(east, 14, 8, 8), "The Controller shape facing east is not turned");
+        // every model element is part of the shape: the thin status lights on top of the front frame
+        helper.assertTrue(shapeHas(north, 10, 15.1, 1.5), "The Controller shape misses the small parts of its model");
+        helper.assertTrue(!shapeHas(north, 1.5, 8, 8), "The Controller sides are not open");
+
+        for (var block : List.of(RegistryBlocks.DIMENSIONAL_CONTROLLER.get(), RegistryBlocks.DIMENSIONAL_BATTERY.get(),
+                RegistryBlocks.CREATIVE_DIMENSIONAL_BATTERY.get())) {
+            var pos = new BlockPos(2, 2, 2);
+            helper.setBlock(pos, block);
+            var state = helper.getBlockState(pos);
+            var abs = helper.absolutePos(pos);
+            var level = helper.getLevel();
+            String name = block.getName().getString();
+            helper.assertTrue(!net.minecraft.world.level.block.Block.isShapeFullBlock(state.getCollisionShape(level, abs)),
+                    name + " still collides as a full block");
+            for (Direction side : Direction.values()) {
+                helper.assertTrue(state.isFaceSturdy(level, abs, side), name + " lost its sturdy " + side + " face");
+            }
+            helper.assertTrue(!state.propagatesSkylightDown(), name + " lets skylight through");
+            helper.assertTrue(state.isRedstoneConductor(level, abs), name + " no longer conducts redstone");
+        }
+        var battery = RegistryBlocks.DIMENSIONAL_BATTERY.get().defaultBlockState().getShape(empty, BlockPos.ZERO);
+        helper.assertTrue(shapeHas(battery, 1, 1, 1) && !shapeHas(battery, 0.1, 8, 8), "The Battery shape misses its corner brackets or covers its coils' gap");
+
+        // the Tesla outline joins both halves and ends at the crystal
+        var tesla = RegistryBlocks.TESLA_BROADCASTER.get().defaultBlockState().getShape(empty, BlockPos.ZERO);
+        helper.assertTrue(shapeHas(tesla, 8, 26.5, 8) && !shapeHas(tesla, 8, 28, 8) && !shapeHas(tesla, 2, 18, 2),
+                "The Tesla Broadcaster outline does not follow its model");
+        helper.succeed();
+    }
+
+    /** Whether the shape covers the point given in pixels of the block. */
+    private static boolean shapeHas(net.minecraft.world.phys.shapes.VoxelShape shape, double x, double y, double z) {
+        return shape.toAabbs().stream().anyMatch(box -> box.contains(x / 16, y / 16, z / 16));
+    }
+
+    /**
+     * Requests about a device are honored only from the screen of that very device: a client with any Dimensional
+     * Flux screen open cannot link, rename or set up another device elsewhere.
+     */
+    private static void deviceRequests(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "PortRequests"));
+        var network = DimensionalNetworkData.getInstance().createNetwork(player, "Requests", 0x2F6FED, SecurityLevel.PUBLIC, "");
+        var shown = new BlockPos(1, 2, 1);
+        var other = new BlockPos(3, 2, 1);
+        helper.setBlock(shown, RegistryBlocks.DIMENSIONAL_RECEIVER.get());
+        helper.setBlock(other, RegistryBlocks.DIMENSIONAL_RECEIVER.get());
+        var shownDevice = helper.getBlockEntity(shown, dimensionalflux.common.device.TileDimensionalDevice.class);
+        var otherDevice = helper.getBlockEntity(other, dimensionalflux.common.device.TileDimensionalDevice.class);
+        var menu = new dimensionalflux.common.connection.DimensionalMenu(77, player.getInventory(), shownDevice);
+        player.containerMenu = menu;
+        try {
+            var context = (net.neoforged.neoforge.network.handling.IPayloadContext) java.lang.reflect.Proxy.newProxyInstance(
+                    DimensionalFluxGameTests.class.getClassLoader(),
+                    new Class<?>[]{net.neoforged.neoforge.network.handling.IPayloadContext.class},
+                    (proxy, method, args) -> method.getName().equals("player") ? player : null);
+            var handlers = Class.forName("dimensionalflux.network.ServerPayloads");
+            var link = handlers.getDeclaredMethod("onLinkDevice", dimensionalflux.network.c2s.LinkDeviceRequest.class,
+                    net.neoforged.neoforge.network.handling.IPayloadContext.class);
+            var edit = handlers.getDeclaredMethod("onEditDevice", dimensionalflux.network.c2s.EditDeviceRequest.class,
+                    net.neoforged.neoforge.network.handling.IPayloadContext.class);
+            link.setAccessible(true);
+            edit.setAccessible(true);
+            var name = new net.minecraft.nbt.CompoundTag();
+            name.putString(dimensionalflux.api.DimensionalConstants.CUSTOM_NAME, "Renamed");
+
+            link.invoke(null, new dimensionalflux.network.c2s.LinkDeviceRequest(menu.containerId, helper.absolutePos(other),
+                    network.getNetworkID(), ""), context);
+            edit.invoke(null, new dimensionalflux.network.c2s.EditDeviceRequest(menu.containerId, helper.absolutePos(other), name), context);
+            helper.assertTrue(!otherDevice.getNetwork().isValid(), "A device the screen does not show was linked");
+            helper.assertTrue(otherDevice.getCustomName().isEmpty(), "A device the screen does not show was renamed");
+
+            link.invoke(null, new dimensionalflux.network.c2s.LinkDeviceRequest(menu.containerId, helper.absolutePos(shown),
+                    network.getNetworkID(), ""), context);
+            edit.invoke(null, new dimensionalflux.network.c2s.EditDeviceRequest(menu.containerId, helper.absolutePos(shown), name), context);
+            helper.assertTrue(shownDevice.getNetworkID() == network.getNetworkID(), "The device of the screen was not linked");
+            helper.assertTrue(shownDevice.getCustomName().equals("Renamed"), "The device of the screen was not renamed");
+
+            // a wrong token is refused even for the device of the screen
+            name.putString(dimensionalflux.api.DimensionalConstants.CUSTOM_NAME, "Forged");
+            edit.invoke(null, new dimensionalflux.network.c2s.EditDeviceRequest(menu.containerId + 1, helper.absolutePos(shown), name), context);
+            helper.assertTrue(shownDevice.getCustomName().equals("Renamed"), "A request with a wrong token was applied");
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        } finally {
+            player.containerMenu = player.inventoryMenu;
+            shownDevice.onPlayerClosed(player);
+        }
+        helper.succeed();
+    }
+
     private static void mapColors(GameTestHelper helper) {
         var level = helper.getLevel();
         var block = new BlockPos(1, 2, 1);

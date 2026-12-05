@@ -20,6 +20,13 @@ public final class TransferHistory {
     private long mInputSum, mOutputSum;
     /** Ticks in a row with nothing moved; a history that holds only zeros needs no more zeros. */
     private int mIdleTicks;
+    /** Changes whenever the buckets change, so a viewer is sent them only then. */
+    private int mVersion;
+
+    /** A number that changes whenever a bucket is added or the buckets are replaced. */
+    public int version() {
+        return mVersion;
+    }
 
     public TransferHistory(int capacity) {
         mInput = new long[capacity];
@@ -50,6 +57,7 @@ public final class TransferHistory {
     }
 
     private void append(long in, long out) {
+        mVersion++;
         int slot;
         if (mSize == mInput.length) {
             slot = mStart;
@@ -132,6 +140,7 @@ public final class TransferHistory {
     /** Takes the newest buckets of other histories, as the server sends them. */
     public void replace(long[] in, long[] out) {
         int count = Math.min(mInput.length, Math.min(in.length, out.length));
+        mVersion++;
         mStart = 0;
         mSize = 0;
         mInputSum = mOutputSum = 0;

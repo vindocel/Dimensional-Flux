@@ -52,18 +52,23 @@ public class TeslaBroadcasterBlock extends DimensionalDeviceBlock {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
 
-    private static final VoxelShape LOWER = Shapes.or(
-            Block.box(0, 0, 0, 16, 12, 16),
-            Block.box(3.5, 12, 3.5, 12.5, 16, 12.5));
-    private static final VoxelShape UPPER = Shapes.or(
-            Block.box(4.5, 0, 4.5, 11.5, 7.5, 11.5),
-            Block.box(1, 7.5, 1, 15, 11.5, 15));
     /**
-     * The outline and hit shape of either half: both halves joined, in that half's own block coordinates, so the
-     * whole broadcaster is selected as one piece whichever half is aimed at. Collision keeps the per-half shapes.
+     * The outline and hit shape of either half, per facing: both halves joined, in that half's own block
+     * coordinates, so the whole broadcaster is selected as one piece whichever half is aimed at. Collision keeps
+     * the part of the model inside each half.
      */
-    private static final VoxelShape WHOLE_FROM_LOWER = Shapes.or(LOWER, UPPER.move(0, 1, 0));
-    private static final VoxelShape WHOLE_FROM_UPPER = WHOLE_FROM_LOWER.move(0, -1, 0);
+    private static final VoxelShape[] WHOLE_FROM_LOWER = DeviceShapes.horizontal(DeviceShapes.TESLA);
+    private static final VoxelShape[] WHOLE_FROM_UPPER = new VoxelShape[4];
+    private static final VoxelShape[] LOWER = new VoxelShape[4];
+    private static final VoxelShape[] UPPER = new VoxelShape[4];
+
+    static {
+        for (int i = 0; i < 4; i++) {
+            WHOLE_FROM_UPPER[i] = WHOLE_FROM_LOWER[i].move(0, -1, 0);
+            LOWER[i] = DeviceShapes.insideBlock(WHOLE_FROM_LOWER[i]);
+            UPPER[i] = DeviceShapes.insideBlock(WHOLE_FROM_UPPER[i]);
+        }
+    }
 
     public TeslaBroadcasterBlock(Properties props) {
         super(props);
@@ -157,13 +162,15 @@ public class TeslaBroadcasterBlock extends DimensionalDeviceBlock {
     @Nonnull
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return state.getValue(HALF) == DoubleBlockHalf.LOWER ? WHOLE_FROM_LOWER : WHOLE_FROM_UPPER;
+        int facing = state.getValue(FACING).get2DDataValue();
+        return state.getValue(HALF) == DoubleBlockHalf.LOWER ? WHOLE_FROM_LOWER[facing] : WHOLE_FROM_UPPER[facing];
     }
 
     @Nonnull
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return state.getValue(HALF) == DoubleBlockHalf.LOWER ? LOWER : UPPER;
+        int facing = state.getValue(FACING).get2DDataValue();
+        return state.getValue(HALF) == DoubleBlockHalf.LOWER ? LOWER[facing] : UPPER[facing];
     }
 
     @Override

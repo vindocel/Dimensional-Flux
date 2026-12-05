@@ -41,10 +41,6 @@ public class TeslaBroadcasterRenderer
     public static final BlockEntityRendererProvider<TileTeslaBroadcaster, State> PROVIDER =
             context -> new TeslaBroadcasterRenderer();
 
-    // crystal pivot from the model, in block units (8, 25.5, 8 pixels)
-    private static final float PX = 8f / 16f, PY = 25.5f / 16f, PZ = 8f / 16f;
-    // active animation: one turn every 2 s, floating 0.7 px over a 1 s cycle
-    private static final float TURN_SECONDS = 2f, FLOAT_PIXELS = 0.7f, FLOAT_SECONDS = 1f;
 
     public static class State extends BlockEntityRenderState {
         boolean active;
@@ -105,11 +101,7 @@ public class TeslaBroadcasterRenderer
         if (crystal != null && !state.hidden) {
             poseStack.pushPose();
             if (state.active) {
-                float spin = (state.seconds % TURN_SECONDS) / TURN_SECONDS * 360f;
-                float bob = FLOAT_PIXELS * (float) Math.sin(2 * Math.PI * state.seconds / FLOAT_SECONDS) / 16f;
-                poseStack.translate(PX, PY + bob, PZ);
-                ClientCompat.rotate(poseStack, Axis.YP.rotationDegrees(spin));
-                poseStack.translate(-PX, -PY, -PZ);
+                CrystalMotion.TESLA.apply(poseStack, true, state.seconds);
             }
             collector.submitBlockModel(poseStack, ClientCompat.cutoutBlockSheet(), List.of(crystal), new int[0],
                     LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);

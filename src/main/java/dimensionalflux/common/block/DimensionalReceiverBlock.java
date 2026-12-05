@@ -25,7 +25,7 @@ import java.util.function.Consumer;
 public class DimensionalReceiverBlock extends DimensionalConnectorBlock {
 
     public DimensionalReceiverBlock(Properties props) {
-        super(props, 3, 13, 5);
+        super(props, DeviceShapes.RECEIVER);
     }
 
     @Override

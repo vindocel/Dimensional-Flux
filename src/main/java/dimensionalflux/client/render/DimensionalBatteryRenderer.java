@@ -20,7 +20,7 @@ public class DimensionalBatteryRenderer extends FloatingCrystalRenderer<TileDime
             context -> new DimensionalBatteryRenderer();
 
     private DimensionalBatteryRenderer() {
-        super(CRYSTAL, CRYSTAL_OFFLINE, 0.5f, 14.75f / 16f, 0.5f, 4f, 0.25f, 2f, 2f, 0.25f, 1f);
+        super(CRYSTAL, CRYSTAL_OFFLINE, CrystalMotion.BATTERY);
     }
 
     @Override

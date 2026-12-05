@@ -51,27 +51,13 @@ public abstract class FloatingCrystalRenderer<T extends TileDimensionalDevice>
 
     private final StandaloneModelKey<BlockStateModelPart> mCrystal;
     private final StandaloneModelKey<BlockStateModelPart> mCrystalOffline;
-    // pivot in block units, and the idle and active animations: seconds per turn, float amplitude in pixels,
-    // seconds per float cycle
-    private final float mPivotX, mPivotY, mPivotZ;
-    private final float mIdleTurn, mIdleAmp, mIdlePeriod, mActiveTurn, mActiveAmp, mActivePeriod;
+    private final CrystalMotion mMotion;
 
     protected FloatingCrystalRenderer(StandaloneModelKey<BlockStateModelPart> crystal,
-                                      StandaloneModelKey<BlockStateModelPart> offline,
-                                      float pivotX, float pivotY, float pivotZ,
-                                      float idleTurn, float idleAmp, float idlePeriod,
-                                      float activeTurn, float activeAmp, float activePeriod) {
+                                      StandaloneModelKey<BlockStateModelPart> offline, CrystalMotion motion) {
         mCrystal = crystal;
         mCrystalOffline = offline;
-        mPivotX = pivotX;
-        mPivotY = pivotY;
-        mPivotZ = pivotZ;
-        mIdleTurn = idleTurn;
-        mIdleAmp = idleAmp;
-        mIdlePeriod = idlePeriod;
-        mActiveTurn = activeTurn;
-        mActiveAmp = activeAmp;
-        mActivePeriod = activePeriod;
+        mMotion = motion;
     }
 
     /** Whether energy flows through the device now, which makes the crystal spin faster. */
@@ -108,13 +94,7 @@ public abstract class FloatingCrystalRenderer<T extends TileDimensionalDevice>
         }
         poseStack.pushPose();
         if (state.connected) {
-            float turn = state.flowing ? mActiveTurn : mIdleTurn;
-            float amp = state.flowing ? mActiveAmp : mIdleAmp;
-            float period = state.flowing ? mActivePeriod : mIdlePeriod;
-            float bob = amp * (float) Math.sin(2 * Math.PI * state.seconds / period) / 16f;
-            poseStack.translate(mPivotX, mPivotY + bob, mPivotZ);
-            ClientCompat.rotate(poseStack, Axis.YP.rotationDegrees((state.seconds % turn) / turn * 360f));
-            poseStack.translate(-mPivotX, -mPivotY, -mPivotZ);
+            mMotion.apply(poseStack, state.flowing, state.seconds);
         }
         collector.submitBlockModel(poseStack, ClientCompat.cutoutBlockSheet(), List.of(crystal),
                 new int[]{0xFF000000 | state.color},

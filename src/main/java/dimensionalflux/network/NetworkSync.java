@@ -96,12 +96,17 @@ public final class NetworkSync {
         PacketDistributor.sendToPlayer(player, new PlayerCapabilityPayload(SuperAdmin.isActive(player)));
     }
 
-    /** Sends the live figures of a device to the player whose screen shows it. */
-    public static void sendDeviceGui(ServerPlayer player, TileDimensionalDevice device) {
+    /**
+     * Sends the live figures of a device to the player whose screen shows it, with its transfer history only when
+     * {@code withHistory}: the history changes once a second at most.
+     */
+    public static void sendDeviceGui(ServerPlayer player, TileDimensionalDevice device, boolean withHistory) {
         var handler = device.getTransferHandler();
         var history = device.getTransferHistory();
-        PacketDistributor.sendToPlayer(player, new DeviceGuiSync(device.getBlockPos(), handler.getDisplayChange(),
-                handler.getBuffer(), history.input(), history.output()));
+        PacketDistributor.sendToPlayer(player, withHistory
+                ? new DeviceGuiSync(device.getBlockPos(), handler.getDisplayChange(), handler.getBuffer(), true,
+                history.input(), history.output())
+                : DeviceGuiSync.figures(device.getBlockPos(), handler.getDisplayChange(), handler.getBuffer()));
     }
 
     /** Sends the stored energy of a device to every player who sees its chunk. */

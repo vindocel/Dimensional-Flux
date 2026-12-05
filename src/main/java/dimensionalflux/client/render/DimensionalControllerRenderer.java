@@ -20,7 +20,7 @@ public class DimensionalControllerRenderer extends FloatingCrystalRenderer<TileD
             context -> new DimensionalControllerRenderer();
 
     private DimensionalControllerRenderer() {
-        super(CRYSTAL, CRYSTAL_OFFLINE, 0.5f, 0.5f, 0.5f, 4f, 0.4f, 2f, 2f, 0.7f, 1f);
+        super(CRYSTAL, CRYSTAL_OFFLINE, CrystalMotion.CONTROLLER);
     }
 
     @Override

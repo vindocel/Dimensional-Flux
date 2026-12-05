@@ -66,7 +66,7 @@ public final class ClientPayloads {
 
     private static void onDeviceGuiSync(DeviceGuiSync msg, IPayloadContext context) {
         if (player(context).level().getBlockEntity(msg.pos()) instanceof TileDimensionalDevice device) {
-            device.applyGuiSync(msg.change(), msg.buffer(), msg.input(), msg.output());
+            device.applyGuiSync(msg.change(), msg.buffer(), msg.history(), msg.input(), msg.output());
         }
     }
 

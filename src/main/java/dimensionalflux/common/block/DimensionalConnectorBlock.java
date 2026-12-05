@@ -26,8 +26,6 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
-import java.util.EnumMap;
-import java.util.Map;
 
 import static net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED;
 
@@ -46,14 +44,13 @@ public abstract class DimensionalConnectorBlock extends DimensionalDeviceBlock i
     public static final net.minecraft.world.level.block.state.properties.BooleanProperty ACTIVE =
             net.minecraft.world.level.block.state.properties.BooleanProperty.create("active");
 
-    private final Map<Direction, VoxelShape> mShapes = new EnumMap<>(Direction.class);
+    /** Outline and collision shapes for every facing and rotation, see {@link DeviceShapes#mountedIndex}. */
+    private final VoxelShape[] mShapes;
 
     /**
-     * @param min   lower bound of the cross-section in pixels
-     * @param max   upper bound of the cross-section in pixels
-     * @param front how far the model reaches out from the machine, measured from the north-facing model in pixels
+     * @param north the shape of the north-facing model, turned for every facing and rotation
      */
-    protected DimensionalConnectorBlock(Properties props, double min, double max, double front) {
+    protected DimensionalConnectorBlock(Properties props, VoxelShape north) {
         super(props);
         registerDefaultState(getStateDefinition().any()
                 .setValue(HIDDEN, Boolean.FALSE)
@@ -61,21 +58,7 @@ public abstract class DimensionalConnectorBlock extends DimensionalDeviceBlock i
                 .setValue(ROTATION, 0)
                 .setValue(ACTIVE, Boolean.FALSE)
                 .setValue(WATERLOGGED, Boolean.FALSE));
-        for (Direction d : Direction.values()) {
-            mShapes.put(d, shapeFor(d, min, max, front));
-        }
-    }
-
-    private static VoxelShape shapeFor(Direction d, double a, double b, double f) {
-        double g = 16 - f;
-        return switch (d) {
-            case NORTH -> Block.box(a, a, f, b, b, 16);
-            case SOUTH -> Block.box(a, a, 0, b, b, g);
-            case WEST -> Block.box(f, a, a, 16, b, b);
-            case EAST -> Block.box(0, a, a, g, b, b);
-            case DOWN -> Block.box(a, f, a, b, 16, b);
-            case UP -> Block.box(a, 0, a, b, g, b);
-        };
+        mShapes = DeviceShapes.mounted(north);
     }
 
     /**
@@ -88,7 +71,8 @@ public abstract class DimensionalConnectorBlock extends DimensionalDeviceBlock i
     @Nonnull
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return mShapes.get(state.getValue(FACING));
+        Direction facing = state.getValue(FACING);
+        return mShapes[DeviceShapes.mountedIndex(facing, facing.getAxis().isVertical() ? state.getValue(ROTATION) : 0)];
     }
 
     @Override
