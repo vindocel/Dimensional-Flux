@@ -9,9 +9,9 @@
 Every network has a name, a color, its own members and full statistics. Around it: the **Dimensional Battery**, the **Dimensional Controller**, the **Tesla Broadcaster**, the **Dimensional Configurator** and an animated **Dimensional Flux Guide** that explains everything in game.
 
 > ## 🌐 Showcase
-> See every device in 3D on the **[Dimensional Flux showcase](https://vindocel.github.io/Showcase-DFM/dimensional-flux.html)**.
+> See every device in 3D on the **[Dimensional Flux showcase](https://showcase.dlabs.vip/)**.
 >
-> [![Visit the showcase](https://img.shields.io/badge/Visit%20the%20showcase-vindocel.github.io%2FShowcase--DFM-8A5CF5?style=for-the-badge)](https://vindocel.github.io/Showcase-DFM/dimensional-flux.html)
+> [![Visit the showcase](https://img.shields.io/badge/Visit%20the%20showcase-showcase.dlabs.vip-8A5CF5?style=for-the-badge)](https://showcase.dlabs.vip/)
 
 💬 Join [Dimensional Labs on Discord](https://discord.gg/YT2yQt4uPW), the shared community for BiggerReactors-Rework, Dimensional Flux Miner and Dimensional Flux. Ask questions, report bugs and share your builds with other players.
 
@@ -214,6 +214,6 @@ Yes. Client preferences and local-world server rules have an in-game configurati
 
 ---
 
-🌐 See every device in 3D on the [showcase](https://vindocel.github.io/Showcase-DFM/dimensional-flux.html).
+🌐 See every device in 3D on the [showcase](https://showcase.dlabs.vip/).
 
 🐛 Found a bug or have an idea? Open an issue on [GitHub](https://github.com/vindocel/Dimensional-Flux/issues).

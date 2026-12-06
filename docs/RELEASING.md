@@ -53,8 +53,15 @@ The JAR is named `dimensional-flux-<version>+<minecraft>.jar`, e.g. `dimensional
    `v<version>+<minecraft>` and the Java version from that target's properties.
 
 A failed build, GameTest or artifact check prevents publishing for the entire selection. Uploads to separate stores
-are independent: if a store fails after another succeeds, rerun the workflow; existing files are skipped. CurseForge
-lookups use the public CFWidget API and Modrinth uses its official API; lookup failures stop that target's uploads.
+are independent. If a store fails after another succeeds, rerun the workflow to skip existing files.
+
+For each target, `Check existing store versions` queries CFWidget first using `ID_DO_CURSEFORGE`. A failed,
+pending or invalid response triggers a lookup through Curse Tools. Both APIs are public and receive no credentials.
+The check requires the exact Minecraft target and NeoForge, plus the publication name `v<version>+<minecraft>`
+(the leading `v` is optional for matching) or the exact JAR filename. Curse Tools must return valid file and
+project IDs and consistent pagination. It must check every page before confirming that the file is missing.
+Modrinth uses its official API. If either store's lookup remains inconclusive, the check fails before it writes
+publication outputs, so neither upload starts for that matrix target.
 
 ## Several Minecraft versions
 
