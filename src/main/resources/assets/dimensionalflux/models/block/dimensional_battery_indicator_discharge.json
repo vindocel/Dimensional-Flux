@@ -1,0 +1,19 @@
+{
+ "textures": {
+  "particle": "dimensionalflux:block/dimensional_battery",
+  "4": "dimensionalflux:block/dimensional_battery_indicator_lights"
+ },
+ "elements": [
+  {
+   "name": "battery_discharge_lens_dim",
+   "from": [4.5, 0.5, 0.641],
+   "to": [5.0, 1.0, 0.642],
+   "faces": {
+    "north": {
+     "uv": [2, 11, 6, 13],
+     "texture": "#4"
+    }
+   }
+  }
+ ]
+}

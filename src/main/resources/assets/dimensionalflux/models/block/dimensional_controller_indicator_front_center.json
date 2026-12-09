@@ -1,0 +1,22 @@
+{
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "dimensionalflux:block/dimensional_controller",
+    "3": "dimensionalflux:block/dimensional_controller_front_indicators"
+  },
+  "elements": [
+    {
+      "name": "front_activity_lit_3",
+      "from": [7.75, 1, 0.379],
+      "to": [8.25, 1.5, 0.38],
+      "light_emission": 15,
+      "shade": false,
+      "faces": {
+        "north": {
+          "uv": [0.0, 4.0, 4.0, 8.0],
+          "texture": "#3"
+        }
+      }
+    }
+  ]
+}

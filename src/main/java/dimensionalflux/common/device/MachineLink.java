@@ -1,7 +1,10 @@
 package dimensionalflux.common.device;
 
+import dimensionalflux.api.device.IDimensionalDevice;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -28,34 +31,65 @@ final class MachineLink {
 
     @Nullable
     private BlockEntity mMachine;
+    private ServerLevel mLevel;
+    private BlockPos mPosition;
+    private Block mBlock;
     /** The face of the machine that touches the connector. */
     private Direction mFace = Direction.DOWN;
     @Nullable
     private BlockCapabilityCache<EnergyHandler, Direction> mHandler;
     private long mChange;
 
-    /** Points the link at a machine, or at nothing. */
-    void bind(@Nullable BlockEntity machine, Direction face) {
-        if (machine == mMachine && face == mFace) {
-            return;
+    /** Binds the mounting face to its energy capability, including blocks with no block entity. */
+    boolean bind(ServerLevel level, BlockPos position, Direction face) {
+        if (!level.hasChunkAt(position)) {
+            clear();
+            return false;
         }
+        var state = level.getBlockState(position);
+        BlockEntity machine = level.getBlockEntity(position);
+        boolean peer = machine instanceof IDimensionalDevice;
+        if (peer ? !mPeer.test(machine) : MachineEnergy.isBlockBlacklisted(state)) {
+            clear();
+            return false;
+        }
+        if (mHandler != null && mLevel == level && position.equals(mPosition) && machine == mMachine
+                && state.is(mBlock) && face == mFace) {
+            return mHandler.getCapability() != null;
+        }
+        if (level.getCapability(Capabilities.Energy.BLOCK, position, state, machine, face) == null) {
+            clear();
+            return false;
+        }
+        mLevel = level;
+        mPosition = position.immutable();
+        mBlock = state.getBlock();
         mMachine = machine;
         mFace = face;
-        mIsPeer = machine instanceof dimensionalflux.api.device.IDimensionalDevice;
-        mHandler = machine != null && machine.getLevel() instanceof ServerLevel level && MachineEnergy.linked(machine, face, mPeer) != null
-                ? BlockCapabilityCache.create(Capabilities.Energy.BLOCK, level, machine.getBlockPos(), face)
-                : null;
+        mIsPeer = peer;
+        mHandler = BlockCapabilityCache.create(Capabilities.Energy.BLOCK, level, mPosition, face);
+        return true;
+    }
+
+    private void clear() {
+        mHandler = null;
+        mMachine = null;
+        mLevel = null;
+        mPosition = null;
+        mBlock = null;
+        mIsPeer = false;
     }
 
     /** The machine's energy handler, or null when it has none or is blacklisted. */
     @Nullable
     private EnergyHandler handler() {
-        if (!mIsPeer && mMachine != null && MachineEnergy.isBlockBlacklisted(mMachine.getBlockState())) return null;
-        if (mHandler != null) {
-            return mHandler.getCapability();
+        if (mHandler == null) return null;
+        if (!mIsPeer) {
+            if (mMachine == null && !mLevel.hasChunkAt(mPosition)) return null;
+            var state = mMachine == null ? mLevel.getBlockState(mPosition) : mMachine.getBlockState();
+            if (!state.is(mBlock) || MachineEnergy.isBlockBlacklisted(state)) return null;
         }
-        // a client-side link or a machine that had no handler when bound
-        return MachineEnergy.linked(mMachine, mFace, mPeer);
+        return mHandler.getCapability();
     }
 
     /** The machine, or null when none is attached. */
@@ -70,7 +104,7 @@ final class MachineLink {
     }
 
     boolean isBound() {
-        return mMachine != null && !mMachine.isRemoved();
+        return mHandler != null && (mMachine == null || !mMachine.isRemoved());
     }
 
     long change() {

@@ -349,6 +349,111 @@
     "model": "dimensionalflux:block/dimensional_battery_crystal",
     "y": 270
    }
+  },
+  {
+   "when": {
+    "facing": "north"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_charge"
+   }
+  },
+  {
+   "when": {
+    "facing": "north"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_discharge"
+   }
+  },
+  {
+   "when": {
+    "facing": "north"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_module"
+   }
+  },
+  {
+   "when": {
+    "facing": "east"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_charge",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_discharge",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_module",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "south"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_charge",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_discharge",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_module",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "west"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_charge",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_discharge",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_module",
+    "y": 270
+   }
   }
  ]
 }

@@ -9,7 +9,7 @@
 Every network has a name, a color, its own members and full statistics. Around it: the **Dimensional Battery**, the **Dimensional Controller**, the **Tesla Broadcaster**, the **Dimensional Configurator** and an animated **Dimensional Flux Guide** that explains everything in game.
 
 > ## 🌐 Showcase
-> See every device in 3D on the **[Dimensional Flux showcase](https://showcase.dlabs.vip/)**.
+> See every device in 3D on the **[Dimensional Flux showcase](https://showcase.dlabs.vip/)** and read the [complete guide](https://showcase.dlabs.vip/df-guia.html).
 >
 > [![Visit the showcase](https://img.shields.io/badge/Visit%20the%20showcase-showcase.dlabs.vip-8A5CF5?style=for-the-badge)](https://showcase.dlabs.vip/)
 

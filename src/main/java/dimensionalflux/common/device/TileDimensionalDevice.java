@@ -202,7 +202,8 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
 
     /** Server tick, before the network tick. */
     protected void onServerTick() {
-        if (!mTicking) {
+        boolean firstTick = !mTicking;
+        if (firstTick) {
             onFirstTick();
             mTicking = true;
         }
@@ -211,7 +212,7 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
         }
         getTransferHandler().recordDisplayChange();
         recordHistory();
-        updateTransferringState();
+        updateTransferringState(firstTick);
         updateConnectedState();
         saveBufferIfDue(false);
         if (mSettingsChanged) {
@@ -793,7 +794,7 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
     @Nullable
     private Boolean mConnectedShown;
 
-    private void updateTransferringState() {
+    private void updateTransferringState(boolean firstTick) {
         if (mNetwork.isValid() && getTransferHandler().getChange() != 0) {
             mActiveTicks = ACTIVE_HOLD_TICKS;
         } else if (mActiveTicks > 0) {
@@ -803,10 +804,13 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
         if (active != isTransferring()) {
             mTransferring = active;
             mSettingsChanged = true;
-            BlockState state = getBlockState();
-            if (state.hasProperty(DimensionalConnectorBlock.ACTIVE)) {
-                level.setBlock(worldPosition, state.setValue(DimensionalConnectorBlock.ACTIVE, active), Block.UPDATE_CLIENTS);
-            }
+        } else if (!firstTick) {
+            return;
+        }
+        // An active block state can be saved even though the activity timer starts over on load.
+        BlockState state = getBlockState();
+        if (state.hasProperty(DimensionalConnectorBlock.ACTIVE) && state.getValue(DimensionalConnectorBlock.ACTIVE) != active) {
+            level.setBlock(worldPosition, state.setValue(DimensionalConnectorBlock.ACTIVE, active), Block.UPDATE_CLIENTS);
         }
     }
 

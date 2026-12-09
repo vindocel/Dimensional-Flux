@@ -1,5 +1,6 @@
 package dimensionalflux.common.connection;
 
+import dimensionalflux.api.device.DimensionalDeviceType;
 import dimensionalflux.common.util.SaturatingMath;
 import dimensionalflux.common.device.TileTeslaBroadcaster;
 import dimensionalflux.common.integration.MultiblockCompat;
@@ -15,6 +16,12 @@ import java.util.Map;
 public class NetworkStatistics {
 
     public static final int CHANGE_COUNT = 60;
+    public static final int EMITTER_ACTIVE = 1;
+    public static final int RECEIVER_ACTIVE = 1 << 1;
+    public static final int TESLA_ACTIVE = 1 << 2;
+    public static final int BATTERY_CHARGING = 1 << 3;
+    public static final int BATTERY_DISCHARGING = 1 << 4;
+    private static final int ACTIVITY_HOLD_TICKS = 20;
 
     private final DimensionalNetwork network;
 
@@ -153,6 +160,10 @@ public class NetworkStatistics {
     private long runningTotalNano;
 
     private long startNanoTime;
+    private int mActivityTicks;
+    private long mTick;
+    private long mEmitterUntil, mReceiverUntil, mTeslaUntil, mBatteryUntil;
+    private int mBatteryActivity;
 
     public NetworkStatistics(DimensionalNetwork network) {
         this.network = network;
@@ -160,20 +171,59 @@ public class NetworkStatistics {
 
     public void startProfiling() {
         startNanoTime = System.nanoTime();
+        mTick++;
+    }
+
+    /** A device transfer keeps its lens blinking long enough to show a complete pulse. */
+    void recordDeviceActivity(DimensionalDeviceType type) {
+        long until = mTick + ACTIVITY_HOLD_TICKS;
+        switch (type) {
+            case EMITTER -> mEmitterUntil = until;
+            case RECEIVER -> mReceiverUntil = until;
+            case BROADCASTER -> mTeslaUntil = until;
+            default -> { }
+        }
+    }
+
+    void recordBatteryActivity(int direction) {
+        mBatteryActivity = direction < 0 ? BATTERY_DISCHARGING : BATTERY_CHARGING;
+        mBatteryUntil = mTick + ACTIVITY_HOLD_TICKS;
+    }
+
+    public int deviceActivity() {
+        int activity = 0;
+        if (mTick < mEmitterUntil) activity |= EMITTER_ACTIVE;
+        if (mTick < mReceiverUntil) activity |= RECEIVER_ACTIVE;
+        if (mTick < mTeslaUntil) activity |= TESLA_ACTIVE;
+        if (mTick < mBatteryUntil) activity |= mBatteryActivity;
+        return activity;
     }
 
     public void stopProfiling() {
         long in = 0, out = 0;
+        boolean batteryActive = false;
         for (TileDimensionalDevice device : network.getLogicalDevices(DimensionalNetwork.ANY)) {
-            if (device.getDeviceType().isStorage()) continue;
             long change = device.getTransferChange();
-            if (change != 0 && !device.getDeviceType().isController() && !(device instanceof TileTeslaBroadcaster)) {
-                mConnectorEnergy.put(device, SaturatingMath.add(mConnectorEnergy.getLong(device), change));
+            var type = device.getDeviceType();
+            if (type.isStorage()) {
+                batteryActive |= change != 0;
+                continue;
+            }
+            if (change != 0) {
+                recordDeviceActivity(type);
+                if (type.isEmitter() || type == DimensionalDeviceType.RECEIVER) {
+                    mConnectorEnergy.put(device, SaturatingMath.add(mConnectorEnergy.getLong(device), change));
+                }
             }
             if (change > 0) in = SaturatingMath.add(in, change);
             else if (change < 0) out = SaturatingMath.add(out, change == Long.MIN_VALUE ? Long.MAX_VALUE : -change);
         }
         out = SaturatingMath.add(out, mBackupEnergy);
+        if (in != 0 || out != 0 || batteryActive) {
+            mActivityTicks = ACTIVITY_HOLD_TICKS;
+        } else if (mActivityTicks > 0) {
+            --mActivityTicks;
+        }
         mBackupEnergy = 0;
         history.record(in, out);
         hourHistory.record(in, out);
@@ -187,6 +237,11 @@ public class NetworkStatistics {
             energyOutput = outputs[outputs.length - 1];
             weakerTick();
         }
+    }
+
+    /** Keep activity visible for a full light sequence between short bursts of energy transfer. */
+    public boolean hasRecentTransfer() {
+        return mActivityTicks > 0;
     }
 
     /**

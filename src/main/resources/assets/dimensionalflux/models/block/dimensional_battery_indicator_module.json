@@ -1,0 +1,32 @@
+{
+ "textures": {
+  "particle": "dimensionalflux:block/dimensional_battery",
+  "4": "dimensionalflux:block/dimensional_battery_indicator_lights"
+ },
+ "elements": [
+  {
+   "name": "junction_indicator_green_dim",
+   "from": [7.26339, 6.8125, 15.8065],
+   "to": [7.65625, 7.9375, 15.8075],
+   "faces": {
+    "south": {
+     "uv": [2, 3, 6, 5],
+     "texture": "#4",
+     "rotation": 270
+    }
+   }
+  },
+  {
+   "name": "junction_indicator_blue_dim",
+   "from": [8.34375, 6.8125, 15.8065],
+   "to": [8.73661, 7.9375, 15.8075],
+   "faces": {
+    "south": {
+     "uv": [10, 3, 14, 5],
+     "texture": "#4",
+     "rotation": 270
+    }
+   }
+  }
+ ]
+}

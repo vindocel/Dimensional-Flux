@@ -1,0 +1,22 @@
+{
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "dimensionalflux:block/dimensional_controller",
+    "2": "dimensionalflux:block/dimensional_controller_base_indicators"
+  },
+  "elements": [
+    {
+      "name": "fuse_indicator_green_0",
+      "from": [7, 3, 15.027],
+      "to": [7.5, 4.15, 15.028],
+      "light_emission": 15,
+      "shade": false,
+      "faces": {
+        "south": {
+          "uv": [0.0, 8.0, 2.0, 12.0],
+          "texture": "#2"
+        }
+      }
+    }
+  ]
+}

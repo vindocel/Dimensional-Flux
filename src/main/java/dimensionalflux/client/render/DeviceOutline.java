@@ -14,6 +14,8 @@ import dimensionalflux.common.block.DimensionalReceiverBlock;
 import dimensionalflux.common.block.TeslaBroadcasterBlock;
 import dimensionalflux.common.device.TileDimensionalBattery;
 import dimensionalflux.common.device.TileDimensionalController;
+import dimensionalflux.common.device.EmitterAnimation;
+import dimensionalflux.common.device.TileDimensionalEmitter;
 import dimensionalflux.common.device.TileDimensionalReceiver;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import net.minecraft.client.Minecraft;
@@ -103,8 +105,12 @@ public final class DeviceOutline {
     private static Matrix4f placement(int xTurns, int yTurns) {
         return new Matrix4f()
                 .translate(0.5f, 0.5f, 0.5f)
-                .rotate(new Quaternionf().rotateYXZ(-yTurns * 90 * Mth.DEG_TO_RAD, -xTurns * 90 * Mth.DEG_TO_RAD, 0f))
+                .rotate(placementRotation(xTurns, yTurns))
                 .translate(-0.5f, -0.5f, -0.5f);
+    }
+
+    static Quaternionf placementRotation(int xTurns, int yTurns) {
+        return new Quaternionf().rotateYXZ(-yTurns * 90 * Mth.DEG_TO_RAD, -xTurns * 90 * Mth.DEG_TO_RAD, 0f);
     }
 
     @SubscribeEvent
@@ -127,7 +133,14 @@ public final class DeviceOutline {
             Matrix4f placed = placement(DeviceShapes.xTurns(facing),
                     facing.getAxis().isVertical() ? rotation : DeviceShapes.yTurns(facing));
             if (block instanceof DimensionalEmitterBlock) {
-                add(lines, DeviceShapes.EMITTER_MODEL, placed);
+                add(lines, DeviceShapes.EMITTER_BASE_MODEL, placed);
+                TileDimensionalEmitter emitter = level.getBlockEntity(pos) instanceof TileDimensionalEmitter tile ? tile : null;
+                for (EmitterAnimation.Part part : EmitterAnimation.Part.values()) {
+                    var pose = emitter == null || emitter.isHidden() ? EmitterAnimation.Pose.REST
+                            : emitter.animationPose(part, partialTick);
+                    var model = part == EmitterAnimation.Part.CRYSTAL ? DeviceShapes.EMITTER_CRYSTAL_MODEL : DeviceShapes.EMITTER_TIP_MODEL;
+                    add(lines, model, DimensionalEmitterRenderer.partMatrix(placed, part, pose));
+                }
             } else if (block instanceof DimensionalReceiverBlock) {
                 add(lines, DeviceShapes.RECEIVER_BASE_MODEL, placed);
                 float[] head = level.getBlockEntity(pos) instanceof TileDimensionalReceiver receiver && !receiver.isHidden()

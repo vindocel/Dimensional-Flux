@@ -1,8 +1,11 @@
 package dimensionalflux.common.device;
 
+import dimensionalflux.common.block.DimensionalConnectorBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
@@ -23,6 +26,26 @@ public class TileDimensionalEmitter extends TileDimensionalConnector {
 
     private final DimensionalEmitterHandler mHandler = new DimensionalEmitterHandler(this::markEnergyChanged, amount -> getNetwork().onStaged(amount));
     private final EnergyHandler mEnergy = new Intake();
+    @Nullable
+    private EmitterAnimation animation;
+
+    public static <T extends BlockEntity> BlockEntityTicker<T> animationTicker() {
+        return (level, pos, state, entity) -> {
+            if (entity instanceof TileDimensionalEmitter emitter) {
+                boolean active = state.getValue(DimensionalConnectorBlock.ACTIVE);
+                if (active && emitter.animation == null) {
+                    emitter.animation = new EmitterAnimation();
+                }
+                if (emitter.animation != null) {
+                    emitter.animation.tick(active);
+                }
+            }
+        };
+    }
+
+    public EmitterAnimation.Pose animationPose(EmitterAnimation.Part part, float partialTick) {
+        return animation == null ? EmitterAnimation.Pose.REST : animation.pose(part, partialTick);
+    }
 
     public TileDimensionalEmitter(@Nonnull BlockPos pos, @Nonnull BlockState state) {
         super(RegistryBlockEntityTypes.DIMENSIONAL_EMITTER.get(), pos, state);

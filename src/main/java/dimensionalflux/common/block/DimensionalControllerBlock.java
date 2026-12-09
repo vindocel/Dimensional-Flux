@@ -30,7 +30,7 @@ import java.util.function.Consumer;
 /**
  * The Dimensional Controller: an open graphite frame with the crystal floating inside. {@link #FACING} turns its
  * front lights to the player; the wiring and fuse sit at the back. {@link #CONNECTED} is true while it is on a
- * network: animated screen and lights, spinning crystal and particles. Without a network everything stands still.
+ * network: animated screen, spinning crystal and particles. Its recessed lights show linked devices and transfer.
  */
 @ParametersAreNonnullByDefault
 public class DimensionalControllerBlock extends DimensionalDeviceBlock {

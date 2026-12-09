@@ -389,6 +389,432 @@
     "model": "dimensionalflux:block/dimensional_battery_charge_8",
     "y": 270
    }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "connected": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_charge"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "connected": "true",
+    "charging": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_charge"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "connected": "true",
+    "charging": "true"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_charge_active"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "connected": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_discharge"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "connected": "true",
+    "discharging": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_discharge"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "connected": "true",
+    "discharging": "true"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_discharge_active"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "connected": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_module"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "connected": "true",
+    "charging": "false",
+    "discharging": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_module"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "connected": "true",
+    "charging": "true"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_module_active"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "connected": "true",
+    "charging": "false",
+    "discharging": "true"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_module_active"
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "connected": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_charge",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "connected": "true",
+    "charging": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_charge",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "connected": "true",
+    "charging": "true"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_charge_active",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "connected": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_discharge",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "connected": "true",
+    "discharging": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_discharge",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "connected": "true",
+    "discharging": "true"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_discharge_active",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "connected": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_module",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "connected": "true",
+    "charging": "false",
+    "discharging": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_module",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "connected": "true",
+    "charging": "true"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_module_active",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "connected": "true",
+    "charging": "false",
+    "discharging": "true"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_module_active",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "connected": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_charge",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "connected": "true",
+    "charging": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_charge",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "connected": "true",
+    "charging": "true"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_charge_active",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "connected": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_discharge",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "connected": "true",
+    "discharging": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_discharge",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "connected": "true",
+    "discharging": "true"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_discharge_active",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "connected": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_module",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "connected": "true",
+    "charging": "false",
+    "discharging": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_module",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "connected": "true",
+    "charging": "true"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_module_active",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "connected": "true",
+    "charging": "false",
+    "discharging": "true"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_module_active",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "connected": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_charge",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "connected": "true",
+    "charging": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_charge",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "connected": "true",
+    "charging": "true"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_charge_active",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "connected": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_discharge",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "connected": "true",
+    "discharging": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_discharge",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "connected": "true",
+    "discharging": "true"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_discharge_active",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "connected": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_module",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "connected": "true",
+    "charging": "false",
+    "discharging": "false"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_module",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "connected": "true",
+    "charging": "true"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_module_active",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "connected": "true",
+    "charging": "false",
+    "discharging": "true"
+   },
+   "apply": {
+    "model": "dimensionalflux:block/dimensional_battery_indicator_module_active",
+    "y": 270
+   }
   }
  ]
 }

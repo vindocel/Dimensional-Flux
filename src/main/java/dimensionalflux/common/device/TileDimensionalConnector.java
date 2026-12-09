@@ -205,13 +205,13 @@ public abstract class TileDimensionalConnector extends TileDimensionalDevice {
     /** The faces bound to a machine, one bit per direction. */
     private int mConnectedSides;
 
-    /** Binds the transfer to the block entity on the mounting face, and tells clients when that changes. */
+    /** Binds the transfer to the block on the mounting face, and tells clients when that changes. */
     public void refreshMountingSide() {
-        assert level != null && !level.isClientSide();
+        if (!(level instanceof net.minecraft.server.level.ServerLevel serverLevel)) return;
         Direction mount = getMountingSide();
         BlockPos neighbor = worldPosition.relative(mount);
-        BlockEntity machine = level.hasChunkAt(neighbor) ? level.getBlockEntity(neighbor) : null;
-        int connected = getTransferHandler().bindMachine(machine, mount) ? 1 << mount.get3DDataValue() : 0;
+        int connected = getTransferHandler().bindMachine(serverLevel, neighbor, mount)
+                ? 1 << mount.get3DDataValue() : 0;
         if (mConnectedSides != connected) {
             mConnectedSides = connected;
             sendBlockUpdate();

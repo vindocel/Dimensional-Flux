@@ -1,5 +1,6 @@
 package dimensionalflux.common.block;
 
+import com.mojang.math.OctahedralGroup;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -17,11 +18,19 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  */
 public final class DeviceShapes {
 
+    private static final OctahedralGroup[] X_ROTATIONS = {OctahedralGroup.IDENTITY, OctahedralGroup.BLOCK_ROT_X_90,
+            OctahedralGroup.BLOCK_ROT_X_180, OctahedralGroup.BLOCK_ROT_X_270};
+    private static final OctahedralGroup[] Y_ROTATIONS = {OctahedralGroup.IDENTITY, OctahedralGroup.BLOCK_ROT_Y_90,
+            OctahedralGroup.BLOCK_ROT_Y_180, OctahedralGroup.BLOCK_ROT_Y_270};
+
     private DeviceShapes() {
     }
 
-    public static final DeviceModel EMITTER_MODEL = DeviceModel.load("dimensional_emitter");
-    public static final DeviceModel RECEIVER_BASE_MODEL = DeviceModel.load("dimensional_receiver_base");
+    public static final DeviceModel EMITTER_BASE_MODEL = DeviceModel.load("dimensional_emitter_idle");
+    public static final DeviceModel EMITTER_TIP_MODEL = DeviceModel.load("dimensional_emitter_tip");
+    public static final DeviceModel EMITTER_CRYSTAL_MODEL = DeviceModel.load("dimensional_emitter_crystal_idle");
+    // The active model adds two render-only indicator faces above this geometry.
+    public static final DeviceModel RECEIVER_BASE_MODEL = DeviceModel.load("dimensional_receiver_base_idle");
     /** Drawn by a block entity renderer and turned by the antenna animation. */
     public static final DeviceModel RECEIVER_HEAD_MODEL = DeviceModel.load("dimensional_receiver_head");
     public static final DeviceModel CONTROLLER_MODEL = DeviceModel.load("dimensional_controller_base");
@@ -36,7 +45,7 @@ public final class DeviceShapes {
     public static final DeviceModel TESLA_CRYSTAL_MODEL = DeviceModel.load("tesla_broadcaster_crystal");
 
     // north-facing shapes, moving parts in their rest pose
-    static final VoxelShape EMITTER = EMITTER_MODEL.bounds();
+    static final VoxelShape EMITTER = DeviceModel.load("dimensional_emitter_item").bounds();
     static final VoxelShape RECEIVER = join(RECEIVER_BASE_MODEL.bounds(), RECEIVER_HEAD_MODEL.bounds());
     static final VoxelShape CONTROLLER = join(CONTROLLER_MODEL.bounds(), CONTROLLER_CRYSTAL_MODEL.bounds());
     static final VoxelShape BATTERY = join(BATTERY_MODEL.bounds(), BATTERY_CRYSTAL_MODEL.bounds());
@@ -53,12 +62,12 @@ public final class DeviceShapes {
     static final float FULL_BLOCK_SHADE = 0.2F;
 
     private static VoxelShape join(VoxelShape a, VoxelShape b) {
-        return Shapes.or(a, b).optimize();
+        return Shapes.or(a, b);
     }
 
     /** The part of a shape inside its own block. */
     static VoxelShape insideBlock(VoxelShape shape) {
-        return Shapes.join(shape, Shapes.block(), BooleanOp.AND).optimize();
+        return Shapes.join(shape, Shapes.block(), BooleanOp.AND);
     }
 
     /**
@@ -109,22 +118,8 @@ public final class DeviceShapes {
      * turns around Y. A turn of 90 around X moves the north face down; a turn of 90 around Y moves it east.
      */
     static VoxelShape rotate(VoxelShape shape, int xTurns, int yTurns) {
-        if (xTurns % 4 == 0 && yTurns % 4 == 0) {
-            return shape;
-        }
-        VoxelShape[] result = {Shapes.empty()};
-        shape.forAllBoxes((x0, y0, z0, x1, y1, z1) -> {
-            double[] box = {x0, y0, z0, x1, y1, z1};
-            for (int i = 0; i < Math.floorMod(xTurns, 4); i++) {
-                // x 90: y' = z, z' = 1 - y
-                box = new double[]{box[0], box[2], 1 - box[4], box[3], box[5], 1 - box[1]};
-            }
-            for (int i = 0; i < Math.floorMod(yTurns, 4); i++) {
-                // y 90: x' = 1 - z, z' = x
-                box = new double[]{1 - box[5], box[1], box[0], 1 - box[2], box[4], box[3]};
-            }
-            result[0] = Shapes.or(result[0], Shapes.box(box[0], box[1], box[2], box[3], box[4], box[5]));
-        });
-        return result[0].optimize();
+        OctahedralGroup x = X_ROTATIONS[Math.floorMod(xTurns, 4)];
+        OctahedralGroup y = Y_ROTATIONS[Math.floorMod(yTurns, 4)];
+        return Shapes.rotate(Shapes.rotate(shape, x), y);
     }
 }

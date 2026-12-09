@@ -1,10 +1,11 @@
 package dimensionalflux.common.device;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import dimensionalflux.DimensionalConfig;
 import dimensionalflux.common.connection.TransferHandler;
-import dimensionalflux.common.util.MachineEnergy;
 
 import javax.annotation.Nullable;
 
@@ -23,17 +24,14 @@ public abstract class DimensionalConnectorHandler extends TransferHandler {
     }
 
     /**
-     * Binds the connector to the block entity on its mounting face. Server only.
+     * Binds the connector to the block on its mounting face. Server only.
      *
-     * @param machine the block entity on the mounting face, or null
+     * @param machine the position of the block on the mounting face
      * @param mount   the mounting face of the connector
      * @return whether a machine with energy is attached
      */
-    public boolean bindMachine(@Nullable BlockEntity machine, Direction mount) {
-        Direction face = mount.getOpposite();
-        boolean attached = MachineEnergy.linked(machine, face, this::acceptsPeer) != null;
-        mLink.bind(attached ? machine : null, face);
-        return attached;
+    public boolean bindMachine(ServerLevel level, BlockPos machine, Direction mount) {
+        return mLink.bind(level, machine, mount.getOpposite());
     }
 
     /**

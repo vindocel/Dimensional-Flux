@@ -1,0 +1,83 @@
+{
+ "textures": {
+  "particle": "dimensionalflux:block/dimensional_emitter",
+  "0": "dimensionalflux:block/dimensional_emitter"
+ },
+ "elements": [
+  {
+   "name": "claw_tip",
+   "from": [
+    -0.375,
+    -0.375,
+    -0.375
+   ],
+   "to": [
+    0.375,
+    0.375,
+    0.375
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      15.0,
+      1.0,
+      15.5,
+      1.5
+     ],
+     "texture": "#0",
+     "tintindex": 0
+    },
+    "east": {
+     "uv": [
+      13.5,
+      7.75,
+      14.0,
+      8.25
+     ],
+     "texture": "#0",
+     "tintindex": 0
+    },
+    "south": {
+     "uv": [
+      13.5,
+      7.75,
+      14.0,
+      8.25
+     ],
+     "texture": "#0",
+     "tintindex": 0
+    },
+    "west": {
+     "uv": [
+      13.5,
+      7.75,
+      14.0,
+      8.25
+     ],
+     "texture": "#0",
+     "tintindex": 0
+    },
+    "up": {
+     "uv": [
+      13.5,
+      7.75,
+      14.0,
+      8.25
+     ],
+     "texture": "#0",
+     "tintindex": 0
+    },
+    "down": {
+     "uv": [
+      13.5,
+      7.75,
+      14.0,
+      8.25
+     ],
+     "texture": "#0",
+     "tintindex": 0
+    }
+   }
+  }
+ ]
+}

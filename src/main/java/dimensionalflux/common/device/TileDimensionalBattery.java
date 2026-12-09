@@ -31,8 +31,8 @@ public class TileDimensionalBattery extends TileDimensionalDevice {
     private static final int SYNC_MASK = 0b111;
 
     private final DimensionalBatteryHandler mHandler = new DimensionalBatteryHandler();
-    private int mChargingTicks;
-    private int mDischargingTicks;
+    /** Remaining ticks for the last flow direction, positive for charge and negative for discharge. */
+    private int mFlowTicks;
     private int mComparatorSignal = -1;
 
     /** Empty is 0, any stored energy gives at least 1, and a full battery gives 15. */
@@ -105,8 +105,11 @@ public class TileDimensionalBattery extends TileDimensionalDevice {
             level.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
         }
         long change = mHandler.getChange();
-        mChargingTicks = change > 0 ? FLOW_HOLD_TICKS : Math.max(0, mChargingTicks - 1);
-        mDischargingTicks = change < 0 ? FLOW_HOLD_TICKS : Math.max(0, mDischargingTicks - 1);
+        if (change == 0) {
+            mFlowTicks -= Integer.signum(mFlowTicks);
+        } else {
+            mFlowTicks = Long.signum(change) * FLOW_HOLD_TICKS;
+        }
         //noinspection ConstantConditions
         if (level.getGameTime() % GAUGE_TICKS != 0) {
             return;
@@ -119,8 +122,8 @@ public class TileDimensionalBattery extends TileDimensionalDevice {
         boolean linked = getNetwork().isValid();
         BlockState next = state
                 .setValue(DimensionalBatteryBlock.CHARGE, gaugeBars())
-                .setValue(DimensionalBatteryBlock.CHARGING, linked && mChargingTicks > 0)
-                .setValue(DimensionalBatteryBlock.DISCHARGING, linked && mDischargingTicks > 0);
+                .setValue(DimensionalBatteryBlock.CHARGING, linked && mFlowTicks > 0)
+                .setValue(DimensionalBatteryBlock.DISCHARGING, linked && mFlowTicks < 0);
         if (next == state) {
             return;
         }

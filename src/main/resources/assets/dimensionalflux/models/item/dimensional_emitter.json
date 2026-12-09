@@ -1,5 +1,5 @@
 {
-  "parent": "dimensionalflux:block/dimensional_emitter_idle",
+  "parent": "dimensionalflux:block/dimensional_emitter_item",
   "textures": {
     "0": "dimensionalflux:block/dimensional_emitter",
     "particle": "dimensionalflux:block/dimensional_emitter",

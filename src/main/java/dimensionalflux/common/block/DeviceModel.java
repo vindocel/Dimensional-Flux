@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Matrix4f;
@@ -87,14 +88,14 @@ public final class DeviceModel {
                     max[1] = Math.max(max[1], c.y);
                     max[2] = Math.max(max[2], c.z);
                 }
-                bounds = Shapes.or(bounds, box(min[0], min[1], min[2], max[0], max[1], max[2]));
+                bounds = Shapes.joinUnoptimized(bounds, box(min[0], min[1], min[2], max[0], max[1], max[2]), BooleanOp.OR);
             } else {
-                straight = Shapes.or(straight, box(e.x0, e.y0, e.z0, e.x1, e.y1, e.z1));
+                straight = Shapes.joinUnoptimized(straight, box(e.x0, e.y0, e.z0, e.x1, e.y1, e.z1), BooleanOp.OR);
             }
         }
         mStraight = straight.optimize();
         mTurned = List.copyOf(turned);
-        mBounds = Shapes.or(mStraight, bounds).optimize();
+        mBounds = bounds.isEmpty() ? mStraight : Shapes.or(mStraight, bounds);
     }
 
     private static VoxelShape box(double x0, double y0, double z0, double x1, double y1, double z1) {

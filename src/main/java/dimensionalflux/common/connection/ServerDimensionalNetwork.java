@@ -167,7 +167,7 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
 
     // ---- controller gate ----
 
-    /** Set when the connections change, so the next tick tells clients whether a Controller is still linked. */
+    /** Set when the connections change, so the next tick refreshes the Controller gate. */
     private boolean mControllerCheck = true;
 
     /** Any Dimensional Controller linked to the network, loaded or not. */
@@ -307,10 +307,18 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
         mCycle.moveExcessToBatteries(mAll, mBatteries, bufferedEnergy() - heldForDemand() - guests - getBufferCapacity());
         // buffers never hold more than the ceiling between cycles: what neither the machines nor the batteries took is lost
         mCycle.discardAbove(mAll, bufferedEnergy() - heldForDemand() - guests - BufferBudget.MAXIMUM);
+        int batteryDirection = 0;
         for (var battery : mBatteries) {
-            battery.getTransferHandler().onCycleEnd();
-            if (battery.getTransferChange() != 0) battery.markEnergyChanged();
+            var handler = battery.getTransferHandler();
+            if (handler instanceof dimensionalflux.common.device.DimensionalBatteryHandler storage) {
+                int direction = storage.transferDirection();
+                // A single lens represents the buffer: show discharge if different batteries do both in this cycle.
+                if (direction < 0 || batteryDirection == 0) batteryDirection = direction;
+            }
+            handler.onCycleEnd();
+            if (handler.getChange() != 0) battery.markEnergyChanged();
         }
+        if (batteryDirection != 0) mStatistics.recordBatteryActivity(batteryDirection);
         long limiter = mGuestDemandLast;
         for (var receiver : mReceivers) {
             limiter = SaturatingMath.add(limiter, receiver.getTransferHandler().getRequest());
@@ -349,7 +357,13 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
     /** After every network ran its cycle: devices with a backup network take from it what this network left unmet. */
     public void supplyFromBackups() {
         for (var device : mReceivers) {
-            if (device.usesBackup()) device.supplyFromBackup();
+            if (device.usesBackup()) {
+                long before = device.getTransferChange();
+                device.supplyFromBackup();
+                if (device.getTransferChange() < before) {
+                    mStatistics.recordDeviceActivity(device.getDeviceType());
+                }
+            }
         }
     }
 

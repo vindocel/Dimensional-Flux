@@ -1,0 +1,87 @@
+{
+ "textures": {
+  "particle": "dimensionalflux:block/dimensional_emitter",
+  "1": "dimensionalflux:block/dimensional_emitter_animated_idle"
+ },
+ "elements": [
+  {
+   "name": "crystal",
+   "from": [
+    7,
+    7,
+    4.75
+   ],
+   "to": [
+    9,
+    9,
+    6.75
+   ],
+   "rotation": {
+    "angle": 45,
+    "axis": "z",
+    "origin": [
+     8,
+     8,
+     5.75
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      1.0,
+      8.0,
+      5.0,
+      12.0
+     ],
+     "texture": "#1"
+    },
+    "east": {
+     "uv": [
+      1.0,
+      8.0,
+      5.0,
+      12.0
+     ],
+     "texture": "#1"
+    },
+    "south": {
+     "uv": [
+      1.0,
+      8.0,
+      5.0,
+      12.0
+     ],
+     "texture": "#1"
+    },
+    "west": {
+     "uv": [
+      1.0,
+      8.0,
+      5.0,
+      12.0
+     ],
+     "texture": "#1"
+    },
+    "up": {
+     "uv": [
+      1.0,
+      8.0,
+      5.0,
+      12.0
+     ],
+     "texture": "#1"
+    },
+    "down": {
+     "uv": [
+      1.0,
+      8.0,
+      5.0,
+      12.0
+     ],
+     "texture": "#1"
+    }
+   },
+   "light_emission": 15
+  }
+ ]
+}

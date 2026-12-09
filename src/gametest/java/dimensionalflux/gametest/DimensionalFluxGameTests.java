@@ -91,6 +91,8 @@ final class DimensionalFluxGameTests {
     private static final Identifier TESLA_MINER_OFF = DimensionalFlux.location("port_tesla_miner_off");
     private static final Identifier BACKUP_ACCESS = DimensionalFlux.location("port_backup_access");
     private static final Identifier DEVICE_SHAPES = DimensionalFlux.location("device_shapes");
+    private static final Identifier CONTROLLER_LIGHTS = DimensionalFlux.location("controller_lights");
+    private static final Identifier BATTERY_RESERVE = DimensionalFlux.location("battery_reserve");
     private static final Identifier DEVICE_REQUESTS = DimensionalFlux.location("device_requests");
     private static final Identifier BACKUP_PULL = DimensionalFlux.location("port_backup_pull");
     private static final Identifier HOME_MACHINE_NAME = DimensionalFlux.location("port_home_machine_name");
@@ -186,6 +188,8 @@ final class DimensionalFluxGameTests {
             registry.register(BACKUP_PULL, DimensionalFluxGameTests::backupPull);
             registry.register(BACKUP_ACCESS, DimensionalFluxGameTests::backupAccess);
             registry.register(DEVICE_SHAPES, DimensionalFluxGameTests::deviceShapes);
+            registry.register(CONTROLLER_LIGHTS, DimensionalFluxGameTests::controllerLights);
+            registry.register(BATTERY_RESERVE, DimensionalFluxGameTests::batteryReserve);
             registry.register(DEVICE_REQUESTS, DimensionalFluxGameTests::deviceRequests);
             registry.register(TESLA_MINER_OFF, DimensionalFluxGameTests::teslaMinerOff);
             registry.register(TESLA_BATTERY_GROUP, DimensionalFluxGameTests::teslaBatteryGroup);
@@ -207,6 +211,8 @@ final class DimensionalFluxGameTests {
         var environment = event.registerEnvironment(STRUCTURE, new TestEnvironmentDefinition.AllOf(List.of()));
         var data = new TestData<>(environment, STRUCTURE, 200, 0, true, Rotation.NONE);
         event.registerTest(CONFIGURATION, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, CONFIGURATION), data));
+        event.registerTest(CONTROLLER_LIGHTS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, CONTROLLER_LIGHTS), data));
+        event.registerTest(BATTERY_RESERVE, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, BATTERY_RESERVE), data));
         event.registerTest(TESLA_WIRELESS_BACKUP, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TESLA_WIRELESS_BACKUP), data));
         event.registerTest(SHARED_INVENTORY, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, SHARED_INVENTORY), data));
         event.registerTest(TESLA_VISITORS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TESLA_VISITORS), data));
@@ -244,7 +250,7 @@ final class DimensionalFluxGameTests {
         helper.setBlock(furnace, Blocks.FURNACE);
         EMITTERS.put(helper.absolutePos(furnace), new SimpleEnergyHandler(1000));
         var receiver = new dimensionalflux.common.device.DimensionalReceiverHandler(() -> {});
-        helper.assertTrue(receiver.bindMachine(helper.getLevel().getBlockEntity(helper.absolutePos(furnace)), Direction.DOWN), "Could not bind the cached test receiver");
+        helper.assertTrue(receiver.bindMachine(helper.getLevel(), helper.absolutePos(furnace), Direction.DOWN), "Could not bind the cached test receiver");
         receiver.onCycleStart();
         helper.assertTrue(receiver.getRequest() > 0, "The unblocked cached receiver had no demand");
         try {
@@ -2521,6 +2527,106 @@ final class DimensionalFluxGameTests {
      * Outline and collision shapes follow the block models in every orientation, while the Controller and the
      * batteries keep the support, light and redstone behavior of the full blocks they were.
      */
+    private static void batteryReserve(GameTestHelper helper) {
+        var player = tester(helper, "BatteryReserve");
+        var network = DimensionalNetworkData.getInstance().createNetwork(player, "Battery reserve", 0xAA7733,
+                SecurityLevel.PUBLIC, "");
+        var source = new BlockPos(1, 2, 1);
+        helper.setBlock(source, RegistryBlocks.CREATIVE_DIMENSIONAL_BATTERY.get());
+        var emitter = connector(helper, source.east(), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST,
+                TileDimensionalEmitter.class, player, network);
+        emitter.applySettings(setting(DimensionalConstants.DISABLE_LIMIT, true));
+        var battery = pooledBattery(helper, new BlockPos(1, 2, 4), player, network);
+        battery.fillUp();
+        long full = battery.getTransferBuffer();
+        var sink = new BlockPos(6, 2, 1);
+        machine(helper, sink, 0, 1_539_001, 0);
+        var receiver = connector(helper, sink.west(), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
+                TileDimensionalReceiver.class, player, network);
+        receiver.applySettings(setting(DimensionalConstants.LIMIT, 1_539_000L));
+
+        helper.runAfterDelay(30, () -> {
+            helper.assertTrue(receiver.getTransferChange() == -1_539_000, "The push source did not reach steady transfer");
+            receiver.applySettings(setting(DimensionalConstants.LIMIT, 1_539_001L));
+        });
+        helper.runAfterDelay(31, () -> {
+            helper.assertTrue(receiver.getTransferChange() == -1_539_001, "The load did not receive its extra FE");
+            helper.assertTrue(battery.getTransferBuffer() == full && battery.getTransferChange() == 0,
+                    "The reserve supplied energy even though the Creative Battery could cover the new demand");
+        });
+        helper.runAfterDelay(40, () -> {
+            emitter.applySettings(setting(DimensionalConstants.LIMIT, 1_539_000L));
+            emitter.applySettings(setting(DimensionalConstants.DISABLE_LIMIT, false));
+        });
+        helper.runAfterDelay(45, () -> {
+            helper.assertTrue(receiver.getTransferChange() == -1_539_001 && battery.getTransferChange() == -1,
+                    "The reserve did not supply the actual 1 FE/t shortfall");
+            releaseMachines(helper);
+            helper.succeed();
+        });
+    }
+
+    private static void controllerLights(GameTestHelper helper) {
+        var player = tester(helper, "ControllerLights");
+        var network = DimensionalNetworkData.getInstance().createNetwork(player, "Controller lights", 0x33AAAA,
+                SecurityLevel.PUBLIC, "");
+        BlockPos source = new BlockPos(1, 1, 1);
+        BlockPos sink = new BlockPos(6, 1, 1);
+        BlockPos teslaSink = new BlockPos(8, 1, 6);
+        BlockPos controllerPos = new BlockPos(3, 1, 3);
+        BlockPos teslaPos = new BlockPos(6, 1, 6);
+        helper.setBlock(source, Blocks.STONE);
+        helper.setBlock(sink, Blocks.STONE);
+        var emitter = connector(helper, source.east(), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST,
+                TileDimensionalEmitter.class, player, network);
+        connector(helper, sink.west(), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
+                TileDimensionalReceiver.class, player, network);
+        pooledBattery(helper, new BlockPos(1, 1, 4), player, network);
+        helper.setBlock(controllerPos, RegistryBlocks.DIMENSIONAL_CONTROLLER.get());
+        var controller = helper.getBlockEntity(controllerPos, dimensionalflux.common.device.TileDimensionalController.class);
+        controller.setOwnerUUID(player.getUUID());
+        helper.assertTrue(controller.connect(network), "Controller did not link");
+        var lower = RegistryBlocks.TESLA_BROADCASTER.get().defaultBlockState();
+        helper.setBlock(teslaPos, lower);
+        helper.setBlock(teslaPos.above(), lower.setValue(
+                dimensionalflux.common.block.TeslaBroadcasterBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        var tesla = helper.getBlockEntity(teslaPos, dimensionalflux.common.device.TileTeslaBroadcaster.class);
+        tesla.setOwnerUUID(player.getUUID());
+        helper.assertTrue(tesla.connect(network), "Tesla did not link");
+
+        helper.runAfterDelay(12, () -> {
+            helper.assertTrue(!controller.hasDeviceActivity(31), "A merely linked device lit the panel");
+            machine(helper, source, 100_000, 0, 1_000);
+        });
+        helper.runAfterDelay(35, () -> {
+            helper.assertTrue(controller.hasDeviceActivity(dimensionalflux.common.connection.NetworkStatistics.EMITTER_ACTIVE),
+                    "Emitter stayed dark during transfer");
+            helper.assertTrue(controller.hasDeviceActivity(dimensionalflux.common.connection.NetworkStatistics.BATTERY_CHARGING),
+                    "Battery did not show green during charge");
+            emitter.disconnect();
+            machine(helper, sink, 0, 100, 0);
+            machine(helper, teslaSink, 0, 100, 0);
+        });
+        helper.runAfterDelay(75, () -> {
+            helper.assertTrue(controller.hasDeviceActivity(dimensionalflux.common.connection.NetworkStatistics.RECEIVER_ACTIVE),
+                    "Receiver stayed dark during delivery");
+            helper.assertTrue(controller.hasDeviceActivity(dimensionalflux.common.connection.NetworkStatistics.TESLA_ACTIVE),
+                    "Tesla stayed dark during delivery");
+            helper.assertTrue(controller.hasDeviceActivity(dimensionalflux.common.connection.NetworkStatistics.BATTERY_DISCHARGING),
+                    "Battery did not switch to red during discharge");
+            helper.assertTrue(!controller.hasDeviceActivity(dimensionalflux.common.connection.NetworkStatistics.BATTERY_CHARGING
+                    | dimensionalflux.common.connection.NetworkStatistics.EMITTER_ACTIVE), "Old activity remained lit");
+            helper.setBlock(sink, Blocks.STONE);
+            helper.setBlock(teslaSink, Blocks.AIR);
+        });
+        helper.runAfterDelay(110, () -> {
+            helper.assertTrue(!controller.hasDeviceActivity(31), "The panel did not return to idle");
+            releaseMachines(helper);
+            helper.succeed();
+        });
+    }
+
     private static void deviceShapes(GameTestHelper helper) {
         var empty = net.minecraft.world.level.EmptyBlockGetter.INSTANCE;
         for (var block : List.of(RegistryBlocks.DIMENSIONAL_EMITTER.get(), RegistryBlocks.DIMENSIONAL_RECEIVER.get())) {
@@ -2560,8 +2666,10 @@ final class DimensionalFluxGameTests {
         helper.assertTrue(shapeHas(north, 13, 8, 14) && !shapeHas(north, 8, 8, 2), "The Controller shape facing north is not open at the front");
         var east = controller.setValue(dimensionalflux.common.block.DimensionalControllerBlock.FACING, Direction.EAST).getShape(empty, BlockPos.ZERO);
         helper.assertTrue(shapeHas(east, 2, 8, 13) && !shapeHas(east, 14, 8, 8), "The Controller shape facing east is not turned");
-        // every model element is part of the shape: the thin status lights on top of the front frame
-        helper.assertTrue(shapeHas(north, 10, 15.1, 1.5), "The Controller shape misses the small parts of its model");
+        // The upper indicators are recessed into the front rail. The former light strip is gone.
+        helper.assertTrue(shapeHas(north, 3.75, 14.25, 0.3915) && !shapeHas(north, 3.75, 14.25, 0.30)
+                        && shapeHas(north, 4.25, 14.25, 0.30) && !shapeHas(north, 10, 15.1, 1.5),
+                "The Controller shape does not follow the recessed front rail");
         helper.assertTrue(!shapeHas(north, 1.5, 8, 8), "The Controller sides are not open");
 
         for (var block : List.of(RegistryBlocks.DIMENSIONAL_CONTROLLER.get(), RegistryBlocks.DIMENSIONAL_BATTERY.get(),
@@ -2855,7 +2963,9 @@ final class DimensionalFluxGameTests {
         helper.setBlock(new BlockPos(1, 2, 2), RegistryBlocks.CREATIVE_DIMENSIONAL_BATTERY.get());
         device(helper, new BlockPos(2, 2, 2), RegistryBlocks.DIMENSIONAL_EMITTER.get(), TileDimensionalEmitter.class, network, owner, 0, Long.MAX_VALUE / 4);
         var receiver = device(helper, new BlockPos(4, 2, 2), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), TileDimensionalReceiver.class, network, owner, 0, Long.MAX_VALUE / 4);
-        helper.setBlock(new BlockPos(4, 2, 4), mounted(RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST));
+        // Simulate a Receiver saved with its active model before the transfer timer was reset.
+        helper.setBlock(new BlockPos(4, 2, 4), mounted(RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST)
+                .setValue(dimensionalflux.common.block.DimensionalConnectorBlock.ACTIVE, true));
         var idle = helper.getBlockEntity(new BlockPos(4, 2, 4), TileDimensionalReceiver.class);
         helper.runAfterDelay(20, () -> {
             EMITTERS.remove(helper.absolutePos(new BlockPos(5, 2, 2)));
@@ -2865,6 +2975,12 @@ final class DimensionalFluxGameTests {
             helper.assertTrue(!idle.getBlockState().getValue(dimensionalflux.common.block.DimensionalConnectorBlock.ACTIVE),
                     "Unlinked Receiver block state is active");
             helper.assertTrue(!idle.isTransferring(), "Unlinked Receiver reports activity");
+            helper.setBlock(new BlockPos(5, 2, 2), Blocks.AIR);
+        });
+        helper.runAfterDelay(70, () -> {
+            helper.assertTrue(!receiver.isTransferring(), "Receiver still reports activity after its sink stopped");
+            helper.assertTrue(!receiver.getBlockState().getValue(dimensionalflux.common.block.DimensionalConnectorBlock.ACTIVE),
+                    "Receiver did not return to the idle model after transfer stopped");
             helper.succeed();
         });
     }

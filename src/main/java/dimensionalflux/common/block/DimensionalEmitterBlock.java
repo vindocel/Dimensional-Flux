@@ -44,7 +44,7 @@ public class DimensionalEmitterBlock extends DimensionalConnectorBlock {
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state,
                                                                   BlockEntityType<T> type) {
         if (type == RegistryBlockEntityTypes.DIMENSIONAL_EMITTER.get()) {
-            return TileDimensionalDevice.getTicker(level);
+            return level.isClientSide() ? TileDimensionalEmitter.animationTicker() : TileDimensionalDevice.getTicker(level);
         }
         return null;
     }

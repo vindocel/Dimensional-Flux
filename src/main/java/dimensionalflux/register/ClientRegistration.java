@@ -15,6 +15,7 @@ import dimensionalflux.client.DimensionalColorHandler;
 import dimensionalflux.client.gui.GuiDimensionalConfiguratorHome;
 import dimensionalflux.client.gui.GuiDimensionalDeviceHome;
 import dimensionalflux.client.render.DimensionalReceiverRenderer;
+import dimensionalflux.client.render.DimensionalEmitterRenderer;
 import dimensionalflux.common.connection.DimensionalMenu;
 import dimensionalflux.common.device.TileDimensionalDevice;
 
@@ -45,6 +46,8 @@ public class ClientRegistration {
 
     @SubscribeEvent
     public static void registerEntityRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(RegistryBlockEntityTypes.DIMENSIONAL_EMITTER.get(),
+                context -> new DimensionalEmitterRenderer());
         event.registerBlockEntityRenderer(RegistryBlockEntityTypes.DIMENSIONAL_RECEIVER.get(),
                 DimensionalReceiverRenderer.PROVIDER);
         event.registerBlockEntityRenderer(RegistryBlockEntityTypes.TESLA_BROADCASTER.get(),
@@ -84,6 +87,8 @@ public class ClientRegistration {
 
     @SubscribeEvent
     public static void registerStandaloneModels(net.neoforged.neoforge.client.event.ModelEvent.RegisterStandalone event) {
+        DimensionalEmitterRenderer.registerModels(event);
+        dimensionalflux.client.render.DimensionalControllerRenderer.registerIndicatorModels(event);
         event.register(DimensionalReceiverRenderer.HEAD,
                 net.neoforged.neoforge.client.model.standalone.SimpleUnbakedStandaloneModel.simpleModelWrapper(
                         DimensionalFlux.location("block/dimensional_receiver_head")));

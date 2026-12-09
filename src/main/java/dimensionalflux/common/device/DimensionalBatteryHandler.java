@@ -12,6 +12,7 @@ public class DimensionalBatteryHandler extends TransferHandler {
 
     private long mAdded;
     private long mRemoved;
+    private boolean mCharging;
 
     public DimensionalBatteryHandler() {
         super(DimensionalConfig.batteryTransfer);
@@ -26,12 +27,20 @@ public class DimensionalBatteryHandler extends TransferHandler {
         mChange = mAdded - mRemoved;
         mAdded = 0;
         mRemoved = 0;
+        mCharging = false;
     }
 
     @Override
     public void addToBuffer(long energy) {
         mBuffer += energy;
         mAdded += energy;
+        mCharging |= energy > 0;
+    }
+
+    /** The real transfer direction for this cycle, before its counters are cleared. */
+    public int transferDirection() {
+        if (mRemoved > 0) return -1;
+        return mCharging ? 1 : 0;
     }
 
     @Override

@@ -1,0 +1,35 @@
+{
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "dimensionalflux:block/dimensional_controller",
+    "3": "dimensionalflux:block/dimensional_controller_front_indicators"
+  },
+  "elements": [
+    {
+      "name": "front_activity_lit_1",
+      "from": [5.75, 1, 0.379],
+      "to": [6.25, 1.5, 0.38],
+      "light_emission": 15,
+      "shade": false,
+      "faces": {
+        "north": {
+          "uv": [4.0, 4.0, 8.0, 8.0],
+          "texture": "#3"
+        }
+      }
+    },
+    {
+      "name": "front_activity_lit_5",
+      "from": [9.75, 1, 0.379],
+      "to": [10.25, 1.5, 0.38],
+      "light_emission": 15,
+      "shade": false,
+      "faces": {
+        "north": {
+          "uv": [4.0, 4.0, 8.0, 8.0],
+          "texture": "#3"
+        }
+      }
+    }
+  ]
+}
