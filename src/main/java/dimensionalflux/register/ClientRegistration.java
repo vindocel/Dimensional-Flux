@@ -10,12 +10,14 @@ import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import dimensionalflux.DimensionalFlux;
 import dimensionalflux.client.DimensionalColorHandler;
 import dimensionalflux.client.gui.GuiDimensionalConfiguratorHome;
 import dimensionalflux.client.gui.GuiDimensionalDeviceHome;
 import dimensionalflux.client.render.DimensionalReceiverRenderer;
 import dimensionalflux.client.render.DimensionalEmitterRenderer;
+import dimensionalflux.client.render.DeviceBreakEffects;
 import dimensionalflux.common.connection.DimensionalMenu;
 import dimensionalflux.common.device.TileDimensionalDevice;
 
@@ -147,5 +149,15 @@ public class ClientRegistration {
                 RegistryBlocks.DIMENSIONAL_CONTROLLER.get(),
                 RegistryBlocks.DIMENSIONAL_BATTERY.get(),
                 RegistryBlocks.CREATIVE_DIMENSIONAL_BATTERY.get());
+    }
+
+    @SubscribeEvent
+    public static void registerBlockExtensions(RegisterClientExtensionsEvent event) {
+        event.registerBlock(DeviceBreakEffects.EMITTER, RegistryBlocks.DIMENSIONAL_EMITTER.get());
+        event.registerBlock(DeviceBreakEffects.RECEIVER, RegistryBlocks.DIMENSIONAL_RECEIVER.get());
+        event.registerBlock(DeviceBreakEffects.CONTROLLER, RegistryBlocks.DIMENSIONAL_CONTROLLER.get());
+        event.registerBlock(DeviceBreakEffects.BATTERY, RegistryBlocks.DIMENSIONAL_BATTERY.get(),
+                RegistryBlocks.CREATIVE_DIMENSIONAL_BATTERY.get());
+        event.registerBlock(DeviceBreakEffects.TESLA, RegistryBlocks.TESLA_BROADCASTER.get());
     }
 }
