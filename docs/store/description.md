@@ -2,7 +2,7 @@
 
 ### *Wireless Forge Energy across dimensions.*
 
-![Dimensional Flux — wireless Forge Energy across dimensions](https://cdn.modrinth.com/data/ufMZiRnE/images/f2f58fac7ec7b60e1a630612d2ca0a8808e64d16.png)
+![Dimensional Flux — wireless Forge Energy across dimensions](https://cdn.modrinth.com/data/ufMZiRnE/images/ee6c6ab2c7e8186e8eee8d03aa98563ba36de62b.png)
 
 **Dimensional Flux** sends Forge Energy (FE) **without a single cable**. Put an Emitter on a generator, a Receiver on a machine, link both to the same network and the energy arrives, in the same base or in another dimension.
 
@@ -41,13 +41,13 @@ Every network has a name, a color, its own members and full statistics. Around i
 | 🔁 **Backup network** | A backup network covers a Receiver's or Tesla Broadcaster's machine shortfall. |
 | 📖 **An animated guide** | A 3D book that opens in your hand. |
 
-![Wireless energy across dimensions](https://cdn.modrinth.com/data/ufMZiRnE/images/e59ba1fa64fe5d5df40d8e46f12476156bbcb29f.png)
+![Wireless energy across dimensions](https://cdn.modrinth.com/data/ufMZiRnE/images/a713c109d393b33fbb24a3ea83bfa3bc044262d3.png)
 
 ---
 
 ## 🔌 Dimensional Emitter
 
-![Dimensional Emitter](https://cdn.modrinth.com/data/ufMZiRnE/images/2f99bd5baf9e966f58ced88223bff918e8397489.png)
+![Dimensional Emitter](https://cdn.modrinth.com/data/ufMZiRnE/images/148c17602dcf9b6a554eba0942ddb899b88c8033.png)
 
 The way in. Mount it on any face of a generator or battery and it sends that energy into your network.
 
@@ -61,7 +61,7 @@ The way in. Mount it on any face of a generator or battery and it sends that ene
 
 ## 📡 Dimensional Receiver
 
-![Dimensional Receiver](https://cdn.modrinth.com/data/ufMZiRnE/images/16e7f6db8224dde0917ae8346d55373bbe933caa.png)
+![Dimensional Receiver](https://cdn.modrinth.com/data/ufMZiRnE/images/cb43ffe002d0e3105455caa52c01c53bc950ac80.png)
 
 The way out. Mount it on a machine and it hands over exactly what the machine asks for, from any dimension.
 
@@ -75,7 +75,7 @@ The way out. Mount it on a machine and it hands over exactly what the machine as
 
 ## 🔋 Dimensional Battery
 
-![Dimensional Battery](https://cdn.modrinth.com/data/ufMZiRnE/images/4901c95617a8af48f8d804f08f8c60449016d14d.png)
+![Dimensional Battery](https://cdn.modrinth.com/data/ufMZiRnE/images/69c93026c2530f8a63c028b3185584f92fcb8e45.png)
 
 Stores what the network does not use now and gives it back when it runs short, always after the machines.
 
@@ -87,7 +87,7 @@ Stores what the network does not use now and gives it back when it runs short, a
 
 ## 🧠 Dimensional Controller
 
-![Dimensional Controller](https://cdn.modrinth.com/data/ufMZiRnE/images/e81af5b0a4144af889b081c0d74af81ae5cd17bd.png)
+![Dimensional Controller](https://cdn.modrinth.com/data/ufMZiRnE/images/96772dd03d5801fe89094e952bb7793ff32a6fa1.png)
 
 The heart of a network: wireless charging across dimensions and the statistics of the whole network.
 
@@ -100,7 +100,7 @@ The heart of a network: wireless charging across dimensions and the statistics o
 
 ## 🌩️ Tesla Broadcaster
 
-![Tesla Broadcaster](https://cdn.modrinth.com/data/ufMZiRnE/images/a4010c86740dcae1eca48192d2878ae6c72c73f6.png)
+![Tesla Broadcaster](https://cdn.modrinth.com/data/ufMZiRnE/images/0c8433feac674ab8b6991d8f61d4475d475fdbde.png)
 
 Powers every machine inside its area, with no cables and no connectors.
 
@@ -116,7 +116,7 @@ Powers every machine inside its area, with no cables and no connectors.
 
 ## 🪄 Dimensional Configurator
 
-![Dimensional Configurator](https://cdn.modrinth.com/data/ufMZiRnE/images/1641f6fc4e95402873c3264401214cb6d445fb91.png)
+![Dimensional Configurator](https://cdn.modrinth.com/data/ufMZiRnE/images/27acd68961081a9b936969f0efb672f624ef348a.png)
 
 Copies the network and settings of one device and pastes them on another: perfect for a wall of Receivers.
 
@@ -129,7 +129,7 @@ Copies the network and settings of one device and pastes them on another: perfec
 
 ## 🎨 Your network, your color
 
-![Your network, your color](https://cdn.modrinth.com/data/ufMZiRnE/images/a1a3028cdec0bb64982a2f3e101e6d733308a2a8.png)
+![Your network, your color](https://cdn.modrinth.com/data/ufMZiRnE/images/bdfd613c851cee5bfd5ae9970d5cc74fdc218a33.png)
 
 Pick one of the sixteen dye colors or create your own. The devices, the screens, the particles and even the map follow it.
 
