@@ -128,7 +128,7 @@ A backup network always covers, in the same tick, whatever the primary network o
 
 ### Ore generation
 
-`enableOreGeneration = false` stops the custom shard ore feature in newly generated terrain. It does not erase existing ores, unregister items, change drops or recipes, or disable a separate custom mining-resource entry. Alternative acquisition is covered in [section 7](#7-recipes-and-alternative-shard-acquisition).
+The Dimensional Flux Shard, its two ores and their veins belong to Steelframe Lib, which Dimensional Flux requires; Dimensional Flux asks the library to generate them while this option is on. `enableOreGeneration = false` withdraws that request, so the ores stop generating in newly generated terrain unless another installed mod asks for them or the library's own `worldgen.dimensional_flux_shard` option is set to `ALWAYS` (`NEVER` stops them whatever the mods ask). It does not erase existing ores, unregister items, change drops or recipes, or disable a separate custom mining-resource entry. Alternative acquisition is covered in [section 7](#7-recipes-and-alternative-shard-acquisition).
 
 ### Complete server file example
 
@@ -258,14 +258,14 @@ DimensionalFluxEvents.config(event => {
 })
 
 ServerEvents.recipes(event => {
-  event.shapeless('dimensionalflux:dimensional_flux_shard',
+  event.shapeless('steelframe:dimensional_flux_shard',
     ['minecraft:amethyst_shard', 'minecraft:ender_pearl'])
     .id('kubejs:dimensional_flux_shard')
 
   event.remove({ id: 'dimensionalflux:dimensional_core' })
   event.shaped('dimensionalflux:dimensional_core', ['CAC', 'ESE', 'COC'], {
     C: 'minecraft:copper_block', A: 'minecraft:amethyst_block',
-    E: 'minecraft:ender_eye', S: 'dimensionalflux:dimensional_flux_shard',
+    E: 'minecraft:ender_eye', S: 'steelframe:dimensional_flux_shard',
     O: 'minecraft:obsidian'
   }).id('kubejs:dimensional_core')
 })
@@ -309,7 +309,7 @@ FluxPackTweaks/
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": ["minecraft:amethyst_shard", "minecraft:ender_pearl"],
-  "result": {"id": "dimensionalflux:dimensional_flux_shard", "count": 1}
+  "result": {"id": "steelframe:dimensional_flux_shard", "count": 1}
 }
 ```
 
@@ -317,16 +317,16 @@ This adds a recipe; it does not disable ores by itself. Disable `worldgen.enable
 
 ### Existing resource paths
 
-Paths below are beneath `data/dimensionalflux/`. Use the same namespace/path to replace a resource, or your own namespace for an additional resource. Pack priority decides which replacement of the same resource wins.
+Paths below are beneath `data/dimensionalflux/`, except the shard ore resources, which Steelframe Lib holds beneath `data/steelframe/`. Use the same namespace/path to replace a resource, or your own namespace for an additional resource. Pack priority decides which replacement of the same resource wins.
 
 | Resource | Path |
 | --- | --- |
 | Crafting recipes | `recipe/<recipe_id>.json` |
-| Shallow ore placement | `worldgen/placed_feature/dimensional_flux_shard_shallow.json` |
-| Deep ore placements | `worldgen/placed_feature/dimensional_flux_shard_deep.json`, `dimensional_flux_shard_deep_peak.json` |
-| Custom vein configuration | `worldgen/configured_feature/dimensional_flux_shard_vein.json` (Minecraft 26.3: `worldgen/feature/dimensional_flux_shard_vein.json`) |
-| Overworld insertion | `neoforge/biome_modifier/dimensional_flux_shard_ore.json` |
-| Ore drops | `loot_table/blocks/dimensional_flux_shard_ore.json`, `deepslate_dimensional_flux_shard_ore.json` |
+| Shallow ore placement (`data/steelframe/`) | `worldgen/placed_feature/dimensional_flux_shard_shallow.json` |
+| Deep ore placements (`data/steelframe/`) | `worldgen/placed_feature/dimensional_flux_shard_deep.json`, `dimensional_flux_shard_deep_peak.json` |
+| Custom vein configuration (`data/steelframe/`) | `worldgen/configured_feature/dimensional_flux_shard_vein.json` (Minecraft 26.3: `worldgen/feature/dimensional_flux_shard_vein.json`) |
+| Overworld insertion (`data/steelframe/`) | `neoforge/biome_modifier/dimensional_flux_shard_ore.json` |
+| Ore drops (`data/steelframe/`) | `loot_table/blocks/dimensional_flux_shard_ore.json`, `deepslate_dimensional_flux_shard_ore.json` |
 | Optional mining-resource definition | `dimensional_miner_resources/dimensional_flux_shard.json` |
 
 The shipped placements use one attempt at Y -16..16, three attempts at Y -64..0, and two additional attempts at Y -58..-50. Counts and height providers are data-driven. The custom feature still restricts stone hosts to Y -16..16, deepslate hosts to Y -64..0, and connected veins to 2–8 blocks. Moving a placement outside those hardcoded host ranges cannot make it place ore there. Its configured feature has an empty `config` object (on Minecraft 26.3 the feature file holds only its `type`); adding a `size` property does not expose a vein-size option. Loot tables follow the format of each Minecraft version: from 26.3 a table uses `condition` and `modifier` (with `type`) where 26.1.2 uses `conditions` and `functions` (with `function`).
@@ -337,7 +337,7 @@ The optional mining resource is loaded by Dimensional Flux Miner when installed.
 
 ### Tags
 
-The shard belongs to `c:gems` and `c:gems/dimensional_flux_shard`. Both ores belong to `c:ores` and `c:ores/dimensional_flux_shard`, plus their ground-type tags. Block and item tags are distinct; their data paths use `tags/block/` and `tags/item/` on this target.
+The shard (`steelframe:dimensional_flux_shard`) and its ores (`steelframe:dimensional_flux_shard_ore`, `steelframe:deepslate_dimensional_flux_shard_ore`; the former `dimensionalflux:` ids still lead to them) come from Steelframe Lib. The shard belongs to `c:gems` and `c:gems/dimensional_flux_shard`. Both ores belong to `c:ores` and `c:ores/dimensional_flux_shard`, plus their ground-type tags. Block and item tags are distinct; their data paths use `tags/block/` and `tags/item/` on this target.
 
 For example, add an item tag at `data/mypack/tags/item/no_wireless_charging.json`:
 

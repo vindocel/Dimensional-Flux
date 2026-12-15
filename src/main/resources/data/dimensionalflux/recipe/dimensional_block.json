@@ -9,7 +9,7 @@
   ],
   "key": {
     "c": "dimensionalflux:dimensional_core",
-    "f": "dimensionalflux:dimensional_flux_shard"
+    "f": "steelframe:dimensional_flux_shard"
   },
   "result": {
     "id": "dimensionalflux:dimensional_block",

@@ -20,10 +20,9 @@ public class RegistryBlocks {
     public static final Identifier CREATIVE_DIMENSIONAL_BATTERY_KEY = DimensionalFlux.location("creative_dimensional_battery");
     public static final DeferredBlock<CreativeDimensionalBatteryBlock> CREATIVE_DIMENSIONAL_BATTERY = holder(CREATIVE_DIMENSIONAL_BATTERY_KEY);
 
-    public static final Identifier FLUX_SHARD_ORE_KEY = DimensionalFlux.location("dimensional_flux_shard_ore");
-    public static final Identifier DEEPSLATE_FLUX_SHARD_ORE_KEY = DimensionalFlux.location("deepslate_dimensional_flux_shard_ore");
-    public static final DeferredBlock<dimensionalflux.common.block.FluxOreBlock> FLUX_SHARD_ORE = holder(FLUX_SHARD_ORE_KEY);
-    public static final DeferredBlock<dimensionalflux.common.block.FluxOreBlock> DEEPSLATE_FLUX_SHARD_ORE = holder(DEEPSLATE_FLUX_SHARD_ORE_KEY);
+    /** The Dimensional Flux Shard ores belong to Steelframe Lib; this mod asks it to generate them. */
+    public static final DeferredBlock<Block> FLUX_SHARD_ORE = steelframe.api.material.Materials.SHARD_ORE;
+    public static final DeferredBlock<Block> DEEPSLATE_FLUX_SHARD_ORE = steelframe.api.material.Materials.DEEPSLATE_SHARD_ORE;
 
     public static final Identifier TESLA_BROADCASTER_KEY = DimensionalFlux.location("tesla_broadcaster");
     public static final DeferredBlock<dimensionalflux.common.block.TeslaBroadcasterBlock> TESLA_BROADCASTER = holder(TESLA_BROADCASTER_KEY);
@@ -57,9 +56,6 @@ public class RegistryBlocks {
         helper.register(CREATIVE_DIMENSIONAL_BATTERY_KEY, new CreativeDimensionalBatteryBlock(properties(CREATIVE_DIMENSIONAL_BATTERY_KEY).noOcclusion().isRedstoneConductor(RegistryBlocks::fullBlockConductor)));
         helper.register(TESLA_BROADCASTER_KEY, new dimensionalflux.common.block.TeslaBroadcasterBlock(
                 properties(TESLA_BROADCASTER_KEY).strength(3f, 1000F).noOcclusion().lightLevel(s -> 7)));
-        helper.register(FLUX_SHARD_ORE_KEY, new dimensionalflux.common.block.FluxOreBlock(oreProperties(FLUX_SHARD_ORE_KEY, MapColor.STONE, 3.0F, SoundType.STONE)));
-        helper.register(DEEPSLATE_FLUX_SHARD_ORE_KEY,
-                new dimensionalflux.common.block.FluxOreBlock(oreProperties(DEEPSLATE_FLUX_SHARD_ORE_KEY, MapColor.DEEPSLATE, 4.5F, SoundType.DEEPSLATE)));
     }
 
     /** The Controller and the batteries conduct redstone as the full blocks they were before their shapes followed the model. */
@@ -71,14 +67,6 @@ public class RegistryBlocks {
     private static BlockBehaviour.Properties properties(Identifier id) {
         return BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))
                 .mapColor(MapColor.METAL).sound(SoundType.METAL).strength(1.0F, 1000F);
-    }
-
-    private static BlockBehaviour.Properties oreProperties(Identifier id, MapColor color, float hardness, SoundType sound) {
-        return BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))
-                .mapColor(color).strength(hardness, 3.0F).sound(sound).requiresCorrectToolForDrops()
-                // the crystals light up while the ore is touched, like redstone ore
-                .lightLevel(state -> state.getValue(dimensionalflux.common.block.FluxOreBlock.LIT) ? dimensionalflux.common.block.FluxOreBlock.LIGHT : 0)
-                .randomTicks();
     }
 
     private RegistryBlocks() {}

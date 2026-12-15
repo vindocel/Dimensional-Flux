@@ -3,7 +3,6 @@ package dimensionalflux.client;
 import com.mojang.serialization.MapCodec;
 import dimensionalflux.api.DimensionalConstants;
 import dimensionalflux.api.DimensionalDataComponents;
-import dimensionalflux.client.gui.basic.GuiDimensionalCore;
 import dimensionalflux.common.data.DimensionalDeviceConfigComponent;
 import dimensionalflux.common.device.TileDimensionalDevice;
 import net.minecraft.client.Minecraft;
@@ -169,8 +168,8 @@ public record DimensionalColorHandler() implements ItemTintSource {
         }
         // 3. Try grabbing color from the current screen
         Screen screen = ClientCompat.screen();
-        if (screen instanceof GuiDimensionalCore gui) {
-            return gui.getNetwork().getNetworkColor();
+        if (screen instanceof dimensionalflux.client.screen.DeviceScreen gui) {
+            return gui.network().getNetworkColor();
         }
         // 4. If all else fails, use the default color
         return DimensionalConstants.INVALID_NETWORK_COLOR;

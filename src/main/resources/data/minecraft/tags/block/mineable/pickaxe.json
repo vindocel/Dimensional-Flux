@@ -5,8 +5,6 @@
     "dimensionalflux:dimensional_receiver",
     "dimensionalflux:dimensional_controller",
     "dimensionalflux:dimensional_battery",
-    "dimensionalflux:dimensional_flux_shard_ore",
-    "dimensionalflux:deepslate_dimensional_flux_shard_ore",
     "dimensionalflux:tesla_broadcaster"
   ]
 }

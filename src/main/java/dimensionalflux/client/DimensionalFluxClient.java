@@ -17,6 +17,18 @@ public final class DimensionalFluxClient {
 
     public DimensionalFluxClient(ModContainer container) {
         container.registerExtensionPoint(IConfigScreenFactory.class,
-                (mod, parent) -> new DimensionalConfigScreen(parent));
+                (mod, parent) -> DimensionalConfigScreen.create(parent));
+        // the mod's own screen pictures come straight from its jar after every reload, like the library's icons
+        java.util.List<net.minecraft.resources.Identifier> own = new java.util.ArrayList<>(DimensionalConfigScreen.previewTextures());
+        own.add(DimensionalFlux.location("textures/gui/guide_icon.png"));
+        own.add(DimensionalFlux.location("textures/block/guide_book.png"));
+        for (String direction : java.util.List.of("forward", "backward")) {
+            for (String suffix : java.util.List.of("", "_highlighted")) {
+                own.add(DimensionalFlux.location("textures/gui/icons/guide/page_" + direction + suffix + ".png"));
+            }
+        }
+        steelframe.api.Steelframe.protectTextures(own.toArray(net.minecraft.resources.Identifier[]::new));
+        // the guide, built and drawn by the library
+        dimensionalflux.client.guide.DimensionalGuide.register();
     }
 }

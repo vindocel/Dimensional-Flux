@@ -9,12 +9,9 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
-import net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import dimensionalflux.DimensionalFlux;
 import dimensionalflux.client.DimensionalColorHandler;
-import dimensionalflux.client.gui.GuiDimensionalConfiguratorHome;
-import dimensionalflux.client.gui.GuiDimensionalDeviceHome;
 import dimensionalflux.client.render.DimensionalReceiverRenderer;
 import dimensionalflux.client.render.DimensionalEmitterRenderer;
 import dimensionalflux.client.render.DeviceBreakEffects;
@@ -39,10 +36,8 @@ public class ClientRegistration {
     @Nonnull
     private static MenuScreens.ScreenConstructor<DimensionalMenu, AbstractContainerScreen<DimensionalMenu>> getScreenFactory() {
         return (menu, inventory, title) -> {
-            if (menu.mProvider instanceof TileDimensionalDevice) {
-                return new GuiDimensionalDeviceHome(menu, inventory.player);
-            }
-            return new GuiDimensionalConfiguratorHome(menu, inventory.player);
+            // every device screen and the configurator's are built and drawn by Steelframe Lib
+            return new dimensionalflux.client.screen.DeviceScreen(menu, inventory, title);
         };
     }
 
@@ -107,37 +102,9 @@ public class ClientRegistration {
             event.register(key, net.neoforged.neoforge.client.model.standalone.SimpleUnbakedStandaloneModel
                     .simpleModelWrapper(dimensionalflux.client.render.FloatingCrystalRenderer.modelOf(key)));
         }
-        dimensionalflux.client.guide.GuideBookRenderer.registerModels(event);
         event.register(DimensionalReceiverRenderer.HEAD_IDLE,
                 net.neoforged.neoforge.client.model.standalone.SimpleUnbakedStandaloneModel.simpleModelWrapper(
                         DimensionalFlux.location("block/dimensional_receiver_head_idle")));
-    }
-
-    @SubscribeEvent
-    public static void registerSpecialModels(RegisterSpecialModelRendererEvent event) {
-        // the guide book in the hand, on the ground and in frames (the GUI shows its flat icon)
-        event.register(dimensionalflux.client.guide.GuideBookRenderer.ID, dimensionalflux.client.guide.GuideBookRenderer.Unbaked.MAP_CODEC);
-    }
-
-    /** The Steelframe screens draw through the mod's own pipelines; see {@link dimensionalflux.client.gui.SteelframePaint}. */
-    @SubscribeEvent
-    public static void registerPipelines(net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent event) {
-        dimensionalflux.client.gui.SteelframePaint.registerPipelines(event);
-    }
-
-    /** The Steelframe screen textures come straight from the mod's jar; see {@link dimensionalflux.client.gui.SteelframeTextures}. */
-    @SubscribeEvent
-    public static void registerReloadListeners(net.neoforged.neoforge.client.event.AddClientReloadListenersEvent event) {
-        dimensionalflux.client.gui.SteelframeTextures.register(event);
-    }
-
-    /** Using the guide opens the book in the hand and the guide screen; the guide reads the synced crafting recipes. */
-    @SubscribeEvent
-    public static void onClientSetup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
-        dimensionalflux.common.item.GuideBookItem.sOpenGuide = dimensionalflux.client.guide.GuideBookAnimation::requestOpen;
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(dimensionalflux.client.guide.GuideBookAnimation::onClientTick);
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RecipesReceivedEvent received) ->
-                dimensionalflux.client.guide.GuideRecipes.set(received.getRecipeMap()));
     }
 
     @SubscribeEvent

@@ -27,28 +27,28 @@ public record BalanceBadge(String text, int foreground, int background) {
         int textX = left - DfStyle.scrollingOffset(contentWidth, width);
         int clockX = textX + font.width(before);
         gr.enableScissor(x, y - 1, x + width, y + font.lineHeight + 1);
-        SteelframePaint.text(gr, font, before, textX, y, foreground, false);
+        DfStyle.paintText(gr, font, before, textX, y, foreground, false);
         drawClock(gr, clockX, y);
-        SteelframePaint.text(gr, font, after, clockX + 9, y, foreground, false);
+        DfStyle.paintText(gr, font, after, clockX + 9, y, foreground, false);
         gr.disableScissor();
     }
 
     private void drawClock(GuiGraphicsExtractor gr, int x, int y) {
         for (int row = 0; row < CLOCK.length; row++) {
             for (int column = 0; column < CLOCK[row].length(); column++) {
-                if (CLOCK[row].charAt(column) == '#') SteelframePaint.fill(gr, x + column, y + row, x + column + 1, y + row + 1, foreground);
+                if (CLOCK[row].charAt(column) == '#') DfStyle.fill(gr, x + column, y + row, x + column + 1, y + row + 1, foreground);
             }
         }
         long time = net.minecraft.util.Util.getMillis();
         int[] minute = HANDS[(int) (time / 250 % HANDS.length)];
         int[] hour = HANDS[(int) (time / 2000 % HANDS.length)];
-        SteelframePaint.fill(gr, x + 3, y + 3, x + 4, y + 4, foreground);
+        DfStyle.fill(gr, x + 3, y + 3, x + 4, y + 4, foreground);
         for (int step = 1; step <= 2; step++) {
             int px = x + 3 + Math.round(minute[0] * step / 2f), py = y + 3 + Math.round(minute[1] * step / 2f);
-            SteelframePaint.fill(gr, px, py, px + 1, py + 1, foreground);
+            DfStyle.fill(gr, px, py, px + 1, py + 1, foreground);
         }
         int hx = x + 3 + Integer.signum(hour[0]), hy = y + 3 + Integer.signum(hour[1]);
-        SteelframePaint.fill(gr, hx, hy, hx + 1, hy + 1, foreground);
+        DfStyle.fill(gr, hx, hy, hx + 1, hy + 1, foreground);
     }
 
     public static BalanceBadge of(NetworkStatistics stats) {

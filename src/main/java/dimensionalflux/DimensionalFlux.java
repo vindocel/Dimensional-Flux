@@ -30,6 +30,11 @@ public final class DimensionalFlux {
         // client-only setup (the config screen) lives in client.DimensionalFluxClient: this class loads on servers
         DataAttachments.REGISTER.register(bus);
         DimensionalDataComponents.REGISTRY.register(bus);
+        // Steelframe Lib draws the screens: the dark mode mods must leave them alone (they have their own dark look),
+        // and the shard ores, which the library holds, generate while this mod's ore option is on
+        steelframe.api.Steelframe.protectScreens(MODID + ".");
+        steelframe.api.material.Materials.requestGeneration(steelframe.api.material.Materials.DIMENSIONAL_FLUX_SHARD,
+                () -> DimensionalConfig.enableOreGeneration);
     }
 
     /** Whether Curios is present, so wireless charging can reach its slots. */

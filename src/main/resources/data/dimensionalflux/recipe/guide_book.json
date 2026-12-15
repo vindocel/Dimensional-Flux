@@ -3,7 +3,7 @@
   "category": "misc",
   "ingredients": [
     "minecraft:book",
-    "dimensionalflux:dimensional_flux_shard"
+    "steelframe:dimensional_flux_shard"
   ],
   "result": {
     "id": "dimensionalflux:guide_book",

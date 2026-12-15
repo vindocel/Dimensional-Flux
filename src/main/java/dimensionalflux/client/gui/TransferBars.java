@@ -36,7 +36,7 @@ public final class TransferBars {
             long[] data = incoming ? input : output;
             String value = dimensionalflux.common.util.EnergyFormat.rate(count == 0 ? 0 : data[count - 1]);
             int lx = x + 6 + lane * (legendWidth + 2);
-            SteelframePaint.fill(g, lx, y + 5, lx + 4, y + 9, color);
+            DfStyle.fill(g, lx, y + 5, lx + 4, y + 9, color);
             DfStyle.scrollingText(g, font, label + ": " + value, lx + 7, y + 3, legendWidth - 9, color);
         }
         String scaleKey = dual ? "gui.dimensionalflux.stat.scale" : "gui.dimensionalflux.stat.single_scale";
@@ -49,15 +49,15 @@ public final class TransferBars {
         for (int lane = 0; lane < lanes; lane++) {
             boolean incoming = lane == 0 && direction != Direction.OUTPUT;
             int baseline = top + (lane + 1) * laneHeight + lane * laneGap;
-            SteelframePaint.fill(g, left, baseline - laneHeight, left + plotWidth, baseline, 0x18000000);
-            SteelframePaint.fill(g, left, baseline, left + plotWidth, baseline + 1, DfStyle.screenLineColor());
+            DfStyle.fill(g, left, baseline - laneHeight, left + plotWidth, baseline, 0x18000000);
+            DfStyle.fill(g, left, baseline, left + plotWidth, baseline + 1, DfStyle.screenLineColor());
             long[] data = incoming ? input : output;
             for (int i = 0; i < count; i++) {
                 int slot = capacity - count + i;
                 int bx = left + slot * plotWidth / capacity;
                 int end = left + (slot + 1) * plotWidth / capacity;
                 int h = barHeight(data[i], maximum, laneHeight - 1);
-                if (h > 0) SteelframePaint.fill(g, bx, baseline - h, Math.max(bx + 1, end - 1), baseline, incoming ? INPUT : OUTPUT);
+                if (h > 0) DfStyle.fill(g, bx, baseline - h, Math.max(bx + 1, end - 1), baseline, incoming ? INPUT : OUTPUT);
             }
         }
         g.disableScissor();

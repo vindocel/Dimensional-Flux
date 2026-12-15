@@ -15,10 +15,10 @@ public class RegistryItems {
     private static final Identifier DIMENSIONAL_CONFIGURATOR_KEY = DimensionalFlux.location("dimensional_configurator");
     private static final Identifier GUIDE_BOOK_KEY = DimensionalFlux.location("guide_book");
 
-    private static final Identifier DIMENSIONAL_FLUX_SHARD_KEY = DimensionalFlux.location("dimensional_flux_shard");
-    public static final DeferredItem<Item> DIMENSIONAL_FLUX_SHARD = holder(DIMENSIONAL_FLUX_SHARD_KEY);
-    public static final DeferredItem<BlockItem> FLUX_SHARD_ORE = holder(RegistryBlocks.FLUX_SHARD_ORE_KEY);
-    public static final DeferredItem<BlockItem> DEEPSLATE_FLUX_SHARD_ORE = holder(RegistryBlocks.DEEPSLATE_FLUX_SHARD_ORE_KEY);
+    /** The Dimensional Flux Shard and its ores belong to Steelframe Lib. */
+    public static final DeferredItem<Item> DIMENSIONAL_FLUX_SHARD = steelframe.api.material.Materials.SHARD;
+    public static final DeferredItem<BlockItem> FLUX_SHARD_ORE = steelframe.api.material.Materials.SHARD_ORE_ITEM;
+    public static final DeferredItem<BlockItem> DEEPSLATE_FLUX_SHARD_ORE = steelframe.api.material.Materials.DEEPSLATE_SHARD_ORE_ITEM;
 
     public static final DeferredItem<DimensionalDeviceItem> TESLA_BROADCASTER = holder(RegistryBlocks.TESLA_BROADCASTER_KEY);
     public static final DeferredItem<BlockItem> CREATIVE_DIMENSIONAL_BATTERY = holder(RegistryBlocks.CREATIVE_DIMENSIONAL_BATTERY_KEY);
@@ -30,7 +30,8 @@ public class RegistryItems {
     public static final DeferredItem<DimensionalBatteryItem> DIMENSIONAL_BATTERY = holder(RegistryBlocks.DIMENSIONAL_BATTERY_KEY);
     public static final DeferredItem<Item> DIMENSIONAL_CORE = holder(DIMENSIONAL_CORE_KEY);
     public static final DeferredItem<ItemDimensionalConfigurator> DIMENSIONAL_CONFIGURATOR = holder(DIMENSIONAL_CONFIGURATOR_KEY);
-    public static final DeferredItem<GuideBookItem> GUIDE_BOOK = holder(GUIDE_BOOK_KEY);
+    /** The Dimensional Flux Guide, a Steelframe Lib guide book. */
+    public static final DeferredItem<steelframe.api.guide.GuideBookItem> GUIDE_BOOK = holder(GUIDE_BOOK_KEY);
 
     static <T extends Item> DeferredItem<T> holder(Identifier location) {
         return DeferredItem.createItem(location);
@@ -39,10 +40,6 @@ public class RegistryItems {
     static void register(RegisterEvent.RegisterHelper<Item> helper) {
         helper.register(RegistryBlocks.CREATIVE_DIMENSIONAL_BATTERY_KEY, new BlockItem(RegistryBlocks.CREATIVE_DIMENSIONAL_BATTERY.get(),
                 blockProperties(RegistryBlocks.CREATIVE_DIMENSIONAL_BATTERY_KEY)));
-        helper.register(DIMENSIONAL_FLUX_SHARD_KEY, new Item(new Item.Properties().setId(ResourceKey.create(Registries.ITEM, DIMENSIONAL_FLUX_SHARD_KEY))));
-        helper.register(RegistryBlocks.FLUX_SHARD_ORE_KEY, new BlockItem(RegistryBlocks.FLUX_SHARD_ORE.get(), plainBlockProperties(RegistryBlocks.FLUX_SHARD_ORE_KEY)));
-        helper.register(RegistryBlocks.DEEPSLATE_FLUX_SHARD_ORE_KEY,
-                new BlockItem(RegistryBlocks.DEEPSLATE_FLUX_SHARD_ORE.get(), plainBlockProperties(RegistryBlocks.DEEPSLATE_FLUX_SHARD_ORE_KEY)));
 
         helper.register(RegistryBlocks.TESLA_BROADCASTER_KEY, new DimensionalDeviceItem(RegistryBlocks.TESLA_BROADCASTER.get(), blockProperties(RegistryBlocks.TESLA_BROADCASTER_KEY)));
         helper.register(RegistryBlocks.DIMENSIONAL_BLOCK_KEY, new BlockItem(RegistryBlocks.DIMENSIONAL_BLOCK.get(), blockProperties(RegistryBlocks.DIMENSIONAL_BLOCK_KEY)));
@@ -54,8 +51,8 @@ public class RegistryItems {
         helper.register(DIMENSIONAL_CORE_KEY, new Item(properties(DIMENSIONAL_CORE_KEY)));
 
         helper.register(DIMENSIONAL_CONFIGURATOR_KEY, new ItemDimensionalConfigurator(properties(DIMENSIONAL_CONFIGURATOR_KEY).stacksTo(1)));
-        helper.register(GUIDE_BOOK_KEY, new GuideBookItem(new Item.Properties().setId(ResourceKey.create(Registries.ITEM, GUIDE_BOOK_KEY))
-                .stacksTo(1).rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+        helper.register(GUIDE_BOOK_KEY, new steelframe.api.guide.GuideBookItem(new Item.Properties().setId(ResourceKey.create(Registries.ITEM, GUIDE_BOOK_KEY))
+                .stacksTo(1).rarity(net.minecraft.world.item.Rarity.UNCOMMON), DimensionalFlux.location("guide")));
     }
 
     private static Item.Properties properties(Identifier id) {
@@ -64,10 +61,6 @@ public class RegistryItems {
 
     private static Item.Properties blockProperties(Identifier id) {
         return properties(id).useBlockDescriptionPrefix();
-    }
-
-    private static Item.Properties plainBlockProperties(Identifier id) {
-        return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id)).useBlockDescriptionPrefix();
     }
 
     private RegistryItems() {}

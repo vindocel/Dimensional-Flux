@@ -11,9 +11,7 @@ import net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import dimensionalflux.DimensionalFlux;
-import dimensionalflux.common.integration.DarkModeCompat;
 import dimensionalflux.common.level.DimensionalChunkLoading;
-import dimensionalflux.common.level.FluxShardVeinFeature;
 import dimensionalflux.network.DfPayloads;
 
 /**
@@ -35,13 +33,6 @@ public final class Registration {
         event.register(BuiltInRegistries.RECIPE_SERIALIZER.key(), RegistryRecipes::register);
         event.register(BuiltInRegistries.CREATIVE_MODE_TAB.key(), RegistryCreativeModeTabs::register);
         event.register(BuiltInRegistries.PARTICLE_TYPE.key(), RegistryParticles::register);
-        //? if >=26.3 {
-        /*event.register(BuiltInRegistries.FEATURE_TYPE.key(), helper -> helper.register(
-                DimensionalFlux.location("dimensional_flux_shard_vein"), FluxShardVeinFeature.CODEC));
-        *///?} else {
-        event.register(BuiltInRegistries.FEATURE.key(), helper -> helper.register(
-                DimensionalFlux.location("dimensional_flux_shard_vein"), new FluxShardVeinFeature()));
-        //?}
     }
 
     @SubscribeEvent
@@ -59,15 +50,11 @@ public final class Registration {
         event.register(DimensionalChunkLoading.CONTROLLER);
     }
 
-    /**
-     * Carry On must not move devices, which hold network links a moved block would lose; Dark Mode Everywhere must
-     * leave the screens alone, which have their own light and dark looks.
-     */
+    /** Carry On must not move devices, which hold network links a moved block would lose. */
     @SubscribeEvent
     public static void sendInterModMessages(InterModEnqueueEvent event) {
         if (ModList.get().isLoaded("carryon")) {
             InterModComms.sendTo("carryon", "blacklistBlock", () -> DimensionalFlux.MODID + ":*");
         }
-        DarkModeCompat.sendExceptions();
     }
 }

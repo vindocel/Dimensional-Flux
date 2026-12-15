@@ -43,7 +43,18 @@ repositories {
 // A target without a build of an integration leaves its property out, and its compat classes are not compiled.
 fun optionalVersion(name: String) = findProperty(name) as String?
 
+// Steelframe Lib: the screen style, its icons and the Dimensional Flux Shard material. A required dependency on both
+// sides, taken from Modrinth (project XFvjc8tt, versions named v<version>+<minecraft>). To test an unpublished build,
+// -Psteelframe_local=<folder> points at a folder holding its jars, named steelframe-<minecraft>-<version>.jar.
+val steelframeVersion = providers.gradleProperty("steelframe_version").get()
+val steelframeLocal = providers.gradleProperty("steelframe_local").orNull
+
 dependencies {
+    if (steelframeLocal != null) {
+        implementation(files("$steelframeLocal/steelframe-$minecraftVersion-$steelframeVersion.jar"))
+    } else {
+        implementation("maven.modrinth:XFvjc8tt:v$steelframeVersion+$minecraftVersion")
+    }
     val kubejs = optionalVersion("kubejs_version")
     val rhino = optionalVersion("rhino_version")
     if (kubejs != null && rhino != null) {
@@ -72,6 +83,7 @@ val gametest = sourceSets.create("gametest") {
     runtimeClasspath += sourceSets.main.get().output
 }
 configurations.named(gametest.compileOnlyConfigurationName) { extendsFrom(configurations.compileOnly.get()) }
+configurations.named(gametest.implementationConfigurationName) { extendsFrom(configurations.implementation.get()) }
 
 neoForge {
     version = neoVersion
@@ -130,14 +142,10 @@ tasks.processResources {
     }
     // World generation data moved in Minecraft 26.3: configured features (worldgen/configured_feature, with a
     // "config" object) became features (worldgen/feature). Both forms are kept and each version ships its own.
-    // Shaders: from 26.3 the game links vertex and fragment shaders separately, so its shaders declare their inputs
-    // and outputs by location; those versions use the shaders in shaders/core/separate.
     if (sc.current.parsed >= "26.3") {
         exclude("data/*/worldgen/configured_feature/**")
-        exclude("assets/*/shaders/core/steelframe_*")
     } else {
         exclude("data/*/worldgen/feature/**")
-        exclude("assets/*/shaders/core/separate/**")
     }
     val metadata = mapOf(
         "mod_id" to modId,
@@ -145,6 +153,7 @@ tasks.processResources {
         "guide_version" to providers.gradleProperty("guide_version").get(),
         "minecraft_version" to minecraftVersion,
         "neo_version" to neoVersion,
+        "steelframe_version" to steelframeVersion,
         // the mod list reads the banner and icon from bannerFile and iconFile from 26.3; earlier versions from logoFile
         "mod_images" to if (sc.current.parsed >= "26.3") "bannerFile=\"logo.png\"\niconFile=\"icon.png\"" else "logoFile=\"logo.png\""
     )

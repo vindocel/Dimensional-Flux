@@ -7,18 +7,18 @@
   ],
   "entries": [
     {
-      "resource": "dimensionalflux:dimensional_flux_shard_ore",
+      "resource": "steelframe:dimensional_flux_shard_ore",
       "dimension": "minecraft:overworld",
       "family": "c:dimensional_flux_shard",
       "weight": 0.03,
-      "crusher_output": "dimensionalflux:dimensional_flux_shard"
+      "crusher_output": "steelframe:dimensional_flux_shard"
     },
     {
-      "resource": "dimensionalflux:deepslate_dimensional_flux_shard_ore",
+      "resource": "steelframe:deepslate_dimensional_flux_shard_ore",
       "dimension": "minecraft:overworld",
       "family": "c:dimensional_flux_shard",
       "weight": 0.03,
-      "crusher_output": "dimensionalflux:dimensional_flux_shard"
+      "crusher_output": "steelframe:dimensional_flux_shard"
     }
   ]
 }

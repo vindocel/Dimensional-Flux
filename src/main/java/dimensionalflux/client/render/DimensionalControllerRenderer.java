@@ -112,7 +112,7 @@ public class DimensionalControllerRenderer extends FloatingCrystalRenderer<TileD
             double ticks = elapsed % 20 + partialTick;
             double clock = device.hasFastIndicators() ? ticks * 2 : ticks;
             controller.lights |= FRONT_PHASES[(int) (clock / 5) % FRONT_PHASES.length];
-            controller.lights |= ((int) (clock / 10) % 2 == 0 ? Light.REAR_GREEN : Light.REAR_BLUE).bit();
+            controller.lights |= Light.REAR_GREEN.bit() | Light.REAR_BLUE.bit();
         }
     }
 

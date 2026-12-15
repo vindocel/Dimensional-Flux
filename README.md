@@ -198,7 +198,7 @@ Device statistics show their own transfers; the Controller and the Configurator 
 
 ## 🔌 Compatibility
 
-The mod needs no other content mod. These integrations switch on when the mods are installed:
+The mod requires **Steelframe Lib**, the library that draws its screens and holds the Dimensional Flux Shard and its ores. It needs no other content mod. These integrations switch on when the mods are installed:
 
 | Integration | Support |
 |---|---|

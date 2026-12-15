@@ -11,9 +11,7 @@ import net.neoforged.neoforge.client.event.RenderTooltipEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import dimensionalflux.DimensionalFlux;
 import dimensionalflux.client.ClientCache;
-import dimensionalflux.client.gui.basic.GuiPopupHost;
 import dimensionalflux.client.render.BlockHighlighter;
-import dimensionalflux.common.integration.DarkModeCompat;
 
 /** Game events on the client. */
 @EventBusSubscriber(value = Dist.CLIENT, modid = DimensionalFlux.MODID)
@@ -30,15 +28,24 @@ public final class ClientEventHandler {
         BlockHighlighter.clear();
     }
 
-    /** The dark mode mods do not recolor the Dimensional Flux screens; see {@link DarkModeCompat}. */
+    /** Steelframe controls look pressed while the left mouse button holds them down. */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void beforeScreen(ScreenEvent.Render.Pre event) {
-        DarkModeCompat.beforeScreen(event.getScreen());
+    public static void onMousePressed(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (event.getButton() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
+            dimensionalflux.client.gui.DfStyle.mousePressed(event.getMouseX(), event.getMouseY());
+        }
     }
 
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void afterScreen(ScreenEvent.Render.Post event) {
-        DarkModeCompat.afterScreen();
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onMouseReleased(ScreenEvent.MouseButtonReleased.Pre event) {
+        if (event.getButton() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
+            dimensionalflux.client.gui.DfStyle.mouseReleased();
+        }
+    }
+
+    @SubscribeEvent
+    public static void onScreenClosing(ScreenEvent.Closing event) {
+        dimensionalflux.client.gui.DfStyle.mouseReleased();
     }
 
     /**
@@ -57,11 +64,4 @@ public final class ClientEventHandler {
                 dimensionalflux.network.c2s.ConfiguratorModeRequest.INSTANCE);
     }
 
-    /** A tooltip over a window of a device screen stays beside that window. */
-    @SubscribeEvent
-    public static void onTooltip(RenderTooltipEvent.Pre event) {
-        if (ClientCompat.screen() instanceof GuiPopupHost host) {
-            host.positionWindowTooltip(event);
-        }
-    }
 }

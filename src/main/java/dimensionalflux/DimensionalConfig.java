@@ -184,6 +184,16 @@ public final class DimensionalConfig {
         return spec.isLoaded() ? option.get() : option.getDefault();
     }
 
+    /** The client spec, for the configuration screen. */
+    public static ModConfigSpec clientSpec() {
+        return CLIENT_SPEC;
+    }
+
+    /** The server spec, for the configuration screen. */
+    public static ModConfigSpec serverSpec() {
+        return SERVER_SPEC;
+    }
+
     public static Map<String, ModConfigSpec.ConfigValue<?>> serverOptions() {
         return SERVER_OPTIONS;
     }

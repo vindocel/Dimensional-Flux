@@ -16,8 +16,8 @@ import snownee.jade.api.ui.ResizeableElement;
  * a metal frame, laid on its side so it fills from the left. Text longer than the bar slides from side to side.
  */
 final class EnergyBarElement extends ResizeableElement {
-    private static final Identifier FRAME = DimensionalFlux.location("textures/hud/energy/energy_empty.png");
-    private static final Identifier FILL = DimensionalFlux.location("textures/hud/energy/energy_shimmer_sheet.png");
+    private static final Identifier FRAME = steelframe.api.Steelframe.id("textures/gui/gauge/energy_empty.png");
+    private static final Identifier FILL = steelframe.api.Steelframe.id("textures/gui/gauge/energy_shimmer_sheet.png");
     private static final int FRAME_LENGTH = 72;
     private static final int BORDER = 3;
     private static final int FILL_LENGTH = 66;

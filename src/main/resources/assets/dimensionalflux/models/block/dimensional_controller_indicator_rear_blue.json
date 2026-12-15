@@ -2,7 +2,7 @@
   "ambientocclusion": false,
   "textures": {
     "particle": "dimensionalflux:block/dimensional_controller",
-    "2": "dimensionalflux:block/dimensional_controller_base_indicators"
+    "4": "dimensionalflux:block/dimensional_controller_rear_indicators_animated"
   },
   "elements": [
     {
@@ -13,8 +13,8 @@
       "shade": false,
       "faces": {
         "south": {
-          "uv": [2.0, 4.0, 4.0, 8.0],
-          "texture": "#2"
+          "uv": [8.0, 0.0, 16.0, 16.0],
+          "texture": "#4"
         }
       }
     }

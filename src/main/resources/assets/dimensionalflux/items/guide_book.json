@@ -15,7 +15,8 @@
       "type": "minecraft:special",
       "base": "dimensionalflux:item/guide_book",
       "model": {
-        "type": "dimensionalflux:guide_book"
+        "type": "steelframe:guide_book",
+        "model": "dimensionalflux:item/guide_book"
       }
     }
   }

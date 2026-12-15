@@ -47,12 +47,6 @@ public final class EventHandler {
         }
     }
 
-    /** Clients get the crafting recipes too: the guide shows them. */
-    @SubscribeEvent
-    public static void onDatapackSync(net.neoforged.neoforge.event.OnDatapackSyncEvent event) {
-        event.sendRecipes(net.minecraft.world.item.crafting.RecipeType.CRAFTING);
-    }
-
     /** Drops the loaded networks, so the next single-player world loads its own. */
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {

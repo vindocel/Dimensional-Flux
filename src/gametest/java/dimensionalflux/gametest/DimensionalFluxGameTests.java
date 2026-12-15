@@ -267,12 +267,9 @@ final class DimensionalFluxGameTests {
                     "Block tag blacklist did not block the furnace capability");
             receiver.onCycleStart();
             helper.assertTrue(receiver.getRequest() == 0, "A cached receiver ignored the updated blacklist");
-            //? if >=26.3 {
-            /*helper.assertTrue(!dimensionalflux.common.level.FluxShardVeinFeature.INSTANCE.place(null, null, null, null),
-                    "Disabled worldgen accessed the world");
-            *///?} else {
-            helper.assertTrue(!new dimensionalflux.common.level.FluxShardVeinFeature().place(null), "Disabled worldgen accessed the world");
-            //?}
+            // the shard ores belong to Steelframe Lib: with the option off this mod no longer asks for them
+            helper.assertTrue(!steelframe.api.material.Materials.generates(steelframe.api.material.Materials.DIMENSIONAL_FLUX_SHARD),
+                    "Disabled worldgen still asked the library for shard ores");
             var active = dimensionalflux.DimensionalConfig.overrides();
             for (var bad : List.of(Map.of("energy.batteryCapacity", "9223372036854775808"),
                     Map.of("energy.batteryCapacity", "1.5"), Map.of("worldgen.enableOreGeneration", "false"), Map.of("unknown.option", 1))) {
@@ -2257,9 +2254,12 @@ final class DimensionalFluxGameTests {
         }
         var placed = level.registryAccess().lookupOrThrow(Registries.PLACED_FEATURE);
         for (String id : List.of("dimensional_flux_shard_shallow", "dimensional_flux_shard_deep", "dimensional_flux_shard_deep_peak")) {
-            helper.assertTrue(placed.get(ResourceKey.create(Registries.PLACED_FEATURE, DimensionalFlux.location(id))).isPresent(),
+            helper.assertTrue(placed.get(ResourceKey.create(Registries.PLACED_FEATURE, steelframe.api.Steelframe.id(id))).isPresent(),
                     "Placed feature missing: " + id);
         }
+        // the ores are the library's; this mod asks it to generate them while its own ore option is on
+        helper.assertTrue(steelframe.api.material.Materials.requested(steelframe.api.material.Materials.DIMENSIONAL_FLUX_SHARD)
+                == dimensionalflux.DimensionalConfig.enableOreGeneration, "The shard ore request does not follow the ore option");
         helper.assertTrue(dimensionalflux.register.RegistryItems.DIMENSIONAL_FLUX_SHARD.get() != null, "Shard item missing");
         helper.succeed();
     }
@@ -2466,7 +2466,7 @@ final class DimensionalFluxGameTests {
         var placed = level.registryAccess().lookupOrThrow(Registries.PLACED_FEATURE);
         var biomes = level.registryAccess().lookupOrThrow(Registries.BIOME);
         for (String id : List.of("dimensional_flux_shard_shallow", "dimensional_flux_shard_deep", "dimensional_flux_shard_deep_peak")) {
-            var feature = placed.getOrThrow(ResourceKey.create(Registries.PLACED_FEATURE, DimensionalFlux.location(id)));
+            var feature = placed.getOrThrow(ResourceKey.create(Registries.PLACED_FEATURE, steelframe.api.Steelframe.id(id)));
             for (var biomeKey : List.of(net.minecraft.world.level.biome.Biomes.PLAINS, net.minecraft.world.level.biome.Biomes.DESERT,
                     net.minecraft.world.level.biome.Biomes.DEEP_DARK)) {
                 var biome = biomes.getOrThrow(biomeKey);
@@ -2476,10 +2476,10 @@ final class DimensionalFluxGameTests {
         }
         //? if >=26.3 {
         /*var vein = level.registryAccess().lookupOrThrow(Registries.FEATURE)
-                .getOrThrow(ResourceKey.create(Registries.FEATURE, DimensionalFlux.location("dimensional_flux_shard_vein")));
+                .getOrThrow(ResourceKey.create(Registries.FEATURE, steelframe.api.Steelframe.id("dimensional_flux_shard_vein")));
         *///?} else {
         var vein = level.registryAccess().lookupOrThrow(Registries.CONFIGURED_FEATURE)
-                .getOrThrow(ResourceKey.create(Registries.CONFIGURED_FEATURE, DimensionalFlux.location("dimensional_flux_shard_vein")));
+                .getOrThrow(ResourceKey.create(Registries.CONFIGURED_FEATURE, steelframe.api.Steelframe.id("dimensional_flux_shard_vein")));
         //?}
         int[] counts = new int[2];
         var hosts = new net.minecraft.world.level.block.Block[]{Blocks.STONE, Blocks.DEEPSLATE};
@@ -2503,7 +2503,7 @@ final class DimensionalFluxGameTests {
         helper.assertTrue(RegistryBlocks.FLUX_SHARD_ORE.get().defaultBlockState().is(ores)
                 && RegistryBlocks.DEEPSLATE_FLUX_SHARD_ORE.get().defaultBlockState().is(ores), "The ores are not in #c:ores/dimensional_flux_shard");
         // like redstone ore: dark until touched, lit (light 9) after a use, dark again at a random tick
-        var lit = dimensionalflux.common.block.FluxOreBlock.LIT;
+        var lit = net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT;
         for (var ore : List.of(RegistryBlocks.FLUX_SHARD_ORE.get(), RegistryBlocks.DEEPSLATE_FLUX_SHARD_ORE.get())) {
             helper.assertTrue(ore.defaultBlockState().getLightEmission() == 0, "A resting ore gives off light");
             helper.assertTrue(ore.defaultBlockState().setValue(lit, true).getLightEmission() == 9, "A lit ore does not give off light 9");

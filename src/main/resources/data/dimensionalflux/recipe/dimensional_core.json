@@ -11,7 +11,7 @@
     "c": "minecraft:copper_block",
     "o": "minecraft:obsidian",
     "e": "minecraft:ender_eye",
-    "f": "dimensionalflux:dimensional_flux_shard"
+    "f": "steelframe:dimensional_flux_shard"
   },
   "result": {
     "id": "dimensionalflux:dimensional_core",
