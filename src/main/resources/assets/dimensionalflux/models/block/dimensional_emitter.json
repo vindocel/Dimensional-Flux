@@ -2737,6 +2737,8 @@
     11.02,
     10.4375
    ],
+   "light_emission": 15,
+   "shade": false,
    "faces": {
     "up": {
      "uv": [
@@ -2761,6 +2763,8 @@
     11.02,
     10.4375
    ],
+   "light_emission": 15,
+   "shade": false,
    "faces": {
     "up": {
      "uv": [

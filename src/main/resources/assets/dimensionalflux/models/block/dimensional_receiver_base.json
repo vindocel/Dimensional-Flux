@@ -570,6 +570,8 @@
       "name": "active_indicator_green",
       "from": [7, 11.91, 13.5],
       "to": [7.5, 11.92, 14.5],
+      "light_emission": 15,
+      "shade": false,
       "faces": {
         "up": {
           "uv": [0.0, 0.0, 8.0, 16.0],
@@ -581,6 +583,8 @@
       "name": "active_indicator_blue",
       "from": [8.5, 11.91, 13.5],
       "to": [9, 11.92, 14.5],
+      "light_emission": 15,
+      "shade": false,
       "faces": {
         "up": {
           "uv": [8.0, 0.0, 16.0, 16.0],
