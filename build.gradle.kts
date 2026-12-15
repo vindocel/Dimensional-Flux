@@ -24,6 +24,17 @@ repositories {
         forRepository { maven("https://api.modrinth.com/maven") }
         filter { includeGroup("maven.modrinth") }
     }
+    // Steelframe Lib: the jars its release workflow attaches to each GitHub release (v<version>/steelframe-<mc>-<version>.jar)
+    exclusiveContent {
+        forRepository {
+            ivy("https://github.com/vindocel/Steelframe/releases/download") {
+                name = "Steelframe GitHub releases"
+                patternLayout { artifact("v[revision]/[module]-[revision].[ext]") }
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeGroup("steelframe.github") }
+    }
     // optional REI integration (compile-only API; nothing is bundled)
     exclusiveContent {
         forRepository { maven("https://maven.shedaniel.me/") }
@@ -44,8 +55,9 @@ repositories {
 fun optionalVersion(name: String) = findProperty(name) as String?
 
 // Steelframe Lib: the screen style, its icons and the Dimensional Flux Shard material. A required dependency on both
-// sides, taken from Modrinth (project XFvjc8tt, versions named v<version>+<minecraft>). To test an unpublished build,
-// -Psteelframe_local=<folder> points at a folder holding its jars, named steelframe-<minecraft>-<version>.jar.
+// sides, built against the jar on the library's GitHub release (available before any store review). To test an
+// unreleased build, -Psteelframe_local=<folder> points at a folder holding its jars, named
+// steelframe-<minecraft>-<version>.jar.
 val steelframeVersion = providers.gradleProperty("steelframe_version").get()
 val steelframeLocal = providers.gradleProperty("steelframe_local").orNull
 
@@ -53,7 +65,7 @@ dependencies {
     if (steelframeLocal != null) {
         implementation(files("$steelframeLocal/steelframe-$minecraftVersion-$steelframeVersion.jar"))
     } else {
-        implementation("maven.modrinth:XFvjc8tt:v$steelframeVersion+$minecraftVersion")
+        implementation("steelframe.github:steelframe-$minecraftVersion:$steelframeVersion")
     }
     val kubejs = optionalVersion("kubejs_version")
     val rhino = optionalVersion("rhino_version")
