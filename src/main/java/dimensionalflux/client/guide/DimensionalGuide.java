@@ -64,7 +64,7 @@ public final class DimensionalGuide {
         Guide.Builder guide = Guide.builder(ID)
                 .palette(GuidePalette.STEEL)
                 .icon(DimensionalFlux.location("textures/gui/guide_icon.png"), 64)
-                .book(DimensionalFlux.location("textures/block/guide_book.png"), DimensionalFlux.location("item/guide_book"))
+                .book(DimensionalFlux.location("textures/block/guide_book.png"))
                 .pageArrows(new Guide.PageArrows(arrow("page_forward"), arrow("page_forward_highlighted"),
                         arrow("page_backward"), arrow("page_backward_highlighted")));
         chapter(guide, "start", RegistryItems.GUIDE_BOOK, c -> c
