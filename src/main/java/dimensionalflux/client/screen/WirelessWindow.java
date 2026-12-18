@@ -38,7 +38,7 @@ final class WirelessWindow {
     private final DeviceScreen screen;
     private int mode;
     private long draftLimit = Long.MAX_VALUE;
-    private boolean unlimited, dirty, loading;
+    private boolean unlimited, dirty;
     private final Bind<String> limitText = Bind.holder("");
     private int pendingTicks, modeNetworkID;
     private @Nullable Object teamScope;
@@ -103,14 +103,12 @@ final class WirelessWindow {
     }
 
     private void loadSaved() {
-        loading = true;
         modeNetworkID = network().getNetworkID();
         teamScope = currentTeamScope();
         mode = savedMode();
         draftLimit = savedLimit();
         unlimited = draftLimit == Long.MAX_VALUE;
         limitText.set(unlimited ? "" : Long.toString(draftLimit));
-        loading = false;
     }
 
     private long limitValue() {
@@ -196,16 +194,15 @@ final class WirelessWindow {
         panel.add(new SlotGroup(WirelessType.OFF_HAND).size(16, 16), 96, 69 + share);
         panel.add(new SlotGroup(WirelessType.HOT_BAR).size(112, 16), 30, 87 + share);
         panel.reuse("limit", () -> Field.text(Bind.of(limitText::get, text -> {
+                    // only the player's edits reach this binding: the field never echoes values loaded from the server
                     limitText.set(text);
-                    if (!loading) dirty = true;
+                    dirty = true;
                 })).digits().maxLength(19).label(Component.literal("FE/t: "))
                 .placeholder(DimensionalTranslate.UNLIMITED.getComponent())
                 .disabledWhen(() -> unlimited || !canEdit(), DimensionalTranslate.UNLIMITED.getComponent()).size(128, 16), 12, 125 + share);
         panel.add(Button.icon(DfStyle.Icon.INFINITY.icon, () -> {
                     unlimited = !unlimited;
-                    loading = true;
                     limitText.set(unlimited ? "" : "2000");
-                    loading = false;
                     dirty = true;
                 }).activeWhen(() -> unlimited)
                 .tooltip(() -> List.of(Component.translatable(unlimited ? "gui.dimensionalflux.wireless.set_limited"

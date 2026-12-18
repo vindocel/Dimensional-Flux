@@ -110,10 +110,9 @@ final class TeslaAreaWindow {
         return columnX(row) + TRACK_X;
     }
 
-    private int knobX(int row) {
+    private float fraction(int row) {
         int lo = min(row), hi = max(row);
-        float f = hi == lo ? 0.5f : (values[row] - lo) / (float) (hi - lo);
-        return trackX(row) + 4 + Math.round(f * (TRACK_W - 8));
+        return hi == lo ? 0.5f : (values[row] - lo) / (float) (hi - lo);
     }
 
     private int areaMin(int axis) {
@@ -181,9 +180,8 @@ final class TeslaAreaWindow {
             for (int row = 0; row < 4; row++) {
                 int y = rowY(row);
                 c.scrollingPanelText(sliderLabel(row), columnX(row) + 2, y, TRACK_X - 6, DfStyle.TEXT);
-                int kx = knobX(row);
-                DfStyle.sliderTrack(g, trackX(row), y + 1, TRACK_W, kx);
-                DfStyle.sliderKnob(g, kx, y - 2, 12, dragging == row || rowAt(frame.mouseX(), frame.mouseY(), false) == row);
+                DfStyle.slider(g, trackX(row), y - 2, TRACK_W, fraction(row),
+                        dragging == row || rowAt(frame.mouseX(), frame.mouseY(), false) == row, dragging == row);
             }
         }).onPress((event, doubleClick) -> {
             int row = rowAt(event.x(), event.y(), false);

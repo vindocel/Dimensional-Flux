@@ -55,8 +55,6 @@ public final class DfStyle {
     public static final int SCREEN_LABEL = 0xFF5E9CA8;
 
     private static final Style STYLE = Styles.STEELFRAME;
-    private static final int TOGGLE_OUTLINE = 0xFF303B42, TOGGLE_TRACK = 0xFF29363D;
-    private static final int KNOB_EDGE = 0xFF3E4A50, KNOB_SHINE = 0xFFD3DDE0, KNOB_TOP = 0xFFF2F5F4, KNOB_FILL = 0xFFB2BFC5;
 
     private DfStyle() {
     }
@@ -418,28 +416,12 @@ public final class DfStyle {
                 state(g, x, y, cellsWidth(accent.length), SWITCH_HEIGHT, hovered, false, disabled));
     }
 
-    /** Knob of a slider, 8 px wide and {@code height} tall, centered on {@code centerX}. */
-    public static void sliderKnob(GuiGraphicsExtractor g, int centerX, int y, int height, boolean hovered) {
-        Canvas c = canvas(g);
-        int x = centerX - 4;
-        c.fillChrome(x - 1, y - 1, x + 9, y + height + 1, hovered ? c.accentAt(x).hover() : TOGGLE_OUTLINE);
-        c.fillChrome(x, y, x + 8, y + height, KNOB_FILL);
-        c.fillChrome(x + 1, y, x + 7, y + 1, KNOB_TOP);
-        c.fillChrome(x + 1, y + 1, x + 2, y + height - 2, KNOB_SHINE);
-        c.fillChrome(x, y, x + 1, y + height, KNOB_EDGE);
-        c.fillChrome(x, y + height - 1, x + 8, y + height, KNOB_EDGE);
-    }
-
-    /** Track of a slider: a dark sunken groove with a lit part up to {@code fillTo}. */
-    public static void sliderTrack(GuiGraphicsExtractor g, int x, int y, int width, int fillTo) {
-        Canvas c = canvas(g);
-        c.fillChrome(x, y, x + width, y + 6, TOGGLE_OUTLINE);
-        c.fillChrome(x + 1, y + 1, x + width - 1, y + 5, TOGGLE_TRACK);
-        if (fillTo > x + 1) {
-            Accent accent = c.accentAt(x);
-            c.fillChrome(x + 1, y + 1, Math.min(fillTo, x + width - 1), y + 5, accent.fill());
-            c.fillChrome(x + 1, y + 1, Math.min(fillTo, x + width - 1), y + 2, accent.litTop());
-        }
+    /**
+     * A slider of the library: a dark groove lit in the accent up to {@code fraction} (0..1) and its knob, which is lit
+     * while {@code hovered} and one pixel lower while {@code pressed}; the knob is 12 px tall from {@code y}.
+     */
+    public static void slider(GuiGraphicsExtractor g, int x, int y, int width, double fraction, boolean hovered, boolean pressed) {
+        STYLE.slider(canvas(g), x, y, width, fraction, new WidgetState(hovered, pressed, false, false, false));
     }
 
     /** Sunken dark field for text input, with light edges at the bottom and right like a Vanilla text box. */
