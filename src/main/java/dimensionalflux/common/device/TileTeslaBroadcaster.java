@@ -155,7 +155,7 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
         }
         MachineSettings old = getMachineSettings(machine);
         int priority = tag.contains(dimensionalflux.api.DimensionalConstants.PRIORITY)
-                ? Mth.clamp(tag.getIntOr(dimensionalflux.api.DimensionalConstants.PRIORITY, 0),
+                ? Math.clamp(tag.getIntOr(dimensionalflux.api.DimensionalConstants.PRIORITY, 0),
                 dimensionalflux.common.connection.TransferHandler.PRI_USER_MIN,
                 dimensionalflux.common.connection.TransferHandler.PRI_USER_MAX) : old.priority();
         long limit = tag.contains(dimensionalflux.api.DimensionalConstants.LIMIT)
@@ -253,7 +253,7 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
     }
 
     public static int clampOffset(int size, int offset) {
-        return Mth.clamp(offset, minOffset(size), maxOffset(size));
+        return Math.clamp(offset, minOffset(size), maxOffset(size));
     }
 
     /** Lowest corner of the area along one axis, in world coordinates. */
@@ -277,7 +277,7 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
     }
 
     public static int clampArea(int size) {
-        return Mth.clamp(size, MIN_AREA, maxArea());
+        return Math.clamp(size, MIN_AREA, maxArea());
     }
 
     @Override

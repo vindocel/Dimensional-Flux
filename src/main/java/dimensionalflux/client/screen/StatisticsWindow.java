@@ -112,8 +112,8 @@ final class StatisticsWindow {
             int room = panelHeight() - (chartY() + 4) - MACHINE_GAP - MACHINE_HEADER - MACHINE_ROW - MACHINE_BOTTOM;
             return room < CHART_MIN ? 0 : Math.min(CHART_H, room);
         }
-        if (device() != null) return Mth.clamp(available - CHART_Y - 4 - 4, CHART_MIN, CHART_H);
-        return Mth.clamp(available - CHART_Y_NETWORK - 4 - SWITCH_H - 8, CHART_MIN, CHART_H_NETWORK);
+        if (device() != null) return Math.clamp(available - CHART_Y - 4 - 4, CHART_MIN, CHART_H);
+        return Math.clamp(available - CHART_Y_NETWORK - 4 - SWITCH_H - 8, CHART_MIN, CHART_H_NETWORK);
     }
 
     // ---- layout ----
@@ -310,7 +310,7 @@ final class StatisticsWindow {
         var g = c.graphics();
         var font = c.font();
         int x = area.x(), y = area.y(), w = CONTENT_W, visible = visibleMachines(area.height());
-        machineScroll = Mth.clamp(machineScroll, 0, Math.max(0, list.size() - visible));
+        machineScroll = Math.clamp(machineScroll, 0, Math.max(0, list.size() - visible));
         DfStyle.statHeading(g, font, Component.translatable("gui.dimensionalflux.stat.machine_consumption", list.size()).getString(), x, y, w);
         long maximum = 1;
         for (var machine : list) maximum = Math.max(maximum, machine.delivered());

@@ -73,7 +73,7 @@ final class TeslaAreaWindow {
     /** The window height that fits the screen, from the full height down to a minimum (bar included). */
     private int winH() {
         int room = Minecraft.getInstance().getWindow().getGuiScaledHeight() - 2 * DfStyle.BAND - 6;
-        return Mth.clamp(room, MIN_WIN_H, WIN_H);
+        return Math.clamp(room, MIN_WIN_H, WIN_H);
     }
 
     private int viewH() {
@@ -151,7 +151,7 @@ final class TeslaAreaWindow {
 
     private void dragTo(int row, double mouseX) {
         int lo = min(row), hi = max(row);
-        float f = Mth.clamp((float) (mouseX - (trackX(row) + 4)) / (TRACK_W - 8), 0f, 1f);
+        float f = Math.clamp((float) (mouseX - (trackX(row) + 4)) / (TRACK_W - 8), 0f, 1f);
         int value = lo + Math.round(f * (hi - lo));
         if (value != values[row]) {
             values[row] = value;
@@ -225,14 +225,14 @@ final class TeslaAreaWindow {
             }
         }).onDrag((event, dx, dy) -> {
             if (panning) {
-                panX = Mth.clamp(panX + (float) dx, -VIEW_W, VIEW_W);
-                panY = Mth.clamp(panY + (float) dy, -viewH(), viewH());
+                panX = Math.clamp(panX + (float) dx, -VIEW_W, VIEW_W);
+                panY = Math.clamp(panY + (float) dy, -viewH(), viewH());
             } else if (orbiting) {
                 yaw = Mth.wrapDegrees(yaw + (float) dx * 0.8f);
-                pitch = Mth.clamp(pitch + (float) dy * 0.8f, -89f, 89f);
+                pitch = Math.clamp(pitch + (float) dy * 0.8f, -89f, 89f);
             }
         }).onRelease(event -> orbiting = panning = false)
-                .onScroll(amount -> zoom = Mth.clamp(zoom * (float) Math.pow(1.15, amount), MIN_ZOOM, MAX_ZOOM))
+                .onScroll(amount -> zoom = Math.clamp(zoom * (float) Math.pow(1.15, amount), MIN_ZOOM, MAX_ZOOM))
                 .tooltip(() -> !orbiting && !panning && dragging < 0 && overView
                         ? wrapped(DimensionalTranslate.AREA_PREVIEW_HINT.get()) : List.of())
                 .size(VIEW_W, viewH()), VIEW_X, VIEW_Y);
@@ -241,7 +241,11 @@ final class TeslaAreaWindow {
     private static List<Component> wrapped(String text) {
         var font = Minecraft.getInstance().font;
         return font.getSplitter().splitLines(text, 200, net.minecraft.network.chat.Style.EMPTY).stream()
+                //? if >=26.4.1 {
+                /*.map(line -> (Component) Component.literal(line.getString(Integer.MAX_VALUE))).toList();
+                *///?} else {
                 .map(line -> (Component) Component.literal(line.getString())).toList();
+                //?}
     }
 
     private static boolean inArea(BlockPos o, BlockPos min, int size) {

@@ -4,7 +4,11 @@ import dimensionalflux.DimensionalFlux;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+//? if >=26.4.1 {
+/*import net.minecraft.client.gui.GuiPipeline;
+*///?} else {
 import net.minecraft.client.renderer.RenderPipelines;
+//?}
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -35,11 +39,11 @@ final class EnergyBarElement extends ResizeableElement {
     private final Component text;
 
     EnergyBarElement(double fraction, Component text) {
-        this.fraction = Mth.clamp(fraction, 0, 1);
+        this.fraction = Math.clamp(fraction, 0.0, 1.0);
         this.text = text;
         int width = Minecraft.getInstance().font.width(text) + 2 * TEXT_PADDING;
         // the fields themselves: Jade's size(...) returns a sized wrapper and leaves this element at 0 x 0
-        this.width = Mth.clamp(width, MIN_LENGTH, MAX_LENGTH);
+        this.width = Math.clamp(width, MIN_LENGTH, MAX_LENGTH);
         this.height = THICKNESS + 1;
         // grows along the tooltip line; stretching across it would take the line's height, which can be zero
         flexGrow(1);
@@ -72,17 +76,22 @@ final class EnergyBarElement extends ResizeableElement {
         // the vertical bar turned a quarter: its bottom, where the fill starts, ends up on the left
         g.pose().translate(x + length, y);
         g.pose().rotate((float) Math.toRadians(90));
-        g.blit(RenderPipelines.GUI_TEXTURED, FRAME, 0, 0, 0, 0, THICKNESS, BORDER, THICKNESS, FRAME_LENGTH);
+        //? if >=26.4.1 {
+        /*var pipeline = GuiPipeline.TEXTURED;
+        *///?} else {
+        var pipeline = RenderPipelines.GUI_TEXTURED;
+        //?}
+        g.blit(pipeline, FRAME, 0, 0, 0, 0, THICKNESS, BORDER, THICKNESS, FRAME_LENGTH);
         for (int pos = BORDER; pos < length - BORDER; pos += FILL_LENGTH) {
             int piece = Math.min(FILL_LENGTH, length - BORDER - pos);
-            g.blit(RenderPipelines.GUI_TEXTURED, FRAME, 0, pos, 0, BORDER, THICKNESS, piece, THICKNESS, FRAME_LENGTH);
+            g.blit(pipeline, FRAME, 0, pos, 0, BORDER, THICKNESS, piece, THICKNESS, FRAME_LENGTH);
         }
-        g.blit(RenderPipelines.GUI_TEXTURED, FRAME, 0, length - BORDER, 0, FRAME_LENGTH - BORDER, THICKNESS, BORDER,
+        g.blit(pipeline, FRAME, 0, length - BORDER, 0, FRAME_LENGTH - BORDER, THICKNESS, BORDER,
                 THICKNESS, FRAME_LENGTH);
         int frame = (int) ((Util.getMillis() / FRAME_MS) % FRAMES);
         for (int drawn = 0; drawn < filled; drawn += FILL_LENGTH) {
             int piece = Math.min(FILL_LENGTH, filled - drawn);
-            g.blit(RenderPipelines.GUI_TEXTURED, FILL, BORDER, BORDER + area - drawn - piece, 0,
+            g.blit(pipeline, FILL, BORDER, BORDER + area - drawn - piece, 0,
                     frame * FILL_LENGTH + FILL_LENGTH - piece, FILL_THICKNESS, piece, FILL_THICKNESS,
                     FILL_LENGTH * FRAMES);
         }

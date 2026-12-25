@@ -21,7 +21,11 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+//? if >=26.4.1 {
+/*import net.neoforged.neoforge.client.event.RenderHudEvent;
+*///?} else {
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
+//?}
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -94,8 +98,13 @@ public final class ConfiguratorHud {
         }
     }
 
+    //? if >=26.4.1 {
+    /*@SubscribeEvent
+    static void draw(RenderHudEvent.Post event) {
+    *///?} else {
     @SubscribeEvent
     static void draw(RenderGuiEvent.Post event) {
+    //?}
         var mc = Minecraft.getInstance();
         if (ClientCompat.hudHidden() || ClientCompat.screen() != null || sTarget == null) return;
         TileDimensionalDevice device = aimedDevice();

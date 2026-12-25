@@ -62,7 +62,11 @@ public final class ResponseNotice {
     public List<String> lines(@Nullable Font font, int width) {
         String shown = text();
         if (shown == null || font == null) return List.of();
+        //? if >=26.4.1 {
+        /*return font.getSplitter().splitLines(shown, width, Style.EMPTY).stream().map(t -> t.getString(Integer.MAX_VALUE)).toList();
+        *///?} else {
         return font.getSplitter().splitLines(shown, width, Style.EMPTY).stream().map(FormattedText::getString).toList();
+        //?}
     }
 
     /** The height the wrapped text takes on a panel, 0 while nothing is shown. */

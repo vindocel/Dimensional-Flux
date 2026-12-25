@@ -56,7 +56,18 @@ import java.util.UUID;
  */
 @SuppressWarnings("ConstantConditions")
 @ParametersAreNonnullByDefault
+//? if >=26.4.1 {
+/*public abstract class TileDimensionalDevice extends BlockEntity implements IDimensionalDevice,
+        net.neoforged.neoforge.common.extensions.IMenuProviderExtension {
+    @Override
+    public final void writeClientSideData(net.minecraft.world.inventory.AbstractContainerMenu menu,
+                                            net.minecraft.network.RegistryFriendlyByteBuf buf) {
+        buf.writeBoolean(true); // a block entity rather than the configurator
+        buf.writeBlockPos(worldPosition);
+    }
+*///?} else {
 public abstract class TileDimensionalDevice extends BlockEntity implements IDimensionalDevice {
+//?}
 
     private static final BlockEntityTicker<? extends TileDimensionalDevice> sTickerServer =
             (level, pos, state, tile) -> tile.onServerTick();
@@ -264,10 +275,14 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
         } else {
             // the client draws the screen from the block entity, so give it the current state first
             sendBlockUpdate();
+            //? if >=26.4.1 {
+            /*player.openMenu(this);
+            *///?} else {
             player.openMenu(this, buf -> {
                 buf.writeBoolean(true); // a block entity rather than the configurator
                 buf.writeBlockPos(worldPosition);
             });
+            //?}
         }
     }
 
@@ -558,7 +573,11 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
 
     @Nonnull
     @Override
+    //? if >=26.4.1 {
+    /*public final CompoundTag getUpdateTag(net.minecraft.core.HolderGetter.Provider registries) {
+    *///?} else {
     public final CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+    //?}
         CompoundTag tag = super.getUpdateTag(registries);
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
         writeClientState(output);

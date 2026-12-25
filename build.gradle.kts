@@ -25,11 +25,12 @@ repositories {
         filter { includeGroup("maven.modrinth") }
     }
     // Steelframe Lib: the jars its release workflow attaches to each GitHub release (v<version>/steelframe-<mc>-<version>.jar)
+    val steelframeTag = (findProperty("steelframe_tag") as String?) ?: "v${property("steelframe_version")}"
     exclusiveContent {
         forRepository {
             ivy("https://github.com/vindocel/Steelframe/releases/download") {
                 name = "Steelframe GitHub releases"
-                patternLayout { artifact("v[revision]/[module]-[revision].[ext]") }
+                patternLayout { artifact("$steelframeTag/[module]-[revision].[ext]") }
                 metadataSources { artifact() }
             }
         }
@@ -58,7 +59,7 @@ fun optionalVersion(name: String) = findProperty(name) as String?
 // sides, built against the jar on the library's GitHub release (available before any store review). To test an
 // unreleased build, -Psteelframe_local=<folder> points at a folder holding its jars, named
 // steelframe-<minecraft>-<version>.jar.
-val steelframeVersion = providers.gradleProperty("steelframe_version").get()
+val steelframeVersion = property("steelframe_version") as String
 val steelframeLocal = providers.gradleProperty("steelframe_local").orNull
 
 dependencies {

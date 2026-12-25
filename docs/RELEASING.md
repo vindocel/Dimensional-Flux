@@ -80,7 +80,7 @@ between versions uses Stonecutter conditions.
 - To release one Minecraft version, publish a release whose tag carries its suffix, e.g. `v0.1.0-beta.1+26.3`.
 - To release every configured target at once, use `v0.1.0-beta.1`.
 - To release a group, use `v0.1.0-beta.1+26.1.2-26.3` after those versions are configured.
-- Minecraft 26.1.2 and 26.3 are configured; other versions here illustrate future selection.
+- Minecraft 26.1.2, 26.3 and 26.4.1 are configured; other versions here illustrate future selection.
 - No automation can decide which code is compatible with which Minecraft version; CI on every configured version is
   what proves it.
 

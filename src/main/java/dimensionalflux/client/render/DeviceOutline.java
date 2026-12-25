@@ -202,7 +202,30 @@ public final class DeviceOutline {
         return state.highContrast() ? -11010079 : ARGB.black(102);
     }
 
-    //? if >=26.3 {
+    //? if >=26.4.1 {
+    /*private record Renderer(BlockPos pos, float[] lines) implements CustomBlockOutlineRenderer {
+        @Override
+        public boolean render(BlockOutlineRenderState state, net.minecraft.client.renderer.SubmitNodeCollector collector,
+                              PoseStack poseStack, LevelRenderState levelState) {
+            Vec3 camera = levelState.cameraRenderState.pos;
+            var gameRenderer = Minecraft.getInstance().gameRenderer;
+            float width = gameRenderer.gameRenderState().windowRenderState.appropriateLineWidth;
+            poseStack.pushPose();
+            poseStack.translate(pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z);
+            if (state.highContrast()) {
+                collector.submitCustomGeometry(poseStack, RenderTypes.lines(),
+                        (pose, buffer) -> draw(pose, buffer, lines, -16777216, 7.0F));
+            }
+            var type = state.highContrast() ? RenderTypes.linesDepthBias()
+                    : gameRenderer.useImprovedTransparency() ? RenderTypes.linesTranslucentNoDepthWrite()
+                    : RenderTypes.linesTranslucent();
+            int color = outlineColor(state);
+            collector.submitCustomGeometry(poseStack, type, (pose, buffer) -> draw(pose, buffer, lines, color, width));
+            poseStack.popPose();
+            return true;
+        }
+    }
+    *///?} elif >=26.3 {
     /*private record Renderer(BlockPos pos, float[] lines) implements CustomBlockOutlineRenderer {
         @Override
         public boolean render(BlockOutlineRenderState state, net.minecraft.client.renderer.SubmitNodeCollector collector,

@@ -70,9 +70,15 @@ public abstract class DimensionalDeviceBlock extends Block implements EntityBloc
     /** The map color closest to an RGB color. */
     public static net.minecraft.world.level.material.MapColor nearestMapColor(int rgb) {
         return NEAREST.computeIfAbsent(rgb, c -> {
+            //? if <26.4.1 {
             for (DyeColor dye : DyeColor.values()) {
                 if ((dye.getTextureDiffuseColor() & 0xFFFFFF) == c) return dye.getMapColor();
             }
+            //?} else {
+            /*for (int i = 0; i < DYE_RGB.length; i++) {
+                if (DYE_RGB[i] == c) return DYE_MAP_COLORS[i];
+            }
+            *///?}
             net.minecraft.world.level.material.MapColor best = net.minecraft.world.level.material.MapColor.COLOR_GRAY;
             long bestDistance = Long.MAX_VALUE;
             for (int id = 1; id < 64; id++) {
@@ -88,6 +94,33 @@ public abstract class DimensionalDeviceBlock extends Block implements EntityBloc
             return best;
         });
     }
+
+    //? if >=26.4.1 {
+    /*private static final int[] DYE_RGB = {
+            0xF9FFFE, 0xF9801D, 0xC74EBD, 0x3AB3DA,
+            0xFED83D, 0x80C71F, 0xF38BAA, 0x474F52,
+            0x9D9D97, 0x169C9C, 0x8932B8, 0x3C44AA,
+            0x835432, 0x5E7C16, 0xB02E26, 0x1D1D21
+    };
+    private static final net.minecraft.world.level.material.MapColor[] DYE_MAP_COLORS = {
+            net.minecraft.world.level.material.MapColor.SNOW,
+            net.minecraft.world.level.material.MapColor.COLOR_ORANGE,
+            net.minecraft.world.level.material.MapColor.COLOR_MAGENTA,
+            net.minecraft.world.level.material.MapColor.COLOR_LIGHT_BLUE,
+            net.minecraft.world.level.material.MapColor.COLOR_YELLOW,
+            net.minecraft.world.level.material.MapColor.COLOR_LIGHT_GREEN,
+            net.minecraft.world.level.material.MapColor.COLOR_PINK,
+            net.minecraft.world.level.material.MapColor.COLOR_GRAY,
+            net.minecraft.world.level.material.MapColor.COLOR_LIGHT_GRAY,
+            net.minecraft.world.level.material.MapColor.COLOR_CYAN,
+            net.minecraft.world.level.material.MapColor.COLOR_PURPLE,
+            net.minecraft.world.level.material.MapColor.COLOR_BLUE,
+            net.minecraft.world.level.material.MapColor.COLOR_BROWN,
+            net.minecraft.world.level.material.MapColor.COLOR_GREEN,
+            net.minecraft.world.level.material.MapColor.COLOR_RED,
+            net.minecraft.world.level.material.MapColor.COLOR_BLACK
+    };
+    *///?}
 
     /**
      * Hidden devices are not drawn and give off no effects, but keep their shape, so they can still be targeted and

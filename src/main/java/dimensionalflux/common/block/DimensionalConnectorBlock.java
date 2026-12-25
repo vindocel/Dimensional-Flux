@@ -84,6 +84,7 @@ public abstract class DimensionalConnectorBlock extends DimensionalDeviceBlock i
         }
     }
 
+    //? if <26.4.1 {
     @Override
     public void onNeighborChange(BlockState state, LevelReader level, BlockPos pos, BlockPos neighbor) {
         super.onNeighborChange(state, level, pos, neighbor);
@@ -93,6 +94,7 @@ public abstract class DimensionalConnectorBlock extends DimensionalDeviceBlock i
             connector.refreshMountingSide();
         }
     }
+    //?}
 
     @Nullable
     @Override
@@ -149,7 +151,11 @@ public abstract class DimensionalConnectorBlock extends DimensionalDeviceBlock i
     @Nonnull
     @Override
     public FluidState getFluidState(BlockState state) {
+        //? if >=26.4.1 {
+        /*return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource() : super.getFluidState(state);
+        *///?} else {
         return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(state);
+        //?}
     }
 
     /**

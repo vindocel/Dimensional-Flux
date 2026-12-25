@@ -15,7 +15,10 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 @Mod(value = DimensionalFlux.MODID, dist = Dist.CLIENT)
 public final class DimensionalFluxClient {
 
-    public DimensionalFluxClient(ModContainer container) {
+    public DimensionalFluxClient(ModContainer container, net.neoforged.bus.api.IEventBus modBus) {
+        //? if >=26.4.1 {
+        /*dimensionalflux.register.ClientRegistration.registerClientRegistries(modBus);
+        *///?}
         container.registerExtensionPoint(IConfigScreenFactory.class,
                 (mod, parent) -> DimensionalConfigScreen.create(parent));
         // the mod's own screen pictures come straight from its jar after every reload, like the library's icons

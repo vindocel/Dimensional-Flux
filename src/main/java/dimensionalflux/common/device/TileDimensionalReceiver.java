@@ -83,11 +83,11 @@ public class TileDimensionalReceiver extends TileDimensionalConnector {
     }
 
     private float[] evaluatePose(float now) {
-        float t = net.minecraft.util.Mth.clamp((now - mMoveStart) / mMoveDuration, 0f, 1f);
+        float t = Math.clamp((now - mMoveStart) / mMoveDuration, 0f, 1f);
         // the servos move in sequence: turn (yaw), then tilt (pitch), then the head roll
         float ty = easeOutBack(t);
-        float tp = easeOutBack(net.minecraft.util.Mth.clamp((t - 0.25f) / 0.75f, 0f, 1f));
-        float tr = easeOutBack(net.minecraft.util.Mth.clamp((t - 0.45f) / 0.55f, 0f, 1f));
+        float tp = easeOutBack(Math.clamp((t - 0.25f) / 0.75f, 0f, 1f));
+        float tr = easeOutBack(Math.clamp((t - 0.45f) / 0.55f, 0f, 1f));
         return new float[]{
                 net.minecraft.util.Mth.lerp(ty, mHeadFrom[0], mHeadTo[0]),
                 net.minecraft.util.Mth.lerp(tp, mHeadFrom[1], mHeadTo[1]),

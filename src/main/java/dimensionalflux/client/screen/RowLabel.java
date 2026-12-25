@@ -32,7 +32,11 @@ final class RowLabel extends Widget<RowLabel> {
         return tooltip(() -> {
             var font = Minecraft.getInstance().font;
             return font.getSplitter().splitLines(help.get(), 180, net.minecraft.network.chat.Style.EMPTY).stream()
+                    //? if >=26.4.1 {
+                    /*.map(line -> (Component) Component.literal(line.getString(Integer.MAX_VALUE))).toList();
+                    *///?} else {
                     .map(line -> (Component) Component.literal(line.getString())).toList();
+                    //?}
         });
     }
 

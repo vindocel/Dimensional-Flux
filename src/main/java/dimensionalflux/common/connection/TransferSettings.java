@@ -31,7 +31,7 @@ public record TransferSettings(int priority, long limit, boolean bypassLimit) {
             TransferSettings::new);
 
     public TransferSettings {
-        priority = Mth.clamp(priority, PRIORITY_MIN, PRIORITY_MAX);
+        priority = Math.clamp(priority, PRIORITY_MIN, PRIORITY_MAX);
         limit = Math.max(0, limit);
     }
 

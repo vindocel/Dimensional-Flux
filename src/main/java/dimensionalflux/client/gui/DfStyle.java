@@ -318,8 +318,13 @@ public final class DfStyle {
     public static void playClick() {
         if (dimensionalflux.DimensionalConfig.enableButtonSound) {
             Minecraft.getInstance().getSoundManager().play(
+                    //? if >=26.4.1 {
+                    /*net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                            net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK));
+                    *///?} else {
                     net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
                             net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                    //?}
         }
     }
 

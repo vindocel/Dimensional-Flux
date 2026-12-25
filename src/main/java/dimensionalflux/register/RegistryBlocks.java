@@ -5,7 +5,9 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.core.registries.Registries;
 import dimensionalflux.common.block.CreativeDimensionalBatteryBlock;
 import net.minecraft.world.level.block.Block;
+//? if <26.4.1 {
 import net.minecraft.world.level.block.SoundType;
+//?}
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -66,7 +68,11 @@ public class RegistryBlocks {
 
     private static BlockBehaviour.Properties properties(Identifier id) {
         return BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))
+                //? if >=26.4.1 {
+                /*.mapColor(MapColor.METAL).sound(net.minecraft.world.level.block.sounds.BlockSoundSets.METAL).strength(1.0F, 1000F);
+                *///?} else {
                 .mapColor(MapColor.METAL).sound(SoundType.METAL).strength(1.0F, 1000F);
+                //?}
     }
 
     private RegistryBlocks() {}

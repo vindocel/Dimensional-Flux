@@ -1,7 +1,9 @@
 package dimensionalflux.common.util;
 
 import com.mojang.brigadier.CommandDispatcher;
+//? if <26.4.1 {
 import com.mojang.brigadier.arguments.BoolArgumentType;
+//?}
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.GameProfileArgument;
@@ -31,12 +33,24 @@ public final class DimensionalCommands {
     public static void register(@Nonnull CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal(DimensionalFlux.MODID)
                 .then(Commands.literal("superadmin")
+                        //? if >=26.4.1 {
+                        /*.requires(Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(
+                                net.minecraft.server.permissions.Permissions.COMMANDS_MODERATOR)))
+                        *///?} else {
                         .requires(source -> SuperAdmin.hasPermissionLevel(source.permissions(), 1))
+                        //?}
                         .then(Commands.argument("targets", GameProfileArgument.gameProfile())
+                                //? if >=26.4.1 {
+                                /*.then(Commands.argument("enable", net.minecraft.commands.arguments.BooleanArgument.bool())
+                                        .executes(context -> setSuperAdmin(context.getSource(),
+                                                GameProfileArgument.getGameProfiles(context, "targets"),
+                                                net.minecraft.commands.arguments.BooleanArgument.getBool(context, "enable")))))));
+                                *///?} else {
                                 .then(Commands.argument("enable", BoolArgumentType.bool())
                                         .executes(context -> setSuperAdmin(context.getSource(),
                                                 GameProfileArgument.getGameProfiles(context, "targets"),
                                                 BoolArgumentType.getBool(context, "enable")))))));
+                                //?}
     }
 
     private static boolean maySet(CommandSourceStack source, ServerPlayer target) {

@@ -86,7 +86,7 @@ final class MachineEditWindow {
                     panel.add(Button.text(DimensionalTranslate.APPLY.getComponent(), () -> {
                         CompoundTag tag = new CompoundTag();
                         tag.putString(spec.nameKey(), name.get().strip());
-                        tag.putInt(DimensionalConstants.PRIORITY, Mth.clamp((int) Math.max(Integer.MIN_VALUE,
+                        tag.putInt(DimensionalConstants.PRIORITY, Math.clamp((int) Math.max(Integer.MIN_VALUE,
                                 Math.min(parse(priority.get(), true), Integer.MAX_VALUE)), TransferHandler.PRI_USER_MIN, TransferHandler.PRI_USER_MAX));
                         tag.putLong(DimensionalConstants.LIMIT, parse(limit.get(), false));
                         tag.putBoolean(DimensionalConstants.DISABLE_LIMIT, bypass[0]);

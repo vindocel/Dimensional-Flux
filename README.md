@@ -5,8 +5,8 @@
 **Wireless energy. Connected dimensions. Control over every machine.**
 Put an Emitter on a generator, a Receiver on a machine, link both to the same network, and the energy arrives: in the same base or in another dimension.
 
-[![Minecraft](https://img.shields.io/badge/Minecraft-26.1.2%20%7C%2026.3-62B47A?style=for-the-badge)](https://www.minecraft.net/)
-[![NeoForge](https://img.shields.io/badge/NeoForge-26.1.2.126%20%7C%2026.3.0.115-E07A2F?style=for-the-badge)](https://neoforged.net/)
+[![Minecraft](https://img.shields.io/badge/Minecraft-26.1.2%20%7C%2026.3%20%7C%2026.4.1-62B47A?style=for-the-badge)](https://www.minecraft.net/)
+[![NeoForge](https://img.shields.io/badge/NeoForge-26.1.2.126%20%7C%2026.3.0.115%20%7C%2026.4.1.5--beta-E07A2F?style=for-the-badge)](https://neoforged.net/)
 [![Java](https://img.shields.io/badge/Java-25-5382A1?style=for-the-badge)](https://adoptium.net/)
 [![License](https://img.shields.io/badge/License-CC%20BY%204.0-9366DE?style=for-the-badge)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/vindocel/Dimensional-Flux/ci.yml?branch=production&style=for-the-badge&label=CI)](https://github.com/vindocel/Dimensional-Flux/actions/workflows/ci.yml)
@@ -53,8 +53,8 @@ Put an Emitter on a generator, a Receiver on a machine, link both to the same ne
 
 | | |
 |---|---|
-| Minecraft | **26.1.2** and **26.3** |
-| NeoForge | **26.1.2.126** (Minecraft 26.1.2), **26.3.0.115** (Minecraft 26.3) |
+| Minecraft | **26.1.2**, **26.3** and **26.4.1** |
+| NeoForge | **26.1.2.126** (Minecraft 26.1.2), **26.3.0.115** (Minecraft 26.3), **26.4.1.5-beta** (Minecraft 26.4.1) |
 | Java | **25** |
 | Mod ID | `dimensionalflux` |
 | Version | `0.1.0` (development) |

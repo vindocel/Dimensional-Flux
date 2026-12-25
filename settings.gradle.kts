@@ -14,7 +14,7 @@ rootProject.name = "Dimensional-Flux"
 
 stonecutter {
     create(rootProject) {
-        versions("26.1.2", "26.3")
+        versions("26.1.2", "26.3", "26.4.1")
         vcsVersion = "26.1.2"
     }
 }

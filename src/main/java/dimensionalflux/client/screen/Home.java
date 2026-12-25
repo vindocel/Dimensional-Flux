@@ -77,7 +77,7 @@ final class Home {
         panel.reuse("name", () -> name.label(label(DimensionalTranslate.NAME)).size(W, FIELD_H), X, 26);
         panel.reuse("priority", () -> Field.text(Bind.of(() -> String.valueOf(device.getRawPriority()),
                                 text -> send(screen, device, tag -> tag.putInt(DimensionalConstants.PRIORITY,
-                                        Mth.clamp((int) Math.max(Integer.MIN_VALUE, Math.min(parse(text, true), Integer.MAX_VALUE)),
+                                        Math.clamp((int) Math.max(Integer.MIN_VALUE, Math.min(parse(text, true), Integer.MAX_VALUE)),
                                                 TransferHandler.PRI_USER_MIN, TransferHandler.PRI_USER_MAX)))))
                         .filter(text -> text.matches("-?\\d*")).maxLength(5)
                         .label(label(DimensionalTranslate.PRIORITY)).size(W, FIELD_H),

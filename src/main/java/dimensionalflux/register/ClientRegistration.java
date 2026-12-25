@@ -1,21 +1,23 @@
 package dimensionalflux.register;
 
-import net.minecraft.client.gui.screens.MenuScreens;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
-import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
+//? if <26.4.1 {
+import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import dimensionalflux.common.connection.DimensionalMenu;
+//?}
 import dimensionalflux.DimensionalFlux;
 import dimensionalflux.client.DimensionalColorHandler;
 import dimensionalflux.client.render.DimensionalReceiverRenderer;
 import dimensionalflux.client.render.DimensionalEmitterRenderer;
 import dimensionalflux.client.render.DeviceBreakEffects;
-import dimensionalflux.common.connection.DimensionalMenu;
 import dimensionalflux.common.device.TileDimensionalDevice;
 
 import javax.annotation.Nonnull;
@@ -23,11 +25,58 @@ import javax.annotation.Nonnull;
 @EventBusSubscriber(value = Dist.CLIENT, modid = DimensionalFlux.MODID)
 public class ClientRegistration {
 
+    //? if >=26.4.1 {
+    /*public static void registerClientRegistries(net.neoforged.bus.api.IEventBus modBus) {
+        var menuScreens = net.neoforged.neoforge.client.registries.DependentDeferredRegister
+                .createMenuScreens(DimensionalFlux.MODID);
+        menuScreens.registerScreen(RegistryMenuTypes.DIMENSIONAL_MENU,
+                dimensionalflux.client.screen.DeviceScreen::new);
+        menuScreens.register(modBus);
+
+        var blockEntityRenderers = net.neoforged.neoforge.client.registries.DependentDeferredRegister
+                .createBlockEntityRenderers(DimensionalFlux.MODID);
+        blockEntityRenderers.registerRenderer(RegistryBlockEntityTypes.DIMENSIONAL_EMITTER,
+                context -> new DimensionalEmitterRenderer());
+        blockEntityRenderers.registerRenderer(RegistryBlockEntityTypes.DIMENSIONAL_RECEIVER,
+                DimensionalReceiverRenderer.PROVIDER);
+        blockEntityRenderers.registerRenderer(RegistryBlockEntityTypes.TESLA_BROADCASTER,
+                dimensionalflux.client.render.TeslaBroadcasterRenderer.PROVIDER);
+        blockEntityRenderers.registerRenderer(RegistryBlockEntityTypes.DIMENSIONAL_BATTERY,
+                dimensionalflux.client.render.DimensionalBatteryRenderer.PROVIDER);
+        blockEntityRenderers.registerRenderer(RegistryBlockEntityTypes.DIMENSIONAL_CONTROLLER,
+                dimensionalflux.client.render.DimensionalControllerRenderer.PROVIDER);
+        blockEntityRenderers.register(modBus);
+
+        var itemTints = net.neoforged.neoforge.registries.DeferredRegister.create(
+                net.minecraft.client.core.registries.ClientRegistries.ITEM_TINT_SOURCE_TYPE, DimensionalFlux.MODID);
+        itemTints.register("network_color", () -> DimensionalColorHandler.CODEC);
+        itemTints.register("device_color", () -> DimensionalColorHandler.DeviceItemTint.CODEC);
+        itemTints.register("configurator_color", () -> DimensionalColorHandler.ConfiguratorTint.CODEC);
+        itemTints.register(modBus);
+
+        var itemModels = net.neoforged.neoforge.registries.DeferredRegister.create(
+                net.minecraft.client.core.registries.ClientRegistries.ITEM_MODEL_TYPE, DimensionalFlux.MODID);
+        itemModels.register("floating_crystal", () -> dimensionalflux.client.render.FloatingCrystalItemModel.Unbaked.MAP_CODEC);
+        itemModels.register(modBus);
+
+        var particleProviders = net.neoforged.neoforge.client.registries.DependentDeferredRegister
+                .createParticleProviders(DimensionalFlux.MODID);
+        particleProviders.registerSpriteRegistration(RegistryParticles.RISING_SPARK,
+                dimensionalflux.client.render.RisingSparkParticle.Provider::new);
+        particleProviders.registerSpriteRegistration(RegistryParticles.TINTED_PORTAL,
+                dimensionalflux.client.render.TintedPortalParticle.Provider::new);
+        particleProviders.registerSpriteRegistration(RegistryParticles.TINTED_REVERSE_PORTAL,
+                dimensionalflux.client.render.TintedPortalParticle.ReverseProvider::new);
+        particleProviders.register(modBus);
+    }
+    *///?}
+
     @SubscribeEvent
     public static void registerClientPayloads(RegisterClientPayloadHandlersEvent event) {
         dimensionalflux.network.ClientPayloads.register(event);
     }
 
+    //? if <26.4.1 {
     @SubscribeEvent
     public static void registerMenuScreens(RegisterMenuScreensEvent event) {
         event.register(RegistryMenuTypes.DIMENSIONAL_MENU.get(), getScreenFactory());
@@ -67,6 +116,7 @@ public class ClientRegistration {
         event.register(DimensionalFlux.location("floating_crystal"),
                 dimensionalflux.client.render.FloatingCrystalItemModel.Unbaked.MAP_CODEC);
     }
+    //?}
 
     @SubscribeEvent
     public static void registerPictureInPictureRenderers(
@@ -75,12 +125,14 @@ public class ClientRegistration {
                 dimensionalflux.client.render.TeslaViewportRenderer::new);
     }
 
+    //? if <26.4.1 {
     @SubscribeEvent
     public static void registerParticleProviders(net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(RegistryParticles.RISING_SPARK.get(), dimensionalflux.client.render.RisingSparkParticle.Provider::new);
         event.registerSpriteSet(RegistryParticles.TINTED_PORTAL.get(), dimensionalflux.client.render.TintedPortalParticle.Provider::new);
         event.registerSpriteSet(RegistryParticles.TINTED_REVERSE_PORTAL.get(), dimensionalflux.client.render.TintedPortalParticle.ReverseProvider::new);
     }
+    //?}
 
     @SubscribeEvent
     public static void registerStandaloneModels(net.neoforged.neoforge.client.event.ModelEvent.RegisterStandalone event) {

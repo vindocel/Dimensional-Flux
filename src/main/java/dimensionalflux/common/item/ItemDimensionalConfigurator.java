@@ -129,7 +129,11 @@ public class ItemDimensionalConfigurator extends Item {
             return InteractionResult.PASS;
         }
         if (!(context.getLevel().getBlockEntity(context.getClickedPos()) instanceof TileDimensionalDevice device)) {
+            //? if >=26.4.1 {
+            /*player.openMenu(new Provider(stack));
+            *///?} else {
             player.openMenu(new Provider(stack), buf -> buf.writeBoolean(false));
+            //?}
             return InteractionResult.SUCCESS;
         }
         if (!device.canPlayerAccess(player)) {
@@ -184,7 +188,11 @@ public class ItemDimensionalConfigurator extends Item {
         if (player instanceof ServerPlayer serverPlayer) {
             clearConfig(stack);
             serverPlayer.sendOverlayMessage(DimensionalTranslate.CONFIG_CLEARED);
+            //? if >=26.4.1 {
+            /*SoundEvents.AMETHYST_BLOCK.stepSound().ifPresent(h -> play(serverPlayer, h.value(), 0.6f, 0.7f));
+            *///?} else {
             play(serverPlayer, SoundEvents.AMETHYST_BLOCK_STEP, 0.6f, 0.7f);
+            //?}
         }
         return InteractionResult.SUCCESS;
     }
@@ -209,7 +217,17 @@ public class ItemDimensionalConfigurator extends Item {
     }
 
     /** The menu of the configurator screen, linked to the network the wand holds. */
+    //? if >=26.4.1 {
+    /*public record Provider(@Nonnull ItemStack stack) implements IDimensionalProvider,
+            net.neoforged.neoforge.common.extensions.IMenuProviderExtension {
+        @Override
+        public void writeClientSideData(net.minecraft.world.inventory.AbstractContainerMenu menu,
+                                        net.minecraft.network.RegistryFriendlyByteBuf buf) {
+            buf.writeBoolean(false);
+        }
+    *///?} else {
     public record Provider(@Nonnull ItemStack stack) implements IDimensionalProvider {
+    //?}
 
         @Override
         public int getNetworkID() {

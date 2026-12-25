@@ -10,7 +10,11 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
+//? if >=26.4.1 {
+/*import net.neoforged.neoforge.client.event.RenderHudEvent;
+*///?} else {
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
+//?}
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import java.util.ArrayList;
@@ -128,8 +132,13 @@ public final class BlockHighlighter {
         };
     }
 
+    //? if >=26.4.1 {
+    /*@SubscribeEvent
+    static void draw(RenderHudEvent.Pre event) {
+    *///?} else {
     @SubscribeEvent
     static void draw(RenderGuiEvent.Pre event) {
+    //?}
         if (Minecraft.getInstance().level == null || sEdges.isEmpty()) return;
         var g = event.getGuiGraphics();
         g.enableScissor(0, 0, g.guiWidth(), g.guiHeight());

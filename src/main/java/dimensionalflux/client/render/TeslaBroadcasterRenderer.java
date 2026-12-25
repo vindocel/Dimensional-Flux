@@ -140,7 +140,12 @@ public class TeslaBroadcasterRenderer
     }
 
     // the lightning blend adds light, so the low alpha reads as a whitish haze that also works with shader packs
+    //? if >=26.4.1 {
+    /*// on 26.4.1 Vulkan the double-wound additive faces accumulate brighter, so match the viewport's subtle wash
+    private static final int AREA_FILL = 0x1AFFFFFF;
+    *///?} else {
     private static final int AREA_FILL = 0x4CFFFFFF;
+    //?}
     /** How far the fill sits inside the area's edges, in blocks: enough to keep it off any block face. */
     private static final double AREA_FILL_INSET = 0.01;
 
