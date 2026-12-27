@@ -2,7 +2,7 @@
 
 ### *Wireless Forge Energy across dimensions.*
 
-![Dimensional Flux — wireless Forge Energy across dimensions](https://cdn.modrinth.com/data/ufMZiRnE/images/ee6c6ab2c7e8186e8eee8d03aa98563ba36de62b.png)
+![Dimensional Flux — wireless Forge Energy across dimensions](https://cdn.modrinth.com/data/ufMZiRnE/images/c6a559b6c20169a8f0ea965700e856c7c34cfa6e.png)
 
 **Dimensional Flux** sends Forge Energy (FE) **without a single cable**. Put an Emitter on a generator, a Receiver on a machine, link both to the same network and the energy arrives, in the same base or in another dimension.
 
@@ -41,13 +41,13 @@ Every network has a name, a color, its own members and full statistics. Around i
 | 🔁 **Backup network** | A backup network covers a Receiver's or Tesla Broadcaster's machine shortfall. |
 | 📖 **An animated guide** | A 3D book that opens in your hand. |
 
-![Wireless energy across dimensions](https://cdn.modrinth.com/data/ufMZiRnE/images/a713c109d393b33fbb24a3ea83bfa3bc044262d3.png)
+![Wireless energy across dimensions](https://cdn.modrinth.com/data/ufMZiRnE/images/d11b8f5f4c2db43392fd38a224937521d65cc54c.png)
 
 ---
 
 ## 🔌 Dimensional Emitter
 
-![Dimensional Emitter](https://cdn.modrinth.com/data/ufMZiRnE/images/148c17602dcf9b6a554eba0942ddb899b88c8033.png)
+![Dimensional Emitter](https://cdn.modrinth.com/data/ufMZiRnE/images/4e1328a11e530bc6eb9b16e44dd225f57c3f8bbb.png)
 
 The way in. Mount it on any face of a generator or battery and it sends that energy into your network.
 
@@ -61,7 +61,7 @@ The way in. Mount it on any face of a generator or battery and it sends that ene
 
 ## 📡 Dimensional Receiver
 
-![Dimensional Receiver](https://cdn.modrinth.com/data/ufMZiRnE/images/cb43ffe002d0e3105455caa52c01c53bc950ac80.png)
+![Dimensional Receiver](https://cdn.modrinth.com/data/ufMZiRnE/images/4d082d146e50f09327ffb6b750e31fa231b1fa5f.png)
 
 The way out. Mount it on a machine and it hands over exactly what the machine asks for, from any dimension.
 
@@ -75,7 +75,7 @@ The way out. Mount it on a machine and it hands over exactly what the machine as
 
 ## 🔋 Dimensional Battery
 
-![Dimensional Battery](https://cdn.modrinth.com/data/ufMZiRnE/images/69c93026c2530f8a63c028b3185584f92fcb8e45.png)
+![Dimensional Battery](https://cdn.modrinth.com/data/ufMZiRnE/images/9c1c0cf19771cefcb0c3bcb57529375292a146bc.png)
 
 Stores what the network does not use now and gives it back when it runs short, always after the machines.
 
@@ -87,7 +87,7 @@ Stores what the network does not use now and gives it back when it runs short, a
 
 ## 🧠 Dimensional Controller
 
-![Dimensional Controller](https://cdn.modrinth.com/data/ufMZiRnE/images/96772dd03d5801fe89094e952bb7793ff32a6fa1.png)
+![Dimensional Controller](https://cdn.modrinth.com/data/ufMZiRnE/images/7c80beb96e90ac44faa11779b91dd3d1d402789d.png)
 
 The heart of a network: wireless charging across dimensions and the statistics of the whole network.
 
@@ -100,7 +100,7 @@ The heart of a network: wireless charging across dimensions and the statistics o
 
 ## 🌩️ Tesla Broadcaster
 
-![Tesla Broadcaster](https://cdn.modrinth.com/data/ufMZiRnE/images/0c8433feac674ab8b6991d8f61d4475d475fdbde.png)
+![Tesla Broadcaster](https://cdn.modrinth.com/data/ufMZiRnE/images/6ce1f04b3de57783b7c454588cf854b506666f49.png)
 
 Powers every machine inside its area, with no cables and no connectors.
 
@@ -116,7 +116,7 @@ Powers every machine inside its area, with no cables and no connectors.
 
 ## 🪄 Dimensional Configurator
 
-![Dimensional Configurator](https://cdn.modrinth.com/data/ufMZiRnE/images/27acd68961081a9b936969f0efb672f624ef348a.png)
+![Dimensional Configurator](https://cdn.modrinth.com/data/ufMZiRnE/images/4cf0478c6d3241f0287b57f46c70dd430542a745.png)
 
 Copies the network and settings of one device and pastes them on another: perfect for a wall of Receivers.
 
@@ -129,7 +129,7 @@ Copies the network and settings of one device and pastes them on another: perfec
 
 ## 🎨 Your network, your color
 
-![Your network, your color](https://cdn.modrinth.com/data/ufMZiRnE/images/bdfd613c851cee5bfd5ae9970d5cc74fdc218a33.png)
+![Your network, your color](https://cdn.modrinth.com/data/ufMZiRnE/images/32021a7f4a67b771e6cfb85f116fbfb3ee0645d0.png)
 
 Pick one of the sixteen dye colors or create your own. The devices, the screens, the particles and even the map follow it.
 
@@ -139,44 +139,47 @@ Pick one of the sixteen dye colors or create your own. The devices, the screens,
 
 Every device opens a screen with side tabs; each tab opens a window you can move, and several stay open together.
 
-![Device screen and its settings](https://cdn.modrinth.com/data/ufMZiRnE/images/cf4efdea2f27ef477f7a592af2478ae36912fe9e.png)
+![Device screen and its settings](https://cdn.modrinth.com/data/ufMZiRnE/images/016832b12ae8557d8b8add426282da1170ca6634.png)
 
 - 🌗 **Light or dark look**, particles on or off, for one device or all of them.
 - 🔴 **Redstone tab**: always on, only with a signal or only without one.
 - 🗺️ **Load Chunk** keeps a far generator working.
 
-![Choosing and creating networks](https://cdn.modrinth.com/data/ufMZiRnE/images/3cd6378f9aa1ac2fee2cd06056640fc79f1893c1.png)
+![Choosing and creating networks](https://cdn.modrinth.com/data/ufMZiRnE/images/34a21ea3a69aba23932f7e1ffe1ae280e16046f1.png)
 
 - 🔐 **Public**, **Private** or **Locked** with a password.
 - ✏️ Hold **Shift** and click the pencil to edit another network from the list, or its trash button to open the deletion confirmation, when permitted.
 - 🔁 On a Receiver or Tesla Broadcaster, owners and administrators can right-click a network they can access to set it as the **backup**.
 
-![Statistics and connections](https://cdn.modrinth.com/data/ufMZiRnE/images/b32051b048be2c127c99452f1f0820e4a2113aad.png)
+![Statistics and connections](https://cdn.modrinth.com/data/ufMZiRnE/images/01b9460f5b8dc0bcd0ec3b053a5612f473619e7f.png)
 
 - 📈 Input in green, output in red, the balance and the storage gauge.
 - 🔦 Light any machine up through the walls from the connections list.
 - 🌐 Connections tooltips highlight the dimension of each machine and device.
 - 🔢 **Connections** and **Machines in area** offer **Automatic**, **Name**, **Highest consumption** and **Lowest consumption** ordering.
 
-![Tesla Broadcaster and machines in area](https://cdn.modrinth.com/data/ufMZiRnE/images/a11734a3f0d33909b3218c06bc953a181ef146b2.png)
+![Tesla Broadcaster and machines in area](https://cdn.modrinth.com/data/ufMZiRnE/images/8f2bbd33cdc06debd11f7b83142065ff21cc82a1.png)
 
-![Members and network options](https://cdn.modrinth.com/data/ufMZiRnE/images/837aa187263b52c90e31606d527a3d26c39367a5.png)
+![Members and network options, shared with a /team](https://cdn.modrinth.com/data/ufMZiRnE/images/dd3865762139050f7ba8dd9f6507784f732de5ab.png)
 
+![Members and network options, shared with FTB Teams](https://cdn.modrinth.com/data/ufMZiRnE/images/1658684b27e6917f486fa6a8d1d8a6d29e0757a6.png)
+
+- 🤝 **FTB Teams** or `/team`: with FTB Teams installed and the network owner also in a `/team`, a three-way selector chooses between `/team`, no team and FTB Teams.
 - 👥 Open separate **Player Access** windows from **Members** to manage players side by side. A network block overrides individual, team and public access, and lifting it restores the previous settings.
 - 🛡️ Owners and administrators can configure inventory charging and share the network with the owner's FTB Teams party or `/team`. A linked Controller enables player blocks, administrator role changes, ownership transfer and individual charging rules.
 - ⚖️ **Distribution**: serve by priority, or share what is left in proportion to what each machine asks for.
 
-![Charging items](https://cdn.modrinth.com/data/ufMZiRnE/images/7093595892f44aada27163211a96814c6e7f7f60.png)
+![Charging items](https://cdn.modrinth.com/data/ufMZiRnE/images/ffd7e9e3c2d6470e2eca011e353827d0670280a5.png)
 
 - 🧲 Choose which slots charge. Controllers use a limit per player, and Tesla Broadcasters use a shared inventory limit for their area.
 
-![The dark look](https://cdn.modrinth.com/data/ufMZiRnE/images/b63da3ebbc0eaf21c2436fb0d787f898e44da553.png)
+![The dark look](https://cdn.modrinth.com/data/ufMZiRnE/images/5cfd637b685a82ff157494e4836714f6fbefd98f.png)
 
 ---
 
 ## 📖 Dimensional Flux Guide
 
-![Dimensional Flux Guide](https://cdn.modrinth.com/data/ufMZiRnE/images/fbb76165d88c25d55a59064687b037aa3bab7b91.png)
+![Dimensional Flux Guide](https://cdn.modrinth.com/data/ufMZiRnE/images/9f15cf6af56053c376e805f04cf893241c3d9d82.png)
 
 Craft the guide with a **Book** and a **Dimensional Flux Shard**. The book opens in your hand and turns its pages as you read.
 
