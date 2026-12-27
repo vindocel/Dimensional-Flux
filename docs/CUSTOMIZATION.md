@@ -7,7 +7,7 @@ This guide is for modpack creators, server administrators and modders. The serve
 | Target | Value |
 | --- | --- |
 | Minecraft | 26.1.2, 26.3 and 26.4.1 |
-| NeoForge | 26.1.2.126 (Minecraft 26.1.2), 26.3.0.115 (Minecraft 26.3), 26.4.1.5-beta (Minecraft 26.4.1) |
+| NeoForge | 26.1.2.126 (Minecraft 26.1.2), 26.3.0.115 (Minecraft 26.3), 26.4.1.7-beta (Minecraft 26.4.1) |
 | Java | 25 |
 | Mod ID | `dimensionalflux` |
 | Data pack version | 101.1 (Minecraft 26.1.2), 121.0 (Minecraft 26.3 and 26.4.1) |
@@ -54,7 +54,7 @@ On this NeoForge target, the main server file applies to worlds without a world-
 | Dedicated server | `<server>/config/dimensionalflux-server.toml` | `<server>/<level-name>/serverconfig/dimensionalflux-server.toml` |
 | Development client | `run/<minecraft>/config/dimensionalflux-server.toml` | `run/<minecraft>/saves/<world>/serverconfig/dimensionalflux-server.toml` |
 
-On Minecraft 26.3 the file keeps the same name, but the per-world override folder is `syncedconfig` instead of `serverconfig` (for example `<instance>/saves/<world>/syncedconfig/dimensionalflux-server.toml`).
+On Minecraft 26.3 and 26.4.1 the file keeps the same name, but the per-world override folder is `syncedconfig` instead of `serverconfig` (for example `<instance>/saves/<world>/syncedconfig/dimensionalflux-server.toml`).
 
 The client TOML is `<instance>/config/dimensionalflux-client.toml`. Appearance preferences are stored separately in `<instance>/config/dimensionalflux-settings.json`.
 
@@ -290,7 +290,7 @@ FluxPackTweaks/
             └── dimensional_flux_shard.json
 ```
 
-`pack.mcmeta` for Minecraft 26.1.2 (on Minecraft 26.3 use `[121, 0]` for both formats):
+`pack.mcmeta` for Minecraft 26.1.2 (on Minecraft 26.3 and 26.4.1 use `[121, 0]` for both formats):
 
 ```json
 {
@@ -324,12 +324,12 @@ Paths below are beneath `data/dimensionalflux/`, except the shard ore resources,
 | Crafting recipes | `recipe/<recipe_id>.json` |
 | Shallow ore placement (`data/steelframe/`) | `worldgen/placed_feature/dimensional_flux_shard_shallow.json` |
 | Deep ore placements (`data/steelframe/`) | `worldgen/placed_feature/dimensional_flux_shard_deep.json`, `dimensional_flux_shard_deep_peak.json` |
-| Custom vein configuration (`data/steelframe/`) | `worldgen/configured_feature/dimensional_flux_shard_vein.json` (Minecraft 26.3: `worldgen/feature/dimensional_flux_shard_vein.json`) |
+| Custom vein configuration (`data/steelframe/`) | `worldgen/configured_feature/dimensional_flux_shard_vein.json` (Minecraft 26.3 and 26.4.1: `worldgen/feature/dimensional_flux_shard_vein.json`) |
 | Overworld insertion (`data/steelframe/`) | `neoforge/biome_modifier/dimensional_flux_shard_ore.json` |
 | Ore drops (`data/steelframe/`) | `loot_table/blocks/dimensional_flux_shard_ore.json`, `deepslate_dimensional_flux_shard_ore.json` |
 | Optional mining-resource definition | `dimensional_miner_resources/dimensional_flux_shard.json` |
 
-The shipped placements use one attempt at Y -16..16, three attempts at Y -64..0, and two additional attempts at Y -58..-50. Counts and height providers are data-driven. The custom feature still restricts stone hosts to Y -16..16, deepslate hosts to Y -64..0, and connected veins to 2–8 blocks. Moving a placement outside those hardcoded host ranges cannot make it place ore there. Its configured feature has an empty `config` object (on Minecraft 26.3 the feature file holds only its `type`); adding a `size` property does not expose a vein-size option. Loot tables follow the format of each Minecraft version: from 26.3 a table uses `condition` and `modifier` (with `type`) where 26.1.2 uses `conditions` and `functions` (with `function`).
+The shipped placements use one attempt at Y -16..16, three attempts at Y -64..0, and two additional attempts at Y -58..-50. Counts and height providers are data-driven. The custom feature still restricts stone hosts to Y -16..16, deepslate hosts to Y -64..0, and connected veins to 2–8 blocks. Moving a placement outside those hardcoded host ranges cannot make it place ore there. Its configured feature has an empty `config` object (on Minecraft 26.3 and 26.4.1 the feature file holds only its `type`); adding a `size` property does not expose a vein-size option. Loot tables follow the format of each Minecraft version: from 26.3 a table uses `condition` and `modifier` (with `type`) where 26.1.2 uses `conditions` and `functions` (with `function`).
 
 The biome modifier inserts all three features in Overworld biomes. The server ore toggle gates the custom feature even when a datapack changes placement. Existing chunks are not regenerated. Restart after changing worldgen data and test in newly generated terrain.
 

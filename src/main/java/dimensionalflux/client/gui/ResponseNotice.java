@@ -4,7 +4,9 @@ import dimensionalflux.api.DimensionalConstants;
 import dimensionalflux.api.DimensionalTranslate;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+//? if <26.4.1 {
 import net.minecraft.network.chat.FormattedText;
+//?}
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.Util;
 

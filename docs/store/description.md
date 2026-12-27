@@ -191,7 +191,7 @@ Craft the guide with a **Book** and a **Dimensional Flux Shard**. The book opens
 | | |
 |---|---|
 | Minecraft | 26.1.2, 26.3 or 26.4.1 |
-| Loader | NeoForge 26.1.2.126+ (Minecraft 26.1.2), NeoForge 26.3.0.115+ (Minecraft 26.3), NeoForge 26.4.1.5-beta+ (Minecraft 26.4.1) |
+| Loader | NeoForge 26.1.2.126+ (Minecraft 26.1.2), NeoForge 26.3.0.115+ (Minecraft 26.3), NeoForge 26.4.1.7-beta+ (Minecraft 26.4.1) |
 | Java | 25 |
 | Required mods | Steelframe Lib |
 | Optional | Jade, Curios, FTB Teams, FTB Chunks, JEI, REI, KubeJS (KubeJS on Minecraft 26.1.2 only) |

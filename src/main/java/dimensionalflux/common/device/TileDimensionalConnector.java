@@ -204,12 +204,27 @@ public abstract class TileDimensionalConnector extends TileDimensionalDevice {
 
     /** The faces bound to a machine, one bit per direction. */
     private int mConnectedSides;
+    /** Watches the mounting face for capability invalidations even when no energy handler is exposed yet. */
+    @javax.annotation.Nullable
+    private net.neoforged.neoforge.capabilities.BlockCapabilityCache<net.neoforged.neoforge.transfer.energy.EnergyHandler, Direction> mWatchCache;
+    @javax.annotation.Nullable
+    private BlockPos mWatchPos;
+    @javax.annotation.Nullable
+    private Direction mWatchFace;
 
     /** Binds the transfer to the block on the mounting face, and tells clients when that changes. */
     public void refreshMountingSide() {
         if (!(level instanceof net.minecraft.server.level.ServerLevel serverLevel)) return;
         Direction mount = getMountingSide();
         BlockPos neighbor = worldPosition.relative(mount);
+        Direction face = mount.getOpposite();
+        if (mWatchCache == null || !neighbor.equals(mWatchPos) || face != mWatchFace) {
+            mWatchPos = neighbor.immutable();
+            mWatchFace = face;
+            mWatchCache = net.neoforged.neoforge.capabilities.BlockCapabilityCache.create(
+                    Capabilities.Energy.BLOCK, serverLevel, mWatchPos, mWatchFace,
+                    () -> !isRemoved(), this::refreshMountingSide);
+        }
         int connected = getTransferHandler().bindMachine(serverLevel, neighbor, mount)
                 ? 1 << mount.get3DDataValue() : 0;
         if (mConnectedSides != connected) {
