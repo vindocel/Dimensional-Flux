@@ -34,6 +34,7 @@ public final class ClientCache {
         sNetworks.clear();
         sNetworks.trim();
         sRecentPasswords.clear();
+        sSuperAdmin = false;
         DimensionalFlux.LOGGER.info("Released client network cache");
     }
 

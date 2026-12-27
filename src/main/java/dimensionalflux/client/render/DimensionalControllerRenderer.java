@@ -137,14 +137,20 @@ public class DimensionalControllerRenderer extends FloatingCrystalRenderer<TileD
             var litModels = new ArrayList<BlockStateModelPart>(Integer.bitCount(controller.lights));
             for (int remaining = controller.lights; remaining != 0; remaining &= remaining - 1) {
                 Light light = LIGHTS[Integer.numberOfTrailingZeros(remaining)];
-                litModels.add(models.getStandaloneModel(light.model));
+                BlockStateModelPart part = models.getStandaloneModel(light.model);
+                if (part != null) litModels.add(part);
             }
-            collector.submitBlockModel(stack, renderType, litModels, NO_TINTS,
-                    LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
+            if (!litModels.isEmpty()) {
+                collector.submitBlockModel(stack, renderType, litModels, NO_TINTS,
+                        LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
+            }
         }
         if (controller.dimDischarge) {
-            collector.submitBlockModel(stack, renderType, List.of(models.getStandaloneModel(BATTERY_DISCHARGE_DIM)),
-                    NO_TINTS, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+            BlockStateModelPart dimPart = models.getStandaloneModel(BATTERY_DISCHARGE_DIM);
+            if (dimPart != null) {
+                collector.submitBlockModel(stack, renderType, List.of(dimPart),
+                        NO_TINTS, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+            }
         }
         stack.popPose();
     }

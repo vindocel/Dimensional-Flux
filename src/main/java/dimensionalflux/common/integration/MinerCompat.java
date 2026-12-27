@@ -47,18 +47,19 @@ public final class MinerCompat {
         }
     }
 
-    private static final Map<String, Method> NAMED = new ConcurrentHashMap<>();
+    private static final Map<String, java.util.Optional<Method>> NAMED = new ConcurrentHashMap<>();
 
     @Nullable
     private static Method findMethod(Class<?> type, String name) {
         String key = type.getName() + "#" + name;
-        Method cached = NAMED.get(key);
-        if (cached != null) return cached;
+        java.util.Optional<Method> cached = NAMED.get(key);
+        if (cached != null) return cached.orElse(null);
         try {
             Method method = type.getMethod(name);
-            NAMED.put(key, method);
+            NAMED.put(key, java.util.Optional.of(method));
             return method;
         } catch (NoSuchMethodException e) {
+            NAMED.put(key, java.util.Optional.empty());
             return null;
         }
     }

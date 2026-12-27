@@ -69,7 +69,8 @@ public final class NetworkSync {
             case SUMMARY -> PacketDistributor.sendToPlayer(player, new NetworkSummaryPayload(List.of(network.summary())));
             case MEMBERS -> {
                 if (network instanceof ServerDimensionalNetwork server) {
-                    PacketDistributor.sendToPlayer(player, new NetworkMembersPayload(id, server.membersView()));
+                    PacketDistributor.sendToPlayer(player, new NetworkMembersPayload(id,
+                            server.membersView(dimensionalflux.common.data.SuperAdmin.isActive(player))));
                 }
             }
             case CONNECTIONS -> {

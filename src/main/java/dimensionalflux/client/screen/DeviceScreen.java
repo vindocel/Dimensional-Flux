@@ -117,6 +117,14 @@ public final class DeviceScreen extends SteelframeContainerScreen<DimensionalMen
         mResponseListeners.computeIfAbsent(key, k -> new ArrayList<>()).add(listener);
     }
 
+    private @Nullable Map<Integer, Map<String, IntConsumer>> mKeyedListeners;
+
+    /** Registers a response listener keyed by {@code windowKey}, replacing any earlier listener for the same pair. */
+    public void onResponse(int key, String windowKey, IntConsumer listener) {
+        if (mKeyedListeners == null) mKeyedListeners = new HashMap<>();
+        mKeyedListeners.computeIfAbsent(key, k -> new HashMap<>()).put(windowKey, listener);
+    }
+
     // requests answered in send order, each answer going to the window that sent it while that window is open
     private @Nullable Map<Integer, java.util.ArrayDeque<Map.Entry<String, IntConsumer>>> mExpected;
 
@@ -162,14 +170,20 @@ public final class DeviceScreen extends SteelframeContainerScreen<DimensionalMen
     private void onResponse(int key, int code) {
         Responses.handle(this, key, code);
         var queue = mExpected == null ? null : mExpected.get(key);
-        if (queue != null && !queue.isEmpty()) {
+        while (queue != null && !queue.isEmpty()) {
             var pending = queue.removeFirst();
-            if (isWindowOpen(pending.getKey())) pending.getValue().accept(code);
-            return;
+            if (isWindowOpen(pending.getKey())) {
+                pending.getValue().accept(code);
+                return;
+            }
         }
         var listeners = mResponseListeners == null ? null : mResponseListeners.get(key);
         if (listeners != null) {
             for (IntConsumer listener : List.copyOf(listeners)) listener.accept(code);
+        }
+        var keyed = mKeyedListeners == null ? null : mKeyedListeners.get(key);
+        if (keyed != null) {
+            for (IntConsumer listener : List.copyOf(keyed.values())) listener.accept(code);
         }
     }
 
@@ -338,7 +352,7 @@ public final class DeviceScreen extends SteelframeContainerScreen<DimensionalMen
 
     private Tab navigation(EnumNavigationTab tab, boolean left) {
         Icon icon = tab == EnumNavigationTab.TAB_SETTING ? DfStyle.Icon.NETWORK_SETTINGS.icon
-                : DfStyle.Icon.values()[tab.ordinal()].icon;
+                : DfStyle.Icon.of(tab).icon;
         Component name = Component.literal(tab.getTranslatedName());
         Tab result = left ? Tab.left(icon, name) : Tab.right(icon, name);
         return result.opens(window(tab));

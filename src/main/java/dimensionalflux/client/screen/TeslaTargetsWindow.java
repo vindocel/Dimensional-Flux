@@ -90,8 +90,9 @@ final class TeslaTargetsWindow {
         return tesla.getBlockPos().offset(m.offset());
     }
 
+    @javax.annotation.Nullable
     private GlobalPos globalPos(BlockPos pos) {
-        return GlobalPos.of(tesla.getLevel().dimension(), pos);
+        return tesla.getLevel() == null ? null : GlobalPos.of(tesla.getLevel().dimension(), pos);
     }
 
     private void content(Panel panel) {
@@ -164,7 +165,8 @@ final class TeslaTargetsWindow {
             c.fill(x + 1, y + 2, x + 3, y + ROW_H - 2, enabled ? 0xFF000000 | DimensionalDeviceType.BROADCASTER.mColor : 0xFF8A8A8A);
             g.item(new ItemStack(m.state().getBlock().asItem()), x + 5, y + (ROW_H - 16) / 2);
             int by = y + (ROW_H - SMALL) / 2;
-            action(c, DfStyle.Icon.HIGHLIGHT, highlightX(), by, mouseX, mouseY, BlockHighlighter.isHighlighted(globalPos(pos)));
+            var gp = globalPos(pos);
+            action(c, DfStyle.Icon.HIGHLIGHT, highlightX(), by, mouseX, mouseY, gp != null && BlockHighlighter.isHighlighted(gp));
             action(c, DfStyle.Icon.EDIT, editX(), by, mouseX, mouseY, false);
             int textX = x + 24, right = highlightX() - 4;
             c.scrollingText(displayName(m), textX, y + 3, right - textX, enabled ? text : muted);
@@ -210,7 +212,8 @@ final class TeslaTargetsWindow {
             int by = rowY(i) + (ROW_H - SMALL) / 2;
             if (inside(mouseX, mouseY, highlightX(), by, SMALL, SMALL)) {
                 DfStyle.playClick();
-                BlockHighlighter.toggle(globalPos(worldPos(m)), tesla.getNetworkID());
+                var gp = globalPos(worldPos(m));
+                if (gp != null) BlockHighlighter.toggle(gp, tesla.getNetworkID());
                 return true;
             }
             if (inside(mouseX, mouseY, editX(), by, SMALL, SMALL)) {

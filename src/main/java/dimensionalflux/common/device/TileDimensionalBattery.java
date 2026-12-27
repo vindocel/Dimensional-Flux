@@ -72,15 +72,18 @@ public class TileDimensionalBattery extends TileDimensionalDevice {
     public void fillUp() {
         mHandler.fillUp();
         mEnergyChanged = true;
+        if (level != null && !level.isClientSide()) {
+            updateBlock(true);
+        }
     }
 
     @Override
     protected void onServerTick() {
         super.onServerTick();
-        if (isDormant()) {
+        if (isDormant() && !mEnergyChanged) {
             return;
         }
-        updateBlock();
+        updateBlock(false);
         //noinspection ConstantConditions
         if (mEnergyChanged && (level.getGameTime() & SYNC_MASK) == 0) {
             NetworkSync.sendEnergyToTracking(this, mHandler.getBuffer());
@@ -98,7 +101,7 @@ public class TileDimensionalBattery extends TileDimensionalDevice {
         return (int) Math.max(1, Math.min(8, Math.ceil(8.0 * stored / capacity)));
     }
 
-    private void updateBlock() {
+    private void updateBlock(boolean forceGauge) {
         int signal = getComparatorSignal();
         if (signal != mComparatorSignal) {
             mComparatorSignal = signal;
@@ -111,7 +114,7 @@ public class TileDimensionalBattery extends TileDimensionalDevice {
             mFlowTicks = Long.signum(change) * FLOW_HOLD_TICKS;
         }
         //noinspection ConstantConditions
-        if (level.getGameTime() % GAUGE_TICKS != 0) {
+        if (!forceGauge && level.getGameTime() % GAUGE_TICKS != 0) {
             return;
         }
         BlockState state = getBlockState();

@@ -148,7 +148,7 @@ In **Members**, owners and administrators can give players **User** access and s
 
 ## 🌩️ Tesla Broadcaster
 
-The Tesla powers the machines inside a cube from **9 to 32 blocks** on a side. Each axis has its own offset, so the broadcaster can sit at the edge or in a corner of the room it powers.
+The Tesla powers the machines inside a cube from **9 to 32 blocks** on a side by default (configurable up to **64** in the server config). Each axis has its own offset, so the broadcaster can sit at the edge or in a corner of the room it powers.
 
 Its area window has a live 3D preview of the covered machines, drawn as idle models:
 

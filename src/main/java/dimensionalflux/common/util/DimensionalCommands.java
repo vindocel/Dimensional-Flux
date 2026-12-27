@@ -64,13 +64,40 @@ public final class DimensionalCommands {
     /** Returns how many players changed. */
     private static int setSuperAdmin(CommandSourceStack source, Collection<NameAndId> targets, boolean enable) {
         int changed = 0;
+        int offline = 0;
+        int denied = 0;
+        int unchanged = 0;
         for (NameAndId profile : targets) {
             ServerPlayer player = source.getServer().getPlayerList().getPlayer(profile.id());
-            if (player != null && maySet(source, player) && SuperAdmin.set(player, enable)) {
+            if (player == null) {
+                offline++;
+                continue;
+            }
+            if (!maySet(source, player)) {
+                denied++;
+                continue;
+            }
+            if (SuperAdmin.set(player, enable)) {
                 NetworkSync.syncPlayerData(player);
                 player.sendSystemMessage(Component.translatable(enable
                         ? "gui.dimensionalflux.superadmin.on" : "gui.dimensionalflux.superadmin.off"));
+                if (source.getEntity() != player) {
+                    source.sendSuccess(() -> Component.literal(player.getGameProfile().name() + ": ")
+                            .append(Component.translatable(enable
+                                    ? "gui.dimensionalflux.superadmin.on" : "gui.dimensionalflux.superadmin.off")), false);
+                }
                 changed++;
+            } else {
+                unchanged++;
+            }
+        }
+        if (changed == 0) {
+            if (denied > 0) {
+                source.sendFailure(Component.translatable("gui.dimensionalflux.response.no_permission"));
+            } else if (offline > 0) {
+                source.sendFailure(Component.literal("Target player is offline."));
+            } else if (unchanged > 0) {
+                source.sendFailure(Component.literal("Super admin state is already " + (enable ? "enabled" : "disabled") + "."));
             }
         }
         return changed;

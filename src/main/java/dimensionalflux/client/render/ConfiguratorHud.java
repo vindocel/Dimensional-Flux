@@ -205,41 +205,4 @@ public final class ConfiguratorHud {
         int inset = Math.max(0, width - font.width(text));
         DfStyle.scrollingText(g, font, text, x + inset, y, width - inset, color);
     }
-
-    private record Line(String text, int color) {}
-
-    private static List<Line> lines(TileDimensionalDevice device) {
-        List<Line> lines = new ArrayList<>();
-        String name = device.getCustomName().isEmpty() ? device.getDisplayStack().getHoverName().getString()
-                : device.getCustomName();
-        lines.add(new Line(name, 0xFFFFFFFF));
-        if (device.getNetworkID() == DimensionalConstants.INVALID_NETWORK_ID) {
-            lines.add(new Line(DimensionalTranslate.HUD_NO_NETWORK.get(), 0xFFB0B0B0));
-            return lines;
-        }
-        var network = ClientCache.getNetwork(device.getNetworkID());
-        if (!network.isValid()) {
-            lines.add(new Line(DimensionalTranslate.HUD_NO_ACCESS.get(), 0xFFB0B0B0));
-            return lines;
-        }
-        lines.add(new Line(network.getNetworkName(), 0xFF000000 | network.getNetworkColor()));
-        var stats = network.getStatistics();
-        lines.add(new Line(DimensionalTranslate.INPUT.get() + ": " + dimensionalflux.common.util.EnergyFormat.rate(stats.energyInput)
-                + "  1m " + dimensionalflux.common.util.EnergyFormat.rate(stats.minuteInput)
-                + "  1h " + dimensionalflux.common.util.EnergyFormat.rate(stats.hourInput), 0xFF69D18A));
-        lines.add(new Line(DimensionalTranslate.OUTPUT.get() + ": " + dimensionalflux.common.util.EnergyFormat.rate(stats.energyOutput)
-                + "  1m " + dimensionalflux.common.util.EnergyFormat.rate(stats.minuteOutput)
-                + "  1h " + dimensionalflux.common.util.EnergyFormat.rate(stats.hourOutput), 0xFFE77B70));
-        if (stats.deficit) {
-            var balance = dimensionalflux.client.gui.BalanceBadge.of(stats);
-            lines.add(new Line(balance.text(), balance.foreground()));
-        }
-        if (stats.batteryCount > 0) {
-            long capacity = (stats.batteryCount > 0 && DimensionalConfig.batteryCapacity > Long.MAX_VALUE / stats.batteryCount ? Long.MAX_VALUE : DimensionalConfig.batteryCapacity * stats.batteryCount);
-            int percent = capacity <= 0 ? 0 : (int) Math.min(100, stats.totalEnergy * 100.0 / capacity);
-            lines.add(new Line(DimensionalTranslate.HUD_BATTERIES.get() + ": " + dimensionalflux.common.util.EnergyFormat.stored(stats.totalEnergy)
-                    + " / " + dimensionalflux.common.util.EnergyFormat.stored(capacity) + " (" + percent + "%)", 0xFF7CC4CC));
-        }
-        return lines;
-    }
 }

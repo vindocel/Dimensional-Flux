@@ -266,6 +266,19 @@ public final class DfStyle {
             this.icon = icon;
             this.size = icon.width();
         }
+
+        public static Icon of(EnumNavigationTab tab) {
+            return switch (tab) {
+                case TAB_HOME -> HOME;
+                case TAB_SELECTION -> SELECTION;
+                case TAB_WIRELESS -> WIRELESS;
+                case TAB_CONNECTION -> CONNECTIONS;
+                case TAB_STATISTICS -> STATISTICS;
+                case TAB_MEMBER -> MEMBERS;
+                case TAB_SETTING -> SETTINGS;
+                case TAB_CREATE -> CREATE;
+            };
+        }
     }
 
     /** Draws an icon at its own size. */

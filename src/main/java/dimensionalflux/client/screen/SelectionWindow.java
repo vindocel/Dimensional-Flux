@@ -247,7 +247,10 @@ final class SelectionWindow {
         } else if (code == DimensionalConstants.RESPONSE_HAS_CONTROLLER) {
             screen.closeWindow("network_password");
             selected = null;
+            password = null;
             notice.show(code);
+        } else {
+            password = null;
         }
     }
 

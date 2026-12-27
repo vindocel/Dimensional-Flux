@@ -50,7 +50,7 @@ final class Prompt {
     static void build(DeviceScreen screen, Panel panel, DimensionalTranslate error, EnumNavigationTab wanted) {
         EnumNavigationTab tab = tab(wanted);
         DimensionalTranslate message = tab != wanted ? DimensionalTranslate.ERROR_NO_NETWORK : error;
-        var icon = DfStyle.Icon.values()[tab.ordinal()];
+        var icon = DfStyle.Icon.of(tab);
         int h = cardHeight(tab);
         panel.paint(c -> {
             var font = c.font();

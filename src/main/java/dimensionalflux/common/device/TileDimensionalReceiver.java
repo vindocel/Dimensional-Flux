@@ -266,7 +266,7 @@ public class TileDimensionalReceiver extends TileDimensionalConnector {
             from = getNetworkID();
             to = emitter.getNetworkID();
         }
-        NetworkBridges.update(pos, from, to);
+        NetworkBridges.update(pos, from, getBackupNetworkID(), to);
         //noinspection ConstantConditions
         if (Math.floorMod(level.getGameTime() + worldPosition.hashCode(), 20) == 0) {
             mLoop = NetworkBridges.inLoop(pos);

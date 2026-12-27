@@ -54,9 +54,15 @@ public class TeslaBroadcasterRenderer
     }
 
     // the arcs of each broadcaster on the client; finished arcs are dropped as they are drawn
-    private static final java.util.Map<Long, TeslaArcs> ARCS = new java.util.HashMap<>();
-    private static final java.util.Map<Long, Long> LAST_BOLT_TICK = new java.util.HashMap<>();
+    private static final java.util.Map<net.minecraft.core.GlobalPos, TeslaArcs> ARCS = new java.util.HashMap<>();
+    private static final java.util.Map<net.minecraft.core.GlobalPos, Long> LAST_BOLT_TICK = new java.util.HashMap<>();
     private static final net.minecraft.util.RandomSource BOLT_RANDOM = net.minecraft.util.RandomSource.create();
+
+    /** Clears all cached arc states when leaving a world. */
+    public static void clear() {
+        ARCS.clear();
+        LAST_BOLT_TICK.clear();
+    }
     /** Average game ticks between high-voltage arcs while transmitting. */
     private static final int BOLT_INTERVAL = 30;
     /** Crown radius and height of the ring the arcs leave from, in block units. */
@@ -79,18 +85,21 @@ public class TeslaBroadcasterRenderer
         state.area = entity.getArea();
         state.color = DimensionalColorHandler.getDeviceColor(entity);
         state.now = entity.getLevel() == null ? 0 : entity.getLevel().getGameTime() + partialTick;
-        long key = entity.getBlockPos().asLong();
-        state.arcs = ARCS.computeIfAbsent(key, k -> new TeslaArcs());
-        if (state.active && !state.hidden && entity.getLevel() != null &&
-                dimensionalflux.client.DeviceSettings.particles(entity.getBlockPos())) {
-            long tick = entity.getLevel().getGameTime();
-            Long last = LAST_BOLT_TICK.get(key);
-            if (last == null || last != tick) {
-                LAST_BOLT_TICK.put(key, tick);
-                if (BOLT_RANDOM.nextInt(BOLT_INTERVAL) == 0) {
-                    spawnArc(state.arcs, state.now);
+        if (entity.getLevel() != null) {
+            var key = net.minecraft.core.GlobalPos.of(entity.getLevel().dimension(), entity.getBlockPos());
+            state.arcs = ARCS.computeIfAbsent(key, k -> new TeslaArcs());
+            if (state.active && !state.hidden && dimensionalflux.client.DeviceSettings.particles(entity.getBlockPos())) {
+                long tick = entity.getLevel().getGameTime();
+                Long last = LAST_BOLT_TICK.get(key);
+                if (last == null || last != tick) {
+                    LAST_BOLT_TICK.put(key, tick);
+                    if (BOLT_RANDOM.nextInt(BOLT_INTERVAL) == 0) {
+                        spawnArc(state.arcs, state.now);
+                    }
                 }
             }
+        } else {
+            state.arcs = null;
         }
     }
 

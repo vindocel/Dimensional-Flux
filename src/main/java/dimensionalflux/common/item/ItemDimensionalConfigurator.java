@@ -120,6 +120,14 @@ public class ItemDimensionalConfigurator extends Item {
         if (!(context.getPlayer() instanceof ServerPlayer player)) {
             return InteractionResult.PASS;
         }
+        var clickedPos = context.getClickedPos();
+        var clickedState = context.getLevel().getBlockState(clickedPos);
+        if (clickedState.getBlock() instanceof dimensionalflux.common.block.TeslaBroadcasterBlock
+                && clickedState.hasProperty(dimensionalflux.common.block.TeslaBroadcasterBlock.HALF)
+                && clickedState.getValue(dimensionalflux.common.block.TeslaBroadcasterBlock.HALF)
+                == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER) {
+            clickedPos = clickedPos.below();
+        }
         if (isWrench(stack)) {
             // wrench mode: sneak picks a device up; a plain use reaches the block, which opens a device as usual
             if (player.isShiftKeyDown() && context.getLevel() instanceof net.minecraft.server.level.ServerLevel level
@@ -128,7 +136,7 @@ public class ItemDimensionalConfigurator extends Item {
             }
             return InteractionResult.PASS;
         }
-        if (!(context.getLevel().getBlockEntity(context.getClickedPos()) instanceof TileDimensionalDevice device)) {
+        if (!(context.getLevel().getBlockEntity(clickedPos) instanceof TileDimensionalDevice device)) {
             //? if >=26.4.1 {
             /*player.openMenu(new Provider(stack));
             *///?} else {

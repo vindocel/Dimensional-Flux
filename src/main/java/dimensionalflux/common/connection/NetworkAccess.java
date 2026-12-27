@@ -143,10 +143,15 @@ final class NetworkAccess {
         String scoreboardTeam = mNetwork.getScoreboardTeam();
         if (server == null || scoreboardTeam == null) return false;
         var scoreboard = server.getScoreboard();
-        return server.services().nameToIdCache().get(owner)
-                .map(profile -> scoreboard.getPlayersTeam(profile.name()))
-                .map(teamEntry -> scoreboardTeam.equals(teamEntry.getName()))
-                .orElse(false);
+        String name = server.services().nameToIdCache().get(owner)
+                .map(profile -> profile.name())
+                .orElseGet(() -> {
+                    NetworkMember member = mNetwork.getMemberByUUID(owner);
+                    return member == null ? null : member.getCachedName();
+                });
+        if (name == null || name.isEmpty()) return false;
+        var teamEntry = scoreboard.getPlayersTeam(name);
+        return teamEntry != null && scoreboardTeam.equals(teamEntry.getName());
     }
 
     /**

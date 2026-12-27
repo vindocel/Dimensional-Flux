@@ -26,6 +26,7 @@ public final class ClientEventHandler {
         ClientCache.release();
         dimensionalflux.client.ConfigServerState.clear();
         BlockHighlighter.clear();
+        dimensionalflux.client.render.TeslaBroadcasterRenderer.clear();
     }
 
     /** Steelframe controls look pressed while the left mouse button holds them down. */

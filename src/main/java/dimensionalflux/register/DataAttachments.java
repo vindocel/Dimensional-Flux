@@ -12,7 +12,7 @@ import java.util.function.Supplier;
 public final class DataAttachments {
 
     public static final DeferredRegister<AttachmentType<?>> REGISTER =
-            DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, DimensionalFlux.MODID);
+            DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, DimensionalFlux.MODID);
 
     /** The super admin flag of a player; the id is kept so saved players keep their flag. */
     public static final Supplier<AttachmentType<Boolean>> SUPER_ADMIN = REGISTER.register("player_data", SuperAdmin::attachment);

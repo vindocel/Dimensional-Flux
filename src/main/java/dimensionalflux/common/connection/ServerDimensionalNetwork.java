@@ -140,6 +140,12 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
     /** The explicit members with their presence, then the online players without a role as candidates. */
     @Nonnull
     public List<NetworkMember> membersView() {
+        return membersView(false);
+    }
+
+    /** Same as {@link #membersView()}, showing Super Admin status only to viewers who are themselves Super Admins. */
+    @Nonnull
+    public List<NetworkMember> membersView(boolean showSuperAdmin) {
         var players = ServerLifecycleHooks.getCurrentServer().getPlayerList();
         List<NetworkMember> members = new ArrayList<>(mMemberMap.size() + players.getPlayerCount());
         for (NetworkMember member : mMemberMap.values()) {
@@ -148,8 +154,9 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
         }
         for (ServerPlayer player : players.getPlayers()) {
             if (getMemberByUUID(player.getUUID()) == null) {
-                members.add(NetworkMember.candidate(player, SuperAdmin.isActive(player)
-                        ? AccessLevel.SUPER_ADMIN : AccessLevel.BLOCKED, hasSharedTeamAccess(player)));
+                AccessLevel level = showSuperAdmin && SuperAdmin.isActive(player)
+                        ? AccessLevel.SUPER_ADMIN : AccessLevel.BLOCKED;
+                members.add(NetworkMember.candidate(player, level, hasSharedTeamAccess(player)));
             }
         }
         return members;
@@ -304,9 +311,10 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
         mBufferBudget.record(result.consumed());
         // energy staged for devices that use this network as their backup waits for them after the cycle
         long guests = mGuestDemandLast;
-        mCycle.moveExcessToBatteries(mAll, mBatteries, bufferedEnergy() - heldForDemand() - guests - getBufferCapacity());
+        long available = SaturatingMath.subtract(SaturatingMath.subtract(bufferedEnergy(), heldForDemand()), guests);
+        mCycle.moveExcessToBatteries(mAll, mBatteries, SaturatingMath.subtract(available, getBufferCapacity()));
         // buffers never hold more than the ceiling between cycles: what neither the machines nor the batteries took is lost
-        mCycle.discardAbove(mAll, bufferedEnergy() - heldForDemand() - guests - BufferBudget.MAXIMUM);
+        mCycle.discardAbove(mAll, SaturatingMath.subtract(available, BufferBudget.MAXIMUM));
         int batteryDirection = 0;
         for (var battery : mBatteries) {
             var handler = battery.getTransferHandler();
@@ -533,6 +541,7 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
     public void onDelete() {
         super.onDelete();
         new ArrayList<>(mAll).forEach(TileDimensionalDevice::disconnect);
+        new ArrayList<>(mToAdd).forEach(TileDimensionalDevice::disconnect);
         mAll.clear();
         mEmitters.clear();
         mReceivers.clear();
@@ -541,6 +550,7 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
         mMembers.clear();
         mToAdd.clear();
         mToRemove.clear();
+        mStatistics.clearTransient();
     }
 
     @Override

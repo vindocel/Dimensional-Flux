@@ -73,12 +73,12 @@ final class NetworkFormWindow {
             name = Bind.holder(network.getNetworkName());
         }
         name.set(name.get());
-        screen.onResponse(DimensionalConstants.REQUEST_CREATE_NETWORK, this::onCreateAnswer);
-        screen.onResponse(DimensionalConstants.REQUEST_EDIT_NETWORK, code -> {
+        screen.onResponse(DimensionalConstants.REQUEST_CREATE_NETWORK, key, this::onCreateAnswer);
+        screen.onResponse(DimensionalConstants.REQUEST_EDIT_NETWORK, key, code -> {
             sent = false;
             if (code == DimensionalConstants.RESPONSE_REJECT) screen.closeWindow(key);
         });
-        screen.onResponse(DimensionalConstants.REQUEST_DELETE_NETWORK, code -> {
+        screen.onResponse(DimensionalConstants.REQUEST_DELETE_NETWORK, key, code -> {
             if (purpose != Purpose.CREATE && !ClientCache.getNetwork(network().getNetworkID()).isValid()) screen.closeWindow(key);
         });
     }

@@ -58,6 +58,7 @@ public final class ServerPayloads {
     @Nullable
     private static DimensionalMenu menu(ServerPlayer player, int token) {
         return player.containerMenu.containerId == token && player.containerMenu instanceof DimensionalMenu menu
+                && menu.stillValid(player)
                 ? menu : null;
     }
 
@@ -164,7 +165,8 @@ public final class ServerPayloads {
                 }
                 DimensionalNetwork backup = DimensionalNetworkData.getNetwork(
                         msg.settings().getIntOr(DimensionalConstants.BACKUP_NETWORK, DimensionalConstants.INVALID_NETWORK_ID));
-                if (backup.isValid() && !backup.canPlayerAccess(player)) {
+                if (backup.isValid() && (!backup.canPlayerAccess(player)
+                        || !(backup instanceof ServerDimensionalNetwork serverBackup && serverBackup.allowsBackup(device.getOwnerUUID())))) {
                     respond(player, msg.token(), REQUEST_EDIT_TILE, RESPONSE_ACCESS_DENIED);
                     return;
                 }
@@ -198,12 +200,12 @@ public final class ServerPayloads {
             return;
         }
         DimensionalNetwork network = DimensionalNetworkData.getNetwork(msg.networkId());
-        if (device.getDeviceType().isController() && network.hasController()) {
-            respond(player, msg.token(), REQUEST_TILE_NETWORK, RESPONSE_HAS_CONTROLLER);
-            return;
-        }
         // an invalid network unlinks the device
         if (!network.isValid() || network.canPlayerAccess(player, msg.password())) {
+            if (device.getDeviceType().isController() && network.hasController()) {
+                respond(player, msg.token(), REQUEST_TILE_NETWORK, RESPONSE_HAS_CONTROLLER);
+                return;
+            }
             if (device.connect(network) && network instanceof ServerDimensionalNetwork serverNetwork) {
                 device.onLinkedByPlayer();
                 device.setOwnerUUID(player.getUUID());
@@ -229,7 +231,8 @@ public final class ServerPayloads {
             invalid(context, "network password");
             return;
         }
-        ItemStack stack = player.getMainHandItem();
+        ItemStack stack = player.getMainHandItem().is(RegistryItems.DIMENSIONAL_CONFIGURATOR.get())
+                ? player.getMainHandItem() : player.getOffhandItem();
         DimensionalMenu menu = menu(player, msg.token());
         if (menu == null || !(menu.mProvider instanceof ItemDimensionalConfigurator.Provider)
                 || !stack.is(RegistryItems.DIMENSIONAL_CONFIGURATOR.get())) {
@@ -364,7 +367,7 @@ public final class ServerPayloads {
                 // other players may ask for one network: the one their screen holds, if they may access it
                 DimensionalNetwork network = DimensionalNetworkData.getNetwork(msg.networkIds().getFirst());
                 allowed = network.isValid() && menu.mProvider.getNetworkID() == network.getNetworkID()
-                        && (network.getSharedTeam() == null || network.canPlayerAccess(player));
+                        && network.canPlayerAccess(player);
             }
         }
         if (!allowed) {
@@ -470,10 +473,7 @@ public final class ServerPayloads {
 
     static void onTeslaMachines(TeslaMachinesRequest msg, IPayloadContext context) {
         ServerPlayer player = player(context);
-        if (menu(player, msg.token()) == null) {
-            return;
-        }
-        if (player.level().isLoaded(msg.pos()) && player.level().getBlockEntity(msg.pos()) instanceof TileTeslaBroadcaster tesla
+        if (screenDevice(player, msg.token(), msg.pos()) instanceof TileTeslaBroadcaster tesla
                 && tesla.canPlayerAccess(player)) {
             PacketDistributor.sendToPlayer(player,
                     new TeslaMachinesPayload(msg.pos(), msg.history(), tesla.snapshotMachines(msg.history())));
@@ -512,10 +512,11 @@ public final class ServerPayloads {
         }
     }
 
-    /** Sneak and scroll with the Dimensional Configurator in the main hand: configure mode or wrench mode. */
+    /** Sneak and scroll with the Dimensional Configurator in either hand: configure mode or wrench mode. */
     static void onConfiguratorMode(dimensionalflux.network.c2s.ConfiguratorModeRequest msg, IPayloadContext context) {
         ServerPlayer player = player(context);
-        var stack = player.getMainHandItem();
+        var stack = player.getMainHandItem().is(RegistryItems.DIMENSIONAL_CONFIGURATOR.get())
+                ? player.getMainHandItem() : player.getOffhandItem();
         if (player.isShiftKeyDown() && stack.getItem() instanceof dimensionalflux.common.item.ItemDimensionalConfigurator) {
             dimensionalflux.common.item.ItemDimensionalConfigurator.toggleMode(player, stack);
         }
@@ -559,7 +560,7 @@ public final class ServerPayloads {
             return;
         }
         DimensionalNetwork network = device.getNetwork();
-        if (network.isValid() && (network.getSharedTeam() == null || network.canPlayerAccess(player))) {
+        if (network.isValid() && network.canPlayerAccess(player)) {
             NetworkSync.sendView(player, network, NetworkView.SUMMARY);
             NetworkSync.sendView(player, network, NetworkView.STATISTICS);
         }

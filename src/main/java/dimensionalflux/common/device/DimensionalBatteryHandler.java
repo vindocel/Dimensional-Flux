@@ -78,7 +78,9 @@ public class DimensionalBatteryHandler extends TransferHandler {
     }
 
     @Override
-    public void setLimit(long limit) {
-        super.setLimit(Math.min(limit, getMaxEnergyStorage()));
+    protected long clampLimit(long limit) {
+        long max = getMaxEnergyStorage();
+        long clamped = Math.max(0L, limit);
+        return max > 0 ? Math.min(clamped, max) : clamped;
     }
 }

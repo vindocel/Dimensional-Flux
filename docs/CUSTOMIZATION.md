@@ -6,12 +6,12 @@ This guide is for modpack creators, server administrators and modders. The serve
 
 | Target | Value |
 | --- | --- |
-| Minecraft | 26.1.2 and 26.3 |
-| NeoForge | 26.1.2.126 (Minecraft 26.1.2), 26.3.0.115 (Minecraft 26.3) |
+| Minecraft | 26.1.2, 26.3 and 26.4.1 |
+| NeoForge | 26.1.2.126 (Minecraft 26.1.2), 26.3.0.115 (Minecraft 26.3), 26.4.1.5-beta (Minecraft 26.4.1) |
 | Java | 25 |
 | Mod ID | `dimensionalflux` |
-| Data pack version | 101.1 (Minecraft 26.1.2), 121.0 (Minecraft 26.3) |
-| Optional scripting | Minecraft 26.1.2: KubeJS `26.1.2-8.0.8`, Rhino `2101.2.8-build.91`, and their required runtime dependencies. Minecraft 26.3: not available yet (no KubeJS build for 26.3) |
+| Data pack version | 101.1 (Minecraft 26.1.2), 121.0 (Minecraft 26.3 and 26.4.1) |
+| Optional scripting | Minecraft 26.1.2: KubeJS `26.1.2-8.0.8`, Rhino `2101.2.8-build.91`, and their required runtime dependencies. Minecraft 26.3 and 26.4.1: not available yet (no KubeJS build for those versions) |
 
 For gameplay instructions, see the [README](../README.md) and the craftable in-game guide.
 
@@ -357,7 +357,7 @@ ServerEvents.tags('item', event => {
 
 | Feature | Supported customization |
 | --- | --- |
-| All ten server options in section 3 | TOML, local-world editor or config event |
+| All sixteen server options in section 3 | TOML, local-world editor or config event |
 | Filter entries and tag rules | TOML, editor, config event or blacklist event |
 | Survival recipes, ore drops and tags | Datapacks and the corresponding standard KubeJS APIs |
 | Ore placement frequency, height providers and biome insertion | Datapack overrides, within the custom feature's host restrictions |

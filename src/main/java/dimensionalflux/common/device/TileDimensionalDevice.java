@@ -649,7 +649,11 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
             }
         }
         if (tag.contains(MACHINE_NAME_KEY)) {
-            renameMountedMachine(tag.getStringOr(MACHINE_NAME_KEY, ""));
+            String name = tag.getStringOr(MACHINE_NAME_KEY, "").strip();
+            if (name.length() > MAX_MACHINE_NAME_LENGTH) {
+                name = name.substring(0, MAX_MACHINE_NAME_LENGTH);
+            }
+            renameMountedMachine(name);
         }
         boolean sort = getTransferHandler().changeSettings(tag);
         if (sort && mNetwork.isValid()) {
@@ -657,7 +661,12 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
         }
         if (tag.contains(DimensionalConstants.BACKUP_NETWORK) && usesBackup()) {
             int backup = tag.getIntOr(DimensionalConstants.BACKUP_NETWORK, DimensionalConstants.INVALID_NETWORK_ID);
-            mBackupNetworkID = backup == mNetworkID ? DimensionalConstants.INVALID_NETWORK_ID : backup;
+            int next = backup == mNetworkID ? DimensionalConstants.INVALID_NETWORK_ID : backup;
+            if (next != mBackupNetworkID) {
+                mBackupState = BACKUP_IDLE;
+                mLastBackupEnergy = Long.MIN_VALUE / 2;
+            }
+            mBackupNetworkID = next;
             mBackupAccessChecked = false;
         }
         if (tag.contains(DimensionalConstants.REDSTONE) && usesRedstone()) {
@@ -878,14 +887,23 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
     /** Applies the settings and reports the result of applying the stored network. */
     public final int pasteConfigurationResult(@Nonnull ItemStack stack, @Nonnull Player player) {
         assert level != null && !level.isClientSide();
+        DimensionalDeviceConfigComponent configuration = stack.get(DimensionalDataComponents.DIMENSIONAL_CONFIG);
+        if (configuration == null) {
+            return DimensionalConstants.RESPONSE_REJECT;
+        }
         DimensionalNetwork previous = mNetwork;
-        applyComponentsFromItemStack(stack);
-        DimensionalNetwork target = DimensionalNetworkData.getNetwork(mNetworkID);
+        DimensionalNetwork target = DimensionalNetworkData.getNetwork(configuration.networkId());
         int result = target == previous ? DimensionalConstants.RESPONSE_SUCCESS : relink(target, player);
         if (result != DimensionalConstants.RESPONSE_SUCCESS) {
-            // the other settings stay; the link goes back to what it was
-            mNetworkID = previous.getNetworkID();
+            return result;
         }
+        if (configuration.customName().isPresent()) {
+            String name = configuration.customName().get();
+            if (name.length() <= MAX_CUSTOM_NAME_LENGTH) {
+                mCustomName = name;
+            }
+        }
+        getTransferHandler().applyConfiguration(configuration, getTransferHandler().getBuffer());
         if (mNetwork instanceof ServerDimensionalNetwork network) {
             network.markSortConnections();
         }
@@ -936,7 +954,6 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
 
     @Override
     public void onPlayerOpened(Player player) {
-        assert mPlayerUsing == null;
         mPlayerUsing = player;
         // the new viewer gets the whole history with the first figures
         mSentHistoryVersion = -1;
@@ -944,8 +961,9 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
 
     @Override
     public void onPlayerClosed(Player player) {
-        assert level.isClientSide() || mPlayerUsing == player;
-        mPlayerUsing = null;
+        if (mPlayerUsing == player || level == null || level.isClientSide()) {
+            mPlayerUsing = null;
+        }
     }
 
     // ---- figures ----

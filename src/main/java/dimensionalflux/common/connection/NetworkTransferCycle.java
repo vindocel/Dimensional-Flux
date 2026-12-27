@@ -184,7 +184,7 @@ final class NetworkTransferCycle {
         long unmet = 0;
         for (int i = 0; i < group.size(); i++) {
             var handler = group.get(i).getTransferHandler();
-            long share = total == 0 ? 0 : (long) Math.floor(gathered * (requests[i] / (double) total));
+            long share = total == 0 ? 0 : portion(gathered, requests[i], total);
             share = Math.min(share, Math.min(requests[i], gathered - given));
             if (i == group.size() - 1) {
                 // whatever rounding left goes to the last consumer that still asks
@@ -468,7 +468,10 @@ final class NetworkTransferCycle {
         mConsumers.reset(mConsumerList);
         for (var donor : mConsumerList) {
             var source = donor.getTransferHandler();
-            long surplus = Math.max(0, source.getBuffer() - source.getCycleDemand());
+            long reserved = source instanceof dimensionalflux.common.device.TeslaBroadcasterHandler
+                    ? SaturatingMath.add(source.getHeldForDemand(), source.getCycleDemand())
+                    : Math.max(source.getCycleDemand(), source.getHeldForDemand());
+            long surplus = Math.max(0, SaturatingMath.subtract(source.getBuffer(), reserved));
             for (int i = mConsumers.live(0); surplus > 0 && i < mConsumers.size(); i = mConsumers.live(i + 1)) {
                 var consumer = mConsumers.get(i);
                 if (consumer == donor) continue;

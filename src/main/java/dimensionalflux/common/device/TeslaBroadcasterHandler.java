@@ -73,8 +73,12 @@ public class TeslaBroadcasterHandler extends TransferHandler {
 
     public void setTargets(@Nonnull List<Target> targets) {
         mTargets = targets;
-        mDelivered.keySet().removeIf(pos -> targets.stream().noneMatch(t -> t.entity().getBlockPos().equals(pos)));
-        mHistories.keySet().retainAll(targets.stream().map(t -> t.entity().getBlockPos()).collect(java.util.stream.Collectors.toSet()));
+        java.util.Set<BlockPos> active = new java.util.HashSet<>(targets.size());
+        for (Target t : targets) {
+            active.add(t.entity().getBlockPos());
+        }
+        mDelivered.keySet().retainAll(active);
+        mHistories.keySet().retainAll(active);
     }
 
     /** Samples the previous completed cycle, including zero delivery while idle. */
@@ -107,7 +111,8 @@ public class TeslaBroadcasterHandler extends TransferHandler {
             return;
         }
         mMachineDemand = sendToMachines(getLimit(), true, false, null);
-        mDesired = mMachineDemand + chargePlayers(getLimit() - mMachineDemand, true);
+        mDesired = dimensionalflux.common.util.SaturatingMath.add(mMachineDemand,
+                chargePlayers(getLimit() - mMachineDemand, true));
     }
 
     @Override

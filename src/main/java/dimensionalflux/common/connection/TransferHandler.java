@@ -214,8 +214,12 @@ public abstract class TransferHandler {
         return mSettings.limit();
     }
 
+    protected long clampLimit(long limit) {
+        return Math.max(0L, limit);
+    }
+
     public void setLimit(long limit) {
-        mSettings = mSettings.withLimit(limit);
+        mSettings = mSettings.withLimit(clampLimit(limit));
     }
 
     public boolean getDisableLimit() {
@@ -236,7 +240,7 @@ public abstract class TransferHandler {
             next = next.withBypassLimit(tag.getBooleanOr(DimensionalConstants.DISABLE_LIMIT, false));
         }
         if (tag.contains(DimensionalConstants.LIMIT)) {
-            next = next.withLimit(tag.getLongOr(DimensionalConstants.LIMIT, 0L));
+            next = next.withLimit(clampLimit(tag.getLongOr(DimensionalConstants.LIMIT, 0L)));
         }
         return applySettings(next);
     }

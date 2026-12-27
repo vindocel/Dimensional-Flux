@@ -30,7 +30,7 @@ public record ConfigWipeRecipe(ShapelessRecipe recipe) implements CraftingRecipe
         ItemStack result = recipe.assemble(input);
         if (Block.byItem(result.getItem()) instanceof DimensionalBatteryBlock) {
             input.items().stream()
-                    .filter(stack -> stack.has(DimensionalDataComponents.DIMENSIONAL_CONFIG))
+                    .filter(stack -> stack.has(DimensionalDataComponents.STORED_ENERGY))
                     .findFirst()
                     .ifPresent(battery -> result.copyFrom(battery, DimensionalDataComponents.STORED_ENERGY));
         }

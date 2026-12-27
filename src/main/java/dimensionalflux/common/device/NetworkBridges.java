@@ -15,7 +15,7 @@ import java.util.Set;
  */
 public final class NetworkBridges {
 
-    private record Bridge(int from, int to) {
+    private record Bridge(int from, int backup, int to) {
     }
 
     private static final Map<GlobalPos, Bridge> BRIDGES = new HashMap<>();
@@ -25,10 +25,15 @@ public final class NetworkBridges {
 
     /** Records the bridge of a Receiver, or forgets it when {@code from} or {@code to} is invalid or the same. */
     static void update(GlobalPos receiver, int from, int to) {
+        update(receiver, from, -1, to);
+    }
+
+    /** Records the bridge of a Receiver including its optional backup source network. */
+    static void update(GlobalPos receiver, int from, int backup, int to) {
         if (from < 0 || to < 0 || from == to) {
             BRIDGES.remove(receiver);
         } else {
-            BRIDGES.put(receiver, new Bridge(from, to));
+            BRIDGES.put(receiver, new Bridge(from, backup >= 0 && backup != to ? backup : -1, to));
         }
     }
 
@@ -36,7 +41,7 @@ public final class NetworkBridges {
         BRIDGES.remove(receiver);
     }
 
-    /** Whether the bridge of this Receiver closes a loop: its target network leads back to its own one. */
+    /** Whether the bridge of this Receiver closes a loop: its target network leads back to its primary or backup network. */
     static boolean inLoop(GlobalPos receiver) {
         Bridge bridge = BRIDGES.get(receiver);
         if (bridge == null) {
@@ -45,13 +50,16 @@ public final class NetworkBridges {
         Map<Integer, Set<Integer>> edges = new HashMap<>();
         for (Bridge b : BRIDGES.values()) {
             edges.computeIfAbsent(b.from(), k -> new HashSet<>()).add(b.to());
+            if (b.backup() >= 0) {
+                edges.computeIfAbsent(b.backup(), k -> new HashSet<>()).add(b.to());
+            }
         }
         Set<Integer> seen = new HashSet<>();
         ArrayDeque<Integer> queue = new ArrayDeque<>();
         queue.add(bridge.to());
         while (!queue.isEmpty()) {
             int network = queue.poll();
-            if (network == bridge.from()) {
+            if (network == bridge.from() || (bridge.backup() >= 0 && network == bridge.backup())) {
                 return true;
             }
             if (seen.add(network)) {

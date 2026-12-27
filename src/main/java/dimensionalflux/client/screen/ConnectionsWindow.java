@@ -49,6 +49,7 @@ final class ConnectionsWindow {
     private MachineOrder order = MachineOrder.AUTOMATIC;
     private @Nullable PagedList<IDimensionalDevice> list;
     private List<IDimensionalDevice> rows = List.of();
+    private java.util.Map<IDimensionalDevice, Integer> rowIndices = new java.util.IdentityHashMap<>();
 
     private ConnectionsWindow(DeviceScreen screen) {
         this.screen = screen;
@@ -94,6 +95,10 @@ final class ConnectionsWindow {
         }
         next.sort(order.comparator(ORDER, ConnectionsWindow::displayName, ConnectionsWindow::consumption));
         rows = next;
+        rowIndices.clear();
+        for (int i = 0; i < next.size(); i++) {
+            rowIndices.put(next.get(i), i);
+        }
     }
 
     private void content(Panel panel) {
@@ -130,7 +135,7 @@ final class ConnectionsWindow {
         boolean dark = c.theme().dark();
         // a clean row: alternating faint bands over the list row, the device type stripe, the item, the name, the transfer
         c.fill(x, y, x + width, y + height, c.theme().panel());
-        if (rows.indexOf(row) % 2 == 1) c.fill(x, y, x + width, y + height, dark ? 0x14FFFFFF : 0x14000000);
+        if ((rowIndices.getOrDefault(row, 0) & 1) == 1) c.fill(x, y, x + width, y + height, dark ? 0x14FFFFFF : 0x14000000);
         c.fill(x + 1, y + 2, x + 3, y + height - 2, 0xFF000000 | row.getDeviceType().mColor);
         c.graphics().item(row.getDisplayStack(), x + 5, y + (height - 16) / 2);
         int text = c.theme().readable(DfStyle.TEXT), muted = c.theme().readable(DfStyle.TEXT_MUTED);

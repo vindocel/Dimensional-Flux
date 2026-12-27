@@ -59,6 +59,13 @@ final class DimensionalFluxGameTests {
     private static final Identifier POINT_PRIORITY = DimensionalFlux.location("port_point_priority");
     private static final Identifier PLACEMENT_ACCESS = DimensionalFlux.location("port_placement_access");
     private static final Identifier CONFIGURATOR_PASTE = DimensionalFlux.location("port_configurator_paste");
+    private static final Identifier PASTE_BATTERY_ENERGY = DimensionalFlux.location("paste_preserves_battery_energy");
+    private static final Identifier PASTE_DENIED_ATOMIC = DimensionalFlux.location("paste_denied_does_not_mutate");
+    private static final Identifier BACKUP_UNDERFLOW = DimensionalFlux.location("backup_max_long_guest_no_underflow");
+    private static final Identifier DELETE_QUEUED = DimensionalFlux.location("delete_disconnects_queued_device");
+    private static final Identifier MEMBERS_MASK_SUPER = DimensionalFlux.location("members_view_masks_super_admin");
+    private static final Identifier WIPE_ENERGY = DimensionalFlux.location("config_wipe_preserves_energy_without_config");
+    private static final Identifier DORMANT_BATTERY = DimensionalFlux.location("dormant_battery_fillup_updates_gauge");
     private static final Identifier CONFIGURATOR_WAND = DimensionalFlux.location("port_configurator_wand");
     private static final Identifier DEVICE_RECIPES = DimensionalFlux.location("port_device_recipes");
     private static final Identifier MONITORING = DimensionalFlux.location("port_monitoring");
@@ -150,6 +157,13 @@ final class DimensionalFluxGameTests {
             registry.register(POINT_PRIORITY, DimensionalFluxGameTests::pointPriority);
             registry.register(PLACEMENT_ACCESS, DimensionalFluxGameTests::placementAccess);
             registry.register(CONFIGURATOR_PASTE, DimensionalFluxGameTests::configuratorPaste);
+            registry.register(PASTE_BATTERY_ENERGY, DimensionalFluxGameTests::pastePreservesBatteryEnergy);
+            registry.register(PASTE_DENIED_ATOMIC, DimensionalFluxGameTests::pasteDeniedDoesNotMutate);
+            registry.register(BACKUP_UNDERFLOW, DimensionalFluxGameTests::backupMaxLongGuestNoUnderflow);
+            registry.register(DELETE_QUEUED, DimensionalFluxGameTests::deleteDisconnectsQueuedDevice);
+            registry.register(MEMBERS_MASK_SUPER, DimensionalFluxGameTests::membersViewMasksSuperAdmin);
+            registry.register(WIPE_ENERGY, DimensionalFluxGameTests::configWipePreservesEnergyWithoutConfig);
+            registry.register(DORMANT_BATTERY, DimensionalFluxGameTests::dormantBatteryFillupUpdatesGauge);
             registry.register(CONFIGURATOR_WAND, DimensionalFluxGameTests::configuratorWand);
             registry.register(DEVICE_RECIPES, DimensionalFluxGameTests::deviceRecipes);
             registry.register(MONITORING, DimensionalFluxGameTests::monitoring);
@@ -218,7 +232,7 @@ final class DimensionalFluxGameTests {
         event.registerTest(TESLA_VISITORS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TESLA_VISITORS), data));
         event.registerTest(PLAYER_ACCESS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, PLAYER_ACCESS), data));
         event.registerTest(MEMBER_CHARGING_SLOTS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MEMBER_CHARGING_SLOTS), data));
-        for (Identifier id : List.of(TELEMETRY, TRANSFER, STORAGE, SECURITY, CELL, MATERIALS, PLUG_PRIORITY, POINT_PRIORITY, PLACEMENT_ACCESS, CONFIGURATOR_PASTE, CONFIGURATOR_WAND, DEVICE_RECIPES, MONITORING, ORE_GENERATION, MAP_COLORS, SATURATION, SHARD_RECIPES, MOUNTING_FACE, CONNECTOR_ORIENTATION, ACTIVE_STATE, TESLA_AREA, TESLA_OFFSET, TESLA_PREVIEW, HIDE_BLOCK, TESLA_TARGETS, TESLA_INPUTS, MACHINE_EDIT, STAGING_CEILING, REDSTONE_MODE, SHARE_BY_DEMAND, SCOREBOARD_TEAM, RECEIVER_PULL, NETWORK_BRIDGE, BRIDGE_LOOP, STEADY_PULL, GREEDY_PULL, BATTERY_POOL, CHUNK_ONLINE_RULE, WRENCH_PICKUP, SPACED_PULL, TESLA_BACKUP, HOME_MACHINE_NAME, BACKUP_PULL, BACKUP_ACCESS, DEVICE_SHAPES, DEVICE_REQUESTS)) {
+        for (Identifier id : List.of(TELEMETRY, TRANSFER, STORAGE, SECURITY, CELL, MATERIALS, PLUG_PRIORITY, POINT_PRIORITY, PLACEMENT_ACCESS, CONFIGURATOR_PASTE, PASTE_BATTERY_ENERGY, PASTE_DENIED_ATOMIC, BACKUP_UNDERFLOW, DELETE_QUEUED, MEMBERS_MASK_SUPER, WIPE_ENERGY, DORMANT_BATTERY, CONFIGURATOR_WAND, DEVICE_RECIPES, MONITORING, ORE_GENERATION, MAP_COLORS, SATURATION, SHARD_RECIPES, MOUNTING_FACE, CONNECTOR_ORIENTATION, ACTIVE_STATE, TESLA_AREA, TESLA_OFFSET, TESLA_PREVIEW, HIDE_BLOCK, TESLA_TARGETS, TESLA_INPUTS, MACHINE_EDIT, STAGING_CEILING, REDSTONE_MODE, SHARE_BY_DEMAND, SCOREBOARD_TEAM, RECEIVER_PULL, NETWORK_BRIDGE, BRIDGE_LOOP, STEADY_PULL, GREEDY_PULL, BATTERY_POOL, CHUNK_ONLINE_RULE, WRENCH_PICKUP, SPACED_PULL, TESLA_BACKUP, HOME_MACHINE_NAME, BACKUP_PULL, BACKUP_ACCESS, DEVICE_SHAPES, DEVICE_REQUESTS)) {
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
         // the deficit alert waits 30 seconds, so its test runs longer
@@ -2392,6 +2406,146 @@ final class DimensionalFluxGameTests {
             helper.assertTrue(plug.getNetwork() == network, "Pasted network was not linked in place");
             helper.assertTrue(plug.getRawPriority() == 42, "Pasted priority was not applied");
             helper.succeed();
+        });
+    }
+
+    /** Pasting configurator settings onto a filled Dimensional Battery keeps all stored FE intact. */
+    private static void pastePreservesBatteryEnergy(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "PasteBattery"));
+        var network = DimensionalNetworkData.getInstance().createNetwork(owner, "Paste battery", 0x3B82F6, SecurityLevel.PUBLIC, "");
+        var pos = new BlockPos(2, 2, 2);
+        helper.setBlock(pos, RegistryBlocks.DIMENSIONAL_BATTERY.get());
+        var battery = helper.getBlockEntity(pos, TileDimensionalBattery.class);
+        battery.setOwnerUUID(owner.getUUID());
+        battery.fillUp();
+        long before = battery.getTransferBuffer();
+        helper.assertTrue(before > 0, "Battery should hold energy before paste");
+        helper.runAfterDelay(2, () -> {
+            var stack = configuredStack(dimensionalflux.register.RegistryItems.DIMENSIONAL_CONFIGURATOR.get(), network.getNetworkID(), 17);
+            helper.assertTrue(battery.pasteConfiguration(stack, owner), "Paste onto battery was rejected");
+            helper.assertTrue(battery.getNetwork() == network, "Battery was not linked to pasted network");
+            helper.assertTrue(battery.getRawPriority() == 17, "Battery priority was not updated");
+            helper.assertTrue(battery.getTransferBuffer() == before,
+                    "Battery energy was wiped/changed on paste: " + battery.getTransferBuffer() + " vs " + before);
+            helper.succeed();
+        });
+    }
+
+    /** When pasting fails (e.g. second Controller on a network), existing settings and link remain untouched. */
+    private static void pasteDeniedDoesNotMutate(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "PasteAtomic"));
+        var netA = DimensionalNetworkData.getInstance().createNetwork(owner, "Atomic A", 0x22C55E, SecurityLevel.PUBLIC, "");
+        var netB = DimensionalNetworkData.getInstance().createNetwork(owner, "Atomic B", 0xEF4444, SecurityLevel.PUBLIC, "");
+        var firstPos = new BlockPos(2, 2, 2);
+        var secondPos = new BlockPos(4, 2, 2);
+        helper.setBlock(firstPos, RegistryBlocks.DIMENSIONAL_CONTROLLER.get());
+        helper.setBlock(secondPos, RegistryBlocks.DIMENSIONAL_CONTROLLER.get());
+        var first = helper.getBlockEntity(firstPos, dimensionalflux.common.device.TileDimensionalController.class);
+        var second = helper.getBlockEntity(secondPos, dimensionalflux.common.device.TileDimensionalController.class);
+        first.setOwnerUUID(owner.getUUID());
+        second.setOwnerUUID(owner.getUUID());
+        helper.assertTrue(first.connect(netA), "Could not link first controller");
+        helper.assertTrue(second.connect(netB), "Could not link second controller");
+        var nameTag = new net.minecraft.nbt.CompoundTag();
+        nameTag.putString(dimensionalflux.api.DimensionalConstants.CUSTOM_NAME, "KeepMe");
+        second.applySettings(nameTag);
+        second.getTransferHandler().setPriority(5);
+        helper.runAfterDelay(2, () -> {
+            var stack = new ItemStack(dimensionalflux.register.RegistryItems.DIMENSIONAL_CONFIGURATOR.get());
+            stack.set(DimensionalDataComponents.DIMENSIONAL_CONFIG, new dimensionalflux.common.data.DimensionalDeviceConfigComponent(
+                    netA.getNetworkID(), java.util.Optional.of("Overwrite"), java.util.Optional.of(99), java.util.Optional.of(1234L), java.util.Optional.of(true)));
+            int res = second.pasteConfigurationResult(stack, owner);
+            helper.assertTrue(res == dimensionalflux.api.DimensionalConstants.RESPONSE_HAS_CONTROLLER, "Expected RESPONSE_HAS_CONTROLLER, got " + res);
+            helper.assertTrue(second.getNetwork() == netB, "Network changed despite failure");
+            helper.assertTrue("KeepMe".equals(second.getCustomName()), "Custom name mutated despite failure: " + second.getCustomName());
+            helper.assertTrue(second.getRawPriority() == 5, "Priority mutated despite failure: " + second.getRawPriority());
+            helper.succeed();
+        });
+    }
+
+    /** A Long.MAX_VALUE backup guest demand must not underflow onEndServerTick() and wipe buffered energy. */
+    private static void backupMaxLongGuestNoUnderflow(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "UnderflowOwner"));
+        var backup = (dimensionalflux.common.connection.ServerDimensionalNetwork) DimensionalNetworkData.getInstance()
+                .createNetwork(owner, "Backup Underflow", 0x10B981, SecurityLevel.PUBLIC, "");
+        var pos = new BlockPos(2, 2, 2);
+        helper.setBlock(pos, RegistryBlocks.DIMENSIONAL_EMITTER.get());
+        var emitter = helper.getBlockEntity(pos, TileDimensionalEmitter.class);
+        emitter.setOwnerUUID(owner.getUUID());
+        helper.assertTrue(emitter.connect(backup), "Could not link emitter");
+        try (var tx = Transaction.openRoot()) {
+            emitter.getTransferHandler().insert(50_000, tx, 100_000);
+            tx.commit();
+        }
+        backup.lend(Long.MAX_VALUE);
+        backup.onEndServerTick();
+        helper.assertTrue(emitter.getTransferBuffer() == 50_000L,
+                "Buffered energy was wiped by Long.MAX_VALUE guest demand underflow: " + emitter.getTransferBuffer());
+        helper.succeed();
+    }
+
+    /** Deleting a network in the same tick a device was queued must disconnect the queued device. */
+    private static void deleteDisconnectsQueuedDevice(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "DeleteQueued"));
+        var net = DimensionalNetworkData.getInstance().createNetwork(owner, "Delete Me", 0xEF4444, SecurityLevel.PUBLIC, "");
+        var pos = new BlockPos(2, 2, 2);
+        helper.setBlock(pos, RegistryBlocks.DIMENSIONAL_RECEIVER.get());
+        var receiver = helper.getBlockEntity(pos, TileDimensionalReceiver.class);
+        receiver.setOwnerUUID(owner.getUUID());
+        helper.assertTrue(receiver.connect(net), "Could not queue receiver");
+        DimensionalNetworkData.getInstance().deleteNetwork(net);
+        helper.assertTrue(!receiver.getNetwork().isValid(), "Queued device stayed linked to deleted network");
+        helper.succeed();
+    }
+
+    /** Non-super-admin viewers must not see SUPER_ADMIN status in membersView(). */
+    private static void membersViewMasksSuperAdmin(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "MaskOwner"));
+        var net = (dimensionalflux.common.connection.ServerDimensionalNetwork) DimensionalNetworkData.getInstance()
+                .createNetwork(owner, "Mask Test", 0x3B82F6, SecurityLevel.PUBLIC, "");
+        var hidden = net.membersView(false);
+        helper.assertTrue(hidden.stream().noneMatch(m -> m.getAccessLevel() == AccessLevel.SUPER_ADMIN),
+                "membersView(false) leaked SUPER_ADMIN");
+        helper.succeed();
+    }
+
+    /** ConfigWipeRecipe preserves STORED_ENERGY even when DIMENSIONAL_CONFIG is absent. */
+    private static void configWipePreservesEnergyWithoutConfig(GameTestHelper helper) {
+        var battery = new ItemStack(RegistryBlocks.DIMENSIONAL_BATTERY.get().asItem());
+        battery.set(DimensionalDataComponents.STORED_ENERGY, 777_000L);
+        var recipe = new dimensionalflux.common.crafting.ConfigWipeRecipe(
+                new net.minecraft.world.item.crafting.ShapelessRecipe(
+                        new net.minecraft.world.item.crafting.Recipe.CommonInfo(true),
+                        new net.minecraft.world.item.crafting.CraftingRecipe.CraftingBookInfo(
+                                net.minecraft.world.item.crafting.CraftingBookCategory.MISC, ""),
+                        new net.minecraft.world.item.ItemStackTemplate(RegistryBlocks.DIMENSIONAL_BATTERY.get().asItem()),
+                        List.of(net.minecraft.world.item.crafting.Ingredient.of(RegistryBlocks.DIMENSIONAL_BATTERY.get().asItem()))));
+        var input = net.minecraft.world.item.crafting.CraftingInput.of(1, 1, List.of(battery));
+        var out = recipe.assemble(input);
+        long energy = out.getOrDefault(DimensionalDataComponents.STORED_ENERGY, 0L);
+        helper.assertTrue(energy == 777_000L, "ConfigWipeRecipe dropped STORED_ENERGY: " + energy);
+        helper.succeed();
+    }
+
+    /** fillUp() on an unlinked dormant battery wakes it enough to update charge blockstate and comparator. */
+    private static void dormantBatteryFillupUpdatesGauge(GameTestHelper helper) {
+        var pos = new BlockPos(2, 2, 2);
+        helper.setBlock(pos, RegistryBlocks.DIMENSIONAL_BATTERY.get());
+        var battery = helper.getBlockEntity(pos, TileDimensionalBattery.class);
+        helper.runAfterDelay(5, () -> {
+            battery.fillUp();
+            helper.runAfterDelay(2, () -> {
+                int charge = helper.getBlockState(pos).getValue(dimensionalflux.common.block.DimensionalBatteryBlock.CHARGE);
+                int comp = battery.getComparatorSignal();
+                helper.assertTrue(charge == 8, "Expected gauge charge 8 after fillUp(), got " + charge);
+                helper.assertTrue(comp == 15, "Expected comparator 15 after fillUp(), got " + comp);
+                helper.succeed();
+            });
         });
     }
 

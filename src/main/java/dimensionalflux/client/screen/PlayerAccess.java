@@ -244,10 +244,9 @@ final class PlayerAccess {
                 }).disabledWhen(() -> !canOpenCharging(), () -> reason(commonReason(true))).size(CONTENT_W, BUTTON_H),
                 X, BUTTON_ROW);
         if (viewer().canDelete()) {
-            panel.add(Button.text(DimensionalTranslate.TRANSFER_OWNERSHIP.getComponent(), () -> {
-                        transferPending = true;
-                        send(DimensionalConstants.MEMBERSHIP_TRANSFER_OWNERSHIP);
-                    }).armWithShift().labelColor(0xFFFF5555)
+            panel.add(Button.text(DimensionalTranslate.TRANSFER_OWNERSHIP.getComponent(), () ->
+                    send(DimensionalConstants.MEMBERSHIP_TRANSFER_OWNERSHIP, true))
+                    .armWithShift().labelColor(0xFFFF5555)
                     .disabledWhen(() -> !canTransfer(), () -> reason(transferReason()))
                     .size(CONTENT_W, BUTTON_H), X, BUTTON_ROW + BUTTON_STEP);
         }
@@ -266,7 +265,12 @@ final class PlayerAccess {
     }
 
     private void send(int type) {
+        send(type, false);
+    }
+
+    private void send(int type, boolean transfer) {
         if (screen.network().getNetworkID() != networkID) return;
+        transferPending = transfer;
         notice.clear();
         pendingTicks = PENDING_TICKS;
         screen.expect(DimensionalConstants.REQUEST_EDIT_MEMBER, key, this::onAnswer);

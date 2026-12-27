@@ -104,7 +104,7 @@ The heart of a network: wireless charging across dimensions and the statistics o
 
 Powers every machine inside its area, with no cables and no connectors.
 
-- 📐 Area from 9 to 32 blocks, offset on each axis.
+- 📐 Area from 9 to 32 blocks by default (configurable up to 64 in config), offset on each axis.
 - 🧊 Live 3D preview of the covered machines.
 - 🔦 **Show Area** draws a network-colored outline in the world.
 - ✅ Turn each machine on or off, rename it, give it its own priority and limit.
@@ -190,10 +190,10 @@ Craft the guide with a **Book** and a **Dimensional Flux Shard**. The book opens
 
 | | |
 |---|---|
-| Minecraft | 26.1.2 or 26.3 |
-| Loader | NeoForge 26.1.2.126+ (Minecraft 26.1.2), NeoForge 26.3.0.115+ (Minecraft 26.3) |
+| Minecraft | 26.1.2, 26.3 or 26.4.1 |
+| Loader | NeoForge 26.1.2.126+ (Minecraft 26.1.2), NeoForge 26.3.0.115+ (Minecraft 26.3), NeoForge 26.4.1.5-beta+ (Minecraft 26.4.1) |
 | Java | 25 |
-| Required mods | none |
+| Required mods | Steelframe Lib |
 | Optional | Jade, Curios, FTB Teams, FTB Chunks, JEI, REI, KubeJS (KubeJS on Minecraft 26.1.2 only) |
 
 ---

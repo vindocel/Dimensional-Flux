@@ -46,7 +46,8 @@ public class DimensionalMenu extends AbstractContainerMenu {
         return switch (mProvider) {
             case TileDimensionalDevice device -> device.isChunkLoaded() && device.getLevel() == player.level();
             case ItemDimensionalConfigurator.Provider ignored ->
-                    player.getMainHandItem().is(RegistryItems.DIMENSIONAL_CONFIGURATOR.get());
+                    player.getMainHandItem().is(RegistryItems.DIMENSIONAL_CONFIGURATOR.get())
+                            || player.getOffhandItem().is(RegistryItems.DIMENSIONAL_CONFIGURATOR.get());
             default -> false;
         };
     }

@@ -78,7 +78,6 @@ public final class DeviceSettings {
     public static boolean dark(BlockPos pos) {
         load();
         if (sApplyToAll || pos == null) {
-            if (pos != null) DARK.putIfAbsent(key(pos), sAllDark);
             return sAllDark;
         }
         return DARK.getOrDefault(key(pos), DEFAULT_DARK);
@@ -88,7 +87,6 @@ public final class DeviceSettings {
     public static boolean particles(BlockPos pos) {
         load();
         if (sApplyToAll) {
-            if (pos != null) PARTICLES.putIfAbsent(key(pos), sAllParticles);
             return sAllParticles;
         }
         return pos == null ? DEFAULT_PARTICLES : PARTICLES.getOrDefault(key(pos), DEFAULT_PARTICLES);
@@ -206,10 +204,26 @@ public final class DeviceSettings {
         PARTICLES.forEach(particles::addProperty);
         json.add("particles", particles);
         Path path = path();
-        try (Writer writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
-            GSON.toJson(json, writer);
+        Path tmp = path.resolveSibling(path.getFileName() + ".tmp");
+        try {
+            if (path.getParent() != null) {
+                Files.createDirectories(path.getParent());
+            }
+            try (Writer writer = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
+                GSON.toJson(json, writer);
+            }
+            try {
+                Files.move(tmp, path, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                Files.move(tmp, path, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException e) {
             DimensionalFlux.LOGGER.warn("Could not save {}", path, e);
+            try {
+                Files.deleteIfExists(tmp);
+            } catch (IOException ignored) {
+            }
         }
     }
 }

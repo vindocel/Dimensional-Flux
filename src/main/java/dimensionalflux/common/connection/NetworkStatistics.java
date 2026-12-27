@@ -484,6 +484,12 @@ public class NetworkStatistics {
         return new RankingView(mRecordedSeconds, topGeneration, topConsumption, generation, consumption);
     }
 
+    void clearTransient() {
+        mConnectorEnergy.clear();
+        mTeslaEnergy.clear();
+        mInventoryEnergy.clear();
+    }
+
     /** Client: takes the rankings the server sent. */
     public void applyRankings(RankingView view) {
         mRecordedSeconds = view.recordedSeconds();

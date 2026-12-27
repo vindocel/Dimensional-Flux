@@ -35,18 +35,22 @@ public final class BatteryCompat {
     private BatteryCompat() {
     }
 
-    private static final Map<String, Method> NAMED = new ConcurrentHashMap<>();
+    private static final Map<String, java.util.Optional<Method>> NAMED = new ConcurrentHashMap<>();
 
     @Nullable
     private static Object call(Object target, String name) {
         try {
             String key = target.getClass().getName() + "#" + name;
-            Method method = NAMED.get(key);
+            java.util.Optional<Method> method = NAMED.get(key);
             if (method == null) {
-                method = target.getClass().getMethod(name);
+                try {
+                    method = java.util.Optional.of(target.getClass().getMethod(name));
+                } catch (NoSuchMethodException e) {
+                    method = java.util.Optional.empty();
+                }
                 NAMED.put(key, method);
             }
-            return method.invoke(target);
+            return method.isPresent() ? method.get().invoke(target) : null;
         } catch (ReflectiveOperationException | RuntimeException e) {
             return null;
         }
@@ -85,8 +89,7 @@ public final class BatteryCompat {
     @Nullable
     public static BlockState displayState(BlockEntity be) {
         if (controller(be) == null) return null;
-        Block terminal = BuiltInRegistries.BLOCK.getValue(TERMINAL_BLOCK);
-        return terminal == null ? null : terminal.defaultBlockState();
+        return BuiltInRegistries.BLOCK.getOptional(TERMINAL_BLOCK).map(Block::defaultBlockState).orElse(null);
     }
 
     /** Every block of the assembled battery a block belongs to, with their states; empty for anything else. */
