@@ -55,7 +55,13 @@ final class NetworkAccess {
     }
 
     void load(NetworkSave save) {
-        mPassword = save.password();
+        String stored = save.password();
+        if (!stored.isEmpty() && !PasswordHash.isHashed(stored)) {
+            mPassword = PasswordHash.hash(stored);
+            DimensionalNetworkData.markDirty();
+        } else {
+            mPassword = stored;
+        }
         mPasswordLinks.clear();
         for (NetworkSave.PasswordLink link : save.passwordLinks()) {
             mPasswordLinks.put(link.device(), link.player());
@@ -67,7 +73,8 @@ final class NetworkAccess {
     // ---- password ----
 
     boolean acceptsPassword(Player player, String password) {
-        return mNetwork.getSecurityLevel() == SecurityLevel.ENCRYPTED && !password.isEmpty() && password.equals(mPassword)
+        return mNetwork.getSecurityLevel() == SecurityLevel.ENCRYPTED && !password.isEmpty()
+                && PasswordHash.matches(password, mPassword)
                 && !mNetwork.isExplicitlyBlocked(player.getUUID());
     }
 
@@ -82,11 +89,19 @@ final class NetworkAccess {
 
     /** A new password ends the links made with the old one. */
     void setPassword(@Nonnull String password) {
-        if (!password.equals(mPassword)) {
+        if (password.isEmpty()) {
+            if (!mPassword.isEmpty()) {
+                mPasswordLinks.clear();
+                recheck();
+            }
+            mPassword = "";
+            return;
+        }
+        if (!PasswordHash.matches(password, mPassword)) {
             mPasswordLinks.clear();
             recheck();
+            mPassword = PasswordHash.hash(password);
         }
-        mPassword = password;
     }
 
     /** Leaving password mode ends the password links. */

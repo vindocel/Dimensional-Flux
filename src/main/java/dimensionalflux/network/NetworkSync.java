@@ -27,22 +27,31 @@ public final class NetworkSync {
         PacketDistributor.sendToPlayer(player, new ResponsePayload(token, key, code));
     }
 
-    private static List<NetworkSummary> summaries(Collection<? extends DimensionalNetwork> networks) {
+    private static NetworkSummary summaryFor(ServerPlayer player, DimensionalNetwork network) {
+        return SuperAdmin.isActive(player) || network.canPlayerAccess(player)
+                ? network.summary() : network.summary().redactedForNonMember();
+    }
+
+    private static List<NetworkSummary> summariesFor(ServerPlayer player, Collection<? extends DimensionalNetwork> networks) {
         List<NetworkSummary> summaries = new ArrayList<>(networks.size());
         for (DimensionalNetwork network : networks) {
-            summaries.add(network.summary());
+            summaries.add(summaryFor(player, network));
         }
         return summaries;
     }
 
     /** Sends the settings of several networks to a player, as on login. */
     public static void sendSummaries(ServerPlayer player, Collection<? extends DimensionalNetwork> networks) {
-        PacketDistributor.sendToPlayer(player, new NetworkSummaryPayload(summaries(networks)));
+        PacketDistributor.sendToPlayer(player, new NetworkSummaryPayload(summariesFor(player, networks)));
     }
 
-    /** Sends the settings of a network to every player, after a change all of them should see. */
+    /** Sends the settings of a network to every player, redacting private fields for non-members. */
     public static void broadcastSummary(DimensionalNetwork network) {
-        PacketDistributor.sendToAllPlayers(new NetworkSummaryPayload(List.of(network.summary())));
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return;
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            PacketDistributor.sendToPlayer(player, new NetworkSummaryPayload(List.of(summaryFor(player, network))));
+        }
     }
 
     /**
@@ -66,7 +75,7 @@ public final class NetworkSync {
     public static void sendView(ServerPlayer player, DimensionalNetwork network, NetworkView view) {
         int id = network.getNetworkID();
         switch (view) {
-            case SUMMARY -> PacketDistributor.sendToPlayer(player, new NetworkSummaryPayload(List.of(network.summary())));
+            case SUMMARY -> PacketDistributor.sendToPlayer(player, new NetworkSummaryPayload(List.of(summaryFor(player, network))));
             case MEMBERS -> {
                 if (network instanceof ServerDimensionalNetwork server) {
                     PacketDistributor.sendToPlayer(player, new NetworkMembersPayload(id,

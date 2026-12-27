@@ -58,10 +58,16 @@ public class TeslaBroadcasterRenderer
     private static final java.util.Map<net.minecraft.core.GlobalPos, Long> LAST_BOLT_TICK = new java.util.HashMap<>();
     private static final net.minecraft.util.RandomSource BOLT_RANDOM = net.minecraft.util.RandomSource.create();
 
+    private static final int MAX_NEW_ARCS_PER_TICK = 4;
+    private static long sArcBudgetTick = Long.MIN_VALUE;
+    private static int sArcsThisTick;
+
     /** Clears all cached arc states when leaving a world. */
     public static void clear() {
         ARCS.clear();
         LAST_BOLT_TICK.clear();
+        sArcBudgetTick = Long.MIN_VALUE;
+        sArcsThisTick = 0;
     }
     /** Average game ticks between high-voltage arcs while transmitting. */
     private static final int BOLT_INTERVAL = 30;
@@ -93,7 +99,12 @@ public class TeslaBroadcasterRenderer
                 Long last = LAST_BOLT_TICK.get(key);
                 if (last == null || last != tick) {
                     LAST_BOLT_TICK.put(key, tick);
-                    if (BOLT_RANDOM.nextInt(BOLT_INTERVAL) == 0) {
+                    if (tick != sArcBudgetTick) {
+                        sArcBudgetTick = tick;
+                        sArcsThisTick = 0;
+                    }
+                    if (sArcsThisTick < MAX_NEW_ARCS_PER_TICK && BOLT_RANDOM.nextInt(BOLT_INTERVAL) == 0) {
+                        sArcsThisTick++;
                         spawnArc(state.arcs, state.now);
                     }
                 }

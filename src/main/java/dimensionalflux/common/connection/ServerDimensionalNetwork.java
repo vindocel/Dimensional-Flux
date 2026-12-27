@@ -64,7 +64,7 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
 
     /** Rebuilds a network from its saved form; every connection starts unloaded. */
     @Nonnull
-    static ServerDimensionalNetwork fromSave(@Nonnull NetworkSave save) {
+    public static ServerDimensionalNetwork fromSave(@Nonnull NetworkSave save) {
         ServerDimensionalNetwork network = new ServerDimensionalNetwork(save.id(), new NetworkSettings(save.name(),
                 save.color(), save.owner(), save.security(), save.alerts(), save.wirelessMode(), save.wirelessLimit(),
                 save.sharedTeam(), save.scoreboardTeam(), save.shareByDemand()));
@@ -80,7 +80,7 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
     }
 
     @Nonnull
-    NetworkSave toSave() {
+    public NetworkSave toSave() {
         List<DeviceSnapshot> connections = new ArrayList<>(mConnectionMap.size());
         for (IDimensionalDevice device : mConnectionMap.values()) {
             connections.add(device.snapshot().unloaded());

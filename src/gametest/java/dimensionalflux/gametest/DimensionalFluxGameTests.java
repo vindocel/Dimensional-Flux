@@ -66,6 +66,11 @@ final class DimensionalFluxGameTests {
     private static final Identifier MEMBERS_MASK_SUPER = DimensionalFlux.location("members_view_masks_super_admin");
     private static final Identifier WIPE_ENERGY = DimensionalFlux.location("config_wipe_preserves_energy_without_config");
     private static final Identifier DORMANT_BATTERY = DimensionalFlux.location("dormant_battery_fillup_updates_gauge");
+    private static final Identifier OFFHAND_CONFIGURATOR = DimensionalFlux.location("offhand_configurator_works");
+    private static final Identifier TESLA_UPPER_CONFIGURE = DimensionalFlux.location("tesla_upper_half_configure_copy_paste");
+    private static final Identifier BACKUP_BRIDGE_LOOP = DimensionalFlux.location("backup_bridge_loop_detected");
+    private static final Identifier BATTERY_ZERO_CLAMP = DimensionalFlux.location("battery_zero_capacity_limit_clamp");
+    private static final Identifier PASSWORD_HASH_MIGRATION = DimensionalFlux.location("password_hash_and_legacy_migration");
     private static final Identifier CONFIGURATOR_WAND = DimensionalFlux.location("port_configurator_wand");
     private static final Identifier DEVICE_RECIPES = DimensionalFlux.location("port_device_recipes");
     private static final Identifier MONITORING = DimensionalFlux.location("port_monitoring");
@@ -164,6 +169,11 @@ final class DimensionalFluxGameTests {
             registry.register(MEMBERS_MASK_SUPER, DimensionalFluxGameTests::membersViewMasksSuperAdmin);
             registry.register(WIPE_ENERGY, DimensionalFluxGameTests::configWipePreservesEnergyWithoutConfig);
             registry.register(DORMANT_BATTERY, DimensionalFluxGameTests::dormantBatteryFillupUpdatesGauge);
+            registry.register(OFFHAND_CONFIGURATOR, DimensionalFluxGameTests::offhandConfiguratorWorks);
+            registry.register(TESLA_UPPER_CONFIGURE, DimensionalFluxGameTests::teslaUpperHalfConfigureCopyPaste);
+            registry.register(BACKUP_BRIDGE_LOOP, DimensionalFluxGameTests::backupBridgeLoopDetected);
+            registry.register(BATTERY_ZERO_CLAMP, DimensionalFluxGameTests::batteryZeroCapacityLimitClamp);
+            registry.register(PASSWORD_HASH_MIGRATION, DimensionalFluxGameTests::passwordHashAndLegacyMigration);
             registry.register(CONFIGURATOR_WAND, DimensionalFluxGameTests::configuratorWand);
             registry.register(DEVICE_RECIPES, DimensionalFluxGameTests::deviceRecipes);
             registry.register(MONITORING, DimensionalFluxGameTests::monitoring);
@@ -232,7 +242,7 @@ final class DimensionalFluxGameTests {
         event.registerTest(TESLA_VISITORS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TESLA_VISITORS), data));
         event.registerTest(PLAYER_ACCESS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, PLAYER_ACCESS), data));
         event.registerTest(MEMBER_CHARGING_SLOTS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MEMBER_CHARGING_SLOTS), data));
-        for (Identifier id : List.of(TELEMETRY, TRANSFER, STORAGE, SECURITY, CELL, MATERIALS, PLUG_PRIORITY, POINT_PRIORITY, PLACEMENT_ACCESS, CONFIGURATOR_PASTE, PASTE_BATTERY_ENERGY, PASTE_DENIED_ATOMIC, BACKUP_UNDERFLOW, DELETE_QUEUED, MEMBERS_MASK_SUPER, WIPE_ENERGY, DORMANT_BATTERY, CONFIGURATOR_WAND, DEVICE_RECIPES, MONITORING, ORE_GENERATION, MAP_COLORS, SATURATION, SHARD_RECIPES, MOUNTING_FACE, CONNECTOR_ORIENTATION, ACTIVE_STATE, TESLA_AREA, TESLA_OFFSET, TESLA_PREVIEW, HIDE_BLOCK, TESLA_TARGETS, TESLA_INPUTS, MACHINE_EDIT, STAGING_CEILING, REDSTONE_MODE, SHARE_BY_DEMAND, SCOREBOARD_TEAM, RECEIVER_PULL, NETWORK_BRIDGE, BRIDGE_LOOP, STEADY_PULL, GREEDY_PULL, BATTERY_POOL, CHUNK_ONLINE_RULE, WRENCH_PICKUP, SPACED_PULL, TESLA_BACKUP, HOME_MACHINE_NAME, BACKUP_PULL, BACKUP_ACCESS, DEVICE_SHAPES, DEVICE_REQUESTS)) {
+        for (Identifier id : List.of(TELEMETRY, TRANSFER, STORAGE, SECURITY, CELL, MATERIALS, PLUG_PRIORITY, POINT_PRIORITY, PLACEMENT_ACCESS, CONFIGURATOR_PASTE, PASTE_BATTERY_ENERGY, PASTE_DENIED_ATOMIC, BACKUP_UNDERFLOW, DELETE_QUEUED, MEMBERS_MASK_SUPER, WIPE_ENERGY, DORMANT_BATTERY, OFFHAND_CONFIGURATOR, TESLA_UPPER_CONFIGURE, BACKUP_BRIDGE_LOOP, BATTERY_ZERO_CLAMP, PASSWORD_HASH_MIGRATION, CONFIGURATOR_WAND, DEVICE_RECIPES, MONITORING, ORE_GENERATION, MAP_COLORS, SATURATION, SHARD_RECIPES, MOUNTING_FACE, CONNECTOR_ORIENTATION, ACTIVE_STATE, TESLA_AREA, TESLA_OFFSET, TESLA_PREVIEW, HIDE_BLOCK, TESLA_TARGETS, TESLA_INPUTS, MACHINE_EDIT, STAGING_CEILING, REDSTONE_MODE, SHARE_BY_DEMAND, SCOREBOARD_TEAM, RECEIVER_PULL, NETWORK_BRIDGE, BRIDGE_LOOP, STEADY_PULL, GREEDY_PULL, BATTERY_POOL, CHUNK_ONLINE_RULE, WRENCH_PICKUP, SPACED_PULL, TESLA_BACKUP, HOME_MACHINE_NAME, BACKUP_PULL, BACKUP_ACCESS, DEVICE_SHAPES, DEVICE_REQUESTS)) {
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
         // the deficit alert waits 30 seconds, so its test runs longer
@@ -2114,12 +2124,7 @@ final class DimensionalFluxGameTests {
         // a real player gets its slots when it joins; a test player builds them here
         curios.get().reset();
         var ring = curios.get().getStacksHandler("ring");
-        //? if >=26.3 {
-        /*helper.assertTrue(ring.isPresent(), "The player has no ring slot; slots: " + curios.get().getCurios().keySet());
-        *///?} else {
-        helper.assertTrue(ring.isPresent(), "The player has no ring slot; slots: " + curios.get().getCurios().keySet()
-                + ", player slots: " + top.theillusivec4.curios.api.CuriosApi.getPlayerSlots(player).keySet());
-        //?}
+        helper.assertTrue(ring.isPresent(), "The player has no ring slot; slots: " + curios.get().getCurios().keySet());
         ring.get().getStacks().setStackInSlot(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK));
         long before = CURIO_BATTERY.getAmountAsLong();
         long simulated = dimensionalflux.common.integration.CuriosIntegration.charge(player, 5000, true);
@@ -3506,5 +3511,141 @@ final class DimensionalFluxGameTests {
             helper.assertTrue(receiver.getRawPriority() == 7, "Receiver priority not set from its machine row: " + receiver.getRawPriority());
             helper.succeed();
         });
+    }
+
+    /** The Dimensional Configurator stays valid when held in the off-hand. */
+    private static void offhandConfiguratorWorks(GameTestHelper helper) {
+        var player = tester(helper, "OffhandCfg");
+        var stack = new ItemStack(dimensionalflux.register.RegistryItems.DIMENSIONAL_CONFIGURATOR.get());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, stack);
+        var provider = new dimensionalflux.common.item.ItemDimensionalConfigurator.Provider(stack);
+        var menu = new dimensionalflux.common.connection.DimensionalMenu(1, player.getInventory(), provider);
+        helper.assertTrue(menu.stillValid(player), "Off-hand configurator menu was rejected by stillValid");
+        player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        helper.assertTrue(!menu.stillValid(player), "Menu stayed valid after removing the configurator from off-hand");
+        helper.succeed();
+    }
+
+    /** Configure-mode Configurator copies from and pastes onto the upper half of a Tesla Broadcaster. */
+    private static void teslaUpperHalfConfigureCopyPaste(GameTestHelper helper) {
+        var player = tester(helper, "TeslaUpperCfg");
+        var network = DimensionalNetworkData.getInstance().createNetwork(player, "TeslaCfgNet", 0x6444BA, SecurityLevel.PUBLIC, "");
+        var lower = RegistryBlocks.TESLA_BROADCASTER.get().defaultBlockState();
+        var upper = lower.setValue(dimensionalflux.common.block.TeslaBroadcasterBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER);
+        BlockPos a = new BlockPos(3, 1, 3), b = new BlockPos(7, 1, 3);
+        helper.setBlock(a, lower);
+        helper.setBlock(a.above(), upper);
+        helper.setBlock(b, lower);
+        helper.setBlock(b.above(), upper);
+        var teslaA = helper.getBlockEntity(a, dimensionalflux.common.device.TileTeslaBroadcaster.class);
+        var teslaB = helper.getBlockEntity(b, dimensionalflux.common.device.TileTeslaBroadcaster.class);
+        teslaA.setOwnerUUID(player.getUUID());
+        teslaB.setOwnerUUID(player.getUUID());
+        helper.assertTrue(teslaA.connect(network), "Tesla A did not link");
+        teslaA.getTransferHandler().setPriority(42);
+        teslaA.getTransferHandler().setLimit(12_345L);
+        var nameTag = new net.minecraft.nbt.CompoundTag();
+        nameTag.putString(dimensionalflux.api.DimensionalConstants.CUSTOM_NAME, "SourceTesla");
+        teslaA.applySettings(nameTag);
+
+        ItemStack wand = new ItemStack(dimensionalflux.register.RegistryItems.DIMENSIONAL_CONFIGURATOR.get());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, wand);
+        player.setShiftKeyDown(true);
+        var hitA = new net.minecraft.world.phys.BlockHitResult(
+                net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(a.above())),
+                Direction.NORTH, helper.absolutePos(a.above()), false);
+        var ctxA = new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, hitA);
+        var copyResult = wand.getItem().onItemUseFirst(wand, ctxA);
+        helper.assertTrue(copyResult.consumesAction(), "Copy on Tesla upper half did not succeed: " + copyResult);
+        helper.assertTrue(dimensionalflux.common.item.ItemDimensionalConfigurator.hasConfig(wand),
+                "Configurator did not capture settings from Tesla upper half");
+
+        player.setShiftKeyDown(false);
+        var hitB = new net.minecraft.world.phys.BlockHitResult(
+                net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(b.above())),
+                Direction.NORTH, helper.absolutePos(b.above()), false);
+        var ctxB = new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, hitB);
+        var pasteResult = wand.getItem().onItemUseFirst(wand, ctxB);
+        helper.assertTrue(pasteResult.consumesAction(), "Paste on Tesla upper half did not succeed: " + pasteResult);
+        helper.assertTrue(teslaB.getRawPriority() == 42 && teslaB.getTransferHandler().getLimit() == 12_345L
+                        && teslaB.getCustomName().equals("SourceTesla")
+                        && teslaB.getNetworkID() == network.getNetworkID(),
+                "Paste on Tesla upper half did not apply settings: prio=" + teslaB.getRawPriority()
+                        + " limit=" + teslaB.getTransferHandler().getLimit()
+                        + " name=" + teslaB.getCustomName() + " net=" + teslaB.getNetworkID());
+        helper.succeed();
+    }
+
+    /** Loop detection includes backup network edges: A (backup B) -> C and C -> B forms a loop. */
+    private static void backupBridgeLoopDetected(GameTestHelper helper) {
+        var player = tester(helper, "BackupLoopTest");
+        var data = DimensionalNetworkData.getInstance();
+        var netA = data.createNetwork(player, "BackupLoopA", 0xFF0000, SecurityLevel.PUBLIC, "");
+        var netB = data.createNetwork(player, "BackupLoopB", 0x00FF00, SecurityLevel.PUBLIC, "");
+        var netC = data.createNetwork(player, "BackupLoopC", 0x0000FF, SecurityLevel.PUBLIC, "");
+        // Bridge 1: Receiver on A (with backup B) mounted base-to-base with Emitter on C
+        connector(helper, new BlockPos(2, 2, 1), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST,
+                TileDimensionalEmitter.class, player, netC);
+        var recvA = connector(helper, new BlockPos(1, 2, 1), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
+                TileDimensionalReceiver.class, player, netA);
+        var backupTag = new net.minecraft.nbt.CompoundTag();
+        backupTag.putInt(dimensionalflux.api.DimensionalConstants.BACKUP_NETWORK, netB.getNetworkID());
+        recvA.applySettings(backupTag);
+        // Bridge 2: Receiver on C mounted base-to-base with Emitter on B
+        connector(helper, new BlockPos(6, 2, 1), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST,
+                TileDimensionalEmitter.class, player, netB);
+        var recvC = connector(helper, new BlockPos(5, 2, 1), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST,
+                TileDimensionalReceiver.class, player, netC);
+        helper.runAfterDelay(50, () -> {
+            helper.assertTrue(recvA.getBridgeState() == TileDimensionalReceiver.BRIDGE_LOOP
+                            && recvC.getBridgeState() == TileDimensionalReceiver.BRIDGE_LOOP,
+                    "Backup bridge loop was not detected: recvA=" + recvA.getBridgeState()
+                            + " recvC=" + recvC.getBridgeState());
+            releaseMachines(helper);
+            helper.succeed();
+        });
+    }
+
+    /** When batteryCapacity is temporarily 0, editing a battery limit does not permanently clamp it to 0. */
+    private static void batteryZeroCapacityLimitClamp(GameTestHelper helper) {
+        var before = dimensionalflux.DimensionalConfig.overrides();
+        try {
+            dimensionalflux.DimensionalConfig.setOverrides(Map.of("energy.batteryCapacity", 0));
+            var battery = new dimensionalflux.common.device.DimensionalBatteryHandler();
+            battery.setLimit(50_000L);
+            helper.assertTrue(battery.getLimit() == 50_000L,
+                    "Battery limit was clamped to " + battery.getLimit() + " when batteryCapacity=0");
+        } finally {
+            dimensionalflux.DimensionalConfig.setOverrides(before);
+        }
+        helper.succeed();
+    }
+
+    /** Encrypted passwords are stored as salted PBKDF2 hashes, and legacy plaintext saves migrate on load. */
+    private static void passwordHashAndLegacyMigration(GameTestHelper helper) {
+        var owner = tester(helper, "PwdOwner");
+        var guest = tester(helper, "PwdGuest");
+        var net = (dimensionalflux.common.connection.ServerDimensionalNetwork) DimensionalNetworkData.getInstance()
+                .createNetwork(owner, "HashedNet", 0x3366FF, SecurityLevel.ENCRYPTED, "secret123");
+        var saved = net.toSave();
+        helper.assertTrue(saved.password().startsWith("pbkdf2$") && !saved.password().contains("secret123"),
+                "Password was not stored as a PBKDF2 hash: " + saved.password());
+        helper.assertTrue(net.canPlayerAccess(guest, "secret123"), "Correct password was rejected");
+        helper.assertTrue(!net.canPlayerAccess(guest, "wrong"), "Wrong password was accepted");
+
+        var legacy = new dimensionalflux.common.connection.NetworkSave(
+                saved.id(), saved.name(), saved.color(), saved.owner(), saved.security(),
+                saved.alerts(), saved.wirelessMode(), saved.wirelessLimit(), saved.sharedTeam(),
+                "oldpass", saved.members(), saved.connections(), saved.passwordLinks(),
+                saved.revokedLinks(), saved.scoreboardTeam(), saved.shareByDemand());
+        var migrated = dimensionalflux.common.connection.ServerDimensionalNetwork.fromSave(legacy);
+        helper.assertTrue(migrated.toSave().password().startsWith("pbkdf2$")
+                        && !migrated.toSave().password().contains("oldpass"),
+                "Legacy plaintext password was not migrated on load: " + migrated.toSave().password());
+        helper.assertTrue(migrated.canPlayerAccess(guest, "oldpass"), "Migrated legacy password was rejected");
+        helper.assertTrue(!migrated.canPlayerAccess(guest, "secret123"), "Old hash remained active after legacy load");
+        helper.succeed();
     }
 }

@@ -50,9 +50,17 @@ public class TeslaBroadcasterHandler extends TransferHandler {
         }
     }
 
+    private static final java.util.Comparator<Ready> READY_ORDER =
+            java.util.Comparator.comparingInt(Ready::priority).reversed()
+                    .thenComparing(r -> r.target().entity().getBlockPos());
+
     @Nullable
     private final TileTeslaBroadcaster mDevice;
     private List<Target> mTargets = new ArrayList<>();
+    private final List<Ready> mReady = new ArrayList<>();
+    private long[] mEqualDemand = new long[0];
+    private long[] mEqualShares = new long[0];
+    private int[] mEqualOrder = new int[0];
     private long mDesired;
     private long mMachineDemand;
     /** Energy borrowed in a backup pass that the machines did not accept yet. */
@@ -232,7 +240,8 @@ public class TeslaBroadcasterHandler extends TransferHandler {
             return 0;
         }
         // each machine's handler is resolved once for this pass, kept beside its target
-        List<Ready> ready = new ArrayList<>(mTargets.size());
+        List<Ready> ready = mReady;
+        ready.clear();
         for (Target t : mTargets) {
             var handler = t.entity().isRemoved() ? null : t.handler();
             if (handler != null) {
@@ -242,8 +251,9 @@ public class TeslaBroadcasterHandler extends TransferHandler {
                 if (cap > 0) ready.add(new Ready(t, handler, settings.order(), cap));
             }
         }
-        ready.sort(java.util.Comparator.comparingInt(Ready::priority).reversed()
-                .thenComparing(r -> r.target().entity().getBlockPos()));
+        if (ready.size() > 1) {
+            ready.sort(READY_ORDER);
+        }
         boolean share = !simulate && mDevice != null && mDevice.isSharingEqually();
         long remaining = energy;
         int i = 0, n = ready.size();
@@ -254,7 +264,7 @@ public class TeslaBroadcasterHandler extends TransferHandler {
             while (end < n && ready.get(end).priority() == order) {
                 end++;
             }
-            long[] shares = share ? equalShares(ready.subList(i, end), remaining) : null;
+            long[] shares = share ? equalShares(ready, i, end, remaining) : null;
             for (int k = i; k < end && remaining > 0; k++) {
                 Ready r = ready.get(k);
                 Target t = r.target();
@@ -272,6 +282,7 @@ public class TeslaBroadcasterHandler extends TransferHandler {
             }
             i = end;
         }
+        ready.clear();
         return energy - remaining;
     }
 
@@ -279,18 +290,34 @@ public class TeslaBroadcasterHandler extends TransferHandler {
      * Splits this priority's budget among its current demands. Small demands are satisfied first for allocation
      * purposes, leaving their unused shares for the others; delivery itself keeps the stable machine order.
      */
-    private long[] equalShares(List<Ready> group, long energy) {
-        long[] demand = new long[group.size()];
-        List<Integer> order = new ArrayList<>(group.size());
-        for (int i = 0; i < group.size(); i++) {
-            Ready ready = group.get(i);
-            demand[i] = MachineEnergy.insert(ready.handler(), Math.min(energy, ready.cap()), true);
-            order.add(i);
+    private long[] equalShares(List<Ready> all, int start, int end, long energy) {
+        int size = end - start;
+        if (mEqualDemand.length < size) {
+            mEqualDemand = new long[size];
+            mEqualShares = new long[size];
+            mEqualOrder = new int[size];
         }
-        order.sort(java.util.Comparator.comparingLong(i -> demand[i]));
-        long[] shares = new long[group.size()];
-        int count = group.size();
-        for (int index : order) {
+        long[] demand = mEqualDemand;
+        long[] shares = mEqualShares;
+        int[] order = mEqualOrder;
+        for (int i = 0; i < size; i++) {
+            Ready ready = all.get(start + i);
+            demand[i] = MachineEnergy.insert(ready.handler(), Math.min(energy, ready.cap()), true);
+            order[i] = i;
+        }
+        for (int i = 1; i < size; i++) {
+            int key = order[i];
+            long keyDemand = demand[key];
+            int j = i - 1;
+            while (j >= 0 && demand[order[j]] > keyDemand) {
+                order[j + 1] = order[j];
+                j--;
+            }
+            order[j + 1] = key;
+        }
+        int count = size;
+        for (int i = 0; i < size; i++) {
+            int index = order[i];
             long offered = Math.min(demand[index], energy / count--);
             shares[index] = offered;
             energy -= offered;

@@ -38,4 +38,12 @@ public record NetworkSummary(int id, String name, int color, UUID owner, Securit
             UUIDUtil.STREAM_CODEC.decode(buf), SecurityLevel.STREAM_CODEC.decode(buf), buf.readBoolean(), buf.readInt(),
             buf.readLong(), OPTIONAL_UUID.decode(buf), buf.readBoolean(), OPTIONAL_TEAM.decode(buf), buf.readBoolean(),
             buf.readBoolean()));
+
+    /**
+     * Copy sent to players who cannot access this network: keeps listing fields and omits private operational settings.
+     */
+    public NetworkSummary redactedForNonMember() {
+        return new NetworkSummary(id, name, color, owner, security, false, 0, 0L,
+                Optional.empty(), ftbTeamsAvailable, Optional.empty(), false, false);
+    }
 }

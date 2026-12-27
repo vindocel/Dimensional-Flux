@@ -192,6 +192,7 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
     private final int[] mOffset = new int[3];
     private boolean mShowArea;
     private int mRescanTimer;
+    private boolean mRescanStaggered;
 
     public TileTeslaBroadcaster(@Nonnull BlockPos pos, @Nonnull BlockState state) {
         super(RegistryBlockEntityTypes.TESLA_BROADCASTER.get(), pos, state);
@@ -294,7 +295,12 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
         }
         mHandler.recordMachineHistory(getNetwork().isValid());
         if (--mRescanTimer <= 0) {
-            mRescanTimer = RESCAN_TICKS;
+            if (!mRescanStaggered) {
+                mRescanStaggered = true;
+                mRescanTimer = RESCAN_TICKS + Math.floorMod(worldPosition.hashCode(), RESCAN_TICKS);
+            } else {
+                mRescanTimer = RESCAN_TICKS;
+            }
             rescanArea();
         }
         super.onServerTick();
