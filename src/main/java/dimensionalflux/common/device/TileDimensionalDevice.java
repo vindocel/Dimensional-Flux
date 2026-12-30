@@ -437,9 +437,8 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
             mSettingsChanged = true;
             markChunkUnsaved();
         }
-        if (shortfall > 0 && mBackupNetworkID != DimensionalConstants.INVALID_NETWORK_ID && mBackupNetworkID != mNetworkID
-                && DimensionalNetworkData.getNetwork(mBackupNetworkID) instanceof ServerDimensionalNetwork backup && backup.isValid()
-                && (mBackupAccessChecked || mayUseBackup())) {
+        ServerDimensionalNetwork backup = shortfall > 0 ? usableBackup() : null;
+        if (backup != null) {
             long wanted = handler.backupDemand(shortfall);
             long lent = wanted > 0 ? backup.lend(wanted) : 0;
             if (lent > 0) {
@@ -451,6 +450,21 @@ public abstract class TileDimensionalDevice extends BlockEntity implements IDime
         int state = now - mLastBackupEnergy > BACKUP_HOLD_TICKS ? BACKUP_IDLE
                 : now - mLastPrimaryEnergy >= failoverTicks() ? BACKUP_ONLY : BACKUP_SHARED;
         setBackupState(state);
+    }
+
+    /** The backup network the device may draw on now, or null. */
+    @Nullable
+    protected final ServerDimensionalNetwork usableBackup() {
+        return mBackupNetworkID != DimensionalConstants.INVALID_NETWORK_ID && mBackupNetworkID != mNetworkID
+                && DimensionalNetworkData.getNetwork(mBackupNetworkID) instanceof ServerDimensionalNetwork backup && backup.isValid()
+                && (mBackupAccessChecked || mayUseBackup()) ? backup : null;
+    }
+
+    /** Remembers that the device's own network or its backup fed it after the cycle, for the backup state. */
+    protected final void noteLateSupply(boolean primary, boolean backup) {
+        long now = level.getGameTime();
+        if (primary) mLastPrimaryEnergy = now;
+        if (backup) mLastBackupEnergy = now;
     }
 
     /** How often the device checks that its owner may still use the backup network, in ticks. */

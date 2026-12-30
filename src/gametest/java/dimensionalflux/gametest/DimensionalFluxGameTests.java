@@ -109,6 +109,8 @@ final class DimensionalFluxGameTests {
     private static final Identifier BACKUP_PULL = DimensionalFlux.location("port_backup_pull");
     private static final Identifier HOME_MACHINE_NAME = DimensionalFlux.location("port_home_machine_name");
     private static final Identifier TESLA_BACKUP = DimensionalFlux.location("port_tesla_backup");
+    private static final Identifier RECEIVER_LOCK = DimensionalFlux.location("port_receiver_lock");
+    private static final Identifier RECEIVER_SHARED = DimensionalFlux.location("port_receiver_shared");
     private static final Identifier TESLA_WIRELESS_BACKUP = DimensionalFlux.location("port_tesla_wireless_backup");
     private static final Identifier SHARED_INVENTORY = DimensionalFlux.location("shared_inventory");
     private static final Identifier TESLA_VISITORS = DimensionalFlux.location("tesla_inventory_visitors");
@@ -203,6 +205,8 @@ final class DimensionalFluxGameTests {
             registry.register(BRIDGE_LOOP, DimensionalFluxGameTests::bridgeLoop);
             registry.register(LOGISTICS_NODE, DimensionalFluxGameTests::logisticsNode);
             registry.register(TESLA_BACKUP, DimensionalFluxGameTests::teslaBackup);
+            registry.register(RECEIVER_LOCK, DimensionalFluxGameTests::receiverLock);
+            registry.register(RECEIVER_SHARED, DimensionalFluxGameTests::receiverShared);
             registry.register(TESLA_WIRELESS_BACKUP, DimensionalFluxGameTests::teslaWirelessBackup);
             registry.register(SHARED_INVENTORY, DimensionalFluxGameTests::sharedInventory);
             registry.register(TESLA_VISITORS, DimensionalFluxGameTests::teslaVisitors);
@@ -242,7 +246,7 @@ final class DimensionalFluxGameTests {
         event.registerTest(TESLA_VISITORS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TESLA_VISITORS), data));
         event.registerTest(PLAYER_ACCESS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, PLAYER_ACCESS), data));
         event.registerTest(MEMBER_CHARGING_SLOTS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MEMBER_CHARGING_SLOTS), data));
-        for (Identifier id : List.of(TELEMETRY, TRANSFER, STORAGE, SECURITY, CELL, MATERIALS, PLUG_PRIORITY, POINT_PRIORITY, PLACEMENT_ACCESS, CONFIGURATOR_PASTE, PASTE_BATTERY_ENERGY, PASTE_DENIED_ATOMIC, BACKUP_UNDERFLOW, DELETE_QUEUED, MEMBERS_MASK_SUPER, WIPE_ENERGY, DORMANT_BATTERY, OFFHAND_CONFIGURATOR, TESLA_UPPER_CONFIGURE, BACKUP_BRIDGE_LOOP, BATTERY_ZERO_CLAMP, PASSWORD_HASH_MIGRATION, CONFIGURATOR_WAND, DEVICE_RECIPES, MONITORING, ORE_GENERATION, MAP_COLORS, SATURATION, SHARD_RECIPES, MOUNTING_FACE, CONNECTOR_ORIENTATION, ACTIVE_STATE, TESLA_AREA, TESLA_OFFSET, TESLA_PREVIEW, HIDE_BLOCK, TESLA_TARGETS, TESLA_INPUTS, MACHINE_EDIT, STAGING_CEILING, REDSTONE_MODE, SHARE_BY_DEMAND, SCOREBOARD_TEAM, RECEIVER_PULL, NETWORK_BRIDGE, BRIDGE_LOOP, STEADY_PULL, GREEDY_PULL, BATTERY_POOL, CHUNK_ONLINE_RULE, WRENCH_PICKUP, SPACED_PULL, TESLA_BACKUP, HOME_MACHINE_NAME, BACKUP_PULL, BACKUP_ACCESS, DEVICE_SHAPES, DEVICE_REQUESTS)) {
+        for (Identifier id : List.of(TELEMETRY, TRANSFER, STORAGE, SECURITY, CELL, MATERIALS, PLUG_PRIORITY, POINT_PRIORITY, PLACEMENT_ACCESS, CONFIGURATOR_PASTE, PASTE_BATTERY_ENERGY, PASTE_DENIED_ATOMIC, BACKUP_UNDERFLOW, DELETE_QUEUED, MEMBERS_MASK_SUPER, WIPE_ENERGY, DORMANT_BATTERY, OFFHAND_CONFIGURATOR, TESLA_UPPER_CONFIGURE, BACKUP_BRIDGE_LOOP, BATTERY_ZERO_CLAMP, PASSWORD_HASH_MIGRATION, CONFIGURATOR_WAND, DEVICE_RECIPES, MONITORING, ORE_GENERATION, MAP_COLORS, SATURATION, SHARD_RECIPES, MOUNTING_FACE, CONNECTOR_ORIENTATION, ACTIVE_STATE, TESLA_AREA, TESLA_OFFSET, TESLA_PREVIEW, HIDE_BLOCK, TESLA_TARGETS, TESLA_INPUTS, MACHINE_EDIT, STAGING_CEILING, REDSTONE_MODE, SHARE_BY_DEMAND, SCOREBOARD_TEAM, RECEIVER_PULL, NETWORK_BRIDGE, BRIDGE_LOOP, STEADY_PULL, GREEDY_PULL, BATTERY_POOL, CHUNK_ONLINE_RULE, WRENCH_PICKUP, SPACED_PULL, TESLA_BACKUP, RECEIVER_LOCK, RECEIVER_SHARED, HOME_MACHINE_NAME, BACKUP_PULL, BACKUP_ACCESS, DEVICE_SHAPES, DEVICE_REQUESTS)) {
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
         // the deficit alert waits 30 seconds, so its test runs longer
@@ -785,6 +789,169 @@ final class DimensionalFluxGameTests {
         });
     }
 
+    private static dimensionalflux.common.device.TileTeslaBroadcaster broadcaster(GameTestHelper helper, BlockPos pos,
+            net.minecraft.world.entity.player.Player owner, dimensionalflux.common.connection.DimensionalNetwork network) {
+        var lower = RegistryBlocks.TESLA_BROADCASTER.get().defaultBlockState();
+        helper.setBlock(pos, lower);
+        helper.setBlock(pos.above(), lower.setValue(dimensionalflux.common.block.TeslaBroadcasterBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        var tesla = helper.getBlockEntity(pos, dimensionalflux.common.device.TileTeslaBroadcaster.class);
+        tesla.setOwnerUUID(owner.getUUID());
+        tesla.getTransferHandler().setLimit(Long.MAX_VALUE / 4);
+        helper.assertTrue(tesla.connect(network), "Broadcaster did not link");
+        return tesla;
+    }
+
+    private static boolean previewShowsReceiver(dimensionalflux.common.device.TileTeslaBroadcaster tesla, BlockPos machine) {
+        return tesla.snapshotMachines(false).stream()
+                .anyMatch(m -> tesla.getBlockPos().offset(m.offset()).equals(machine) && m.receiver());
+    }
+
+    /**
+     * A machine with a linked Receiver on it gets nothing from a Tesla Broadcaster of another network or of the same
+     * one, also while that Receiver has nothing to give or is stopped by redstone. A Receiver without a network does
+     * not count, and a machine whose Receiver is removed is fed by the broadcaster again.
+     */
+    private static void receiverLock(GameTestHelper helper) {
+        var player = tester(helper, "PortReceiverLock");
+        var data = DimensionalNetworkData.getInstance();
+        var empty = data.createNetwork(player, "Lock empty", 0xAA8833, SecurityLevel.PUBLIC, "");
+        var area = data.createNetwork(player, "Lock area", 0x33AA55, SecurityLevel.PUBLIC, "");
+        helper.setBlock(new BlockPos(1, 1, 1), RegistryBlocks.CREATIVE_DIMENSIONAL_BATTERY.get());
+        connector(helper, new BlockPos(2, 1, 1), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, area);
+        BlockPos locked = new BlockPos(4, 1, 6), stopped = new BlockPos(6, 1, 8), free = new BlockPos(8, 1, 6), unlinked = new BlockPos(6, 1, 4);
+        var sLocked = machine(helper, locked, 0, 500, 0);
+        var sStopped = machine(helper, stopped, 0, 500, 0);
+        var sFree = machine(helper, free, 0, 500, 0);
+        var sUnlinked = machine(helper, unlinked, 0, 500, 0);
+        connector(helper, new BlockPos(3, 1, 6), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST, TileDimensionalReceiver.class, player, empty);
+        connector(helper, new BlockPos(5, 1, 8), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST, TileDimensionalReceiver.class, player, area)
+                .applySettings(setting(DimensionalConstants.REDSTONE, dimensionalflux.api.device.RedstoneMode.WITH_SIGNAL.ordinal()));
+        helper.setBlock(new BlockPos(5, 1, 4), mounted(RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST));
+        var tesla = broadcaster(helper, new BlockPos(6, 1, 6), player, area);
+        helper.assertTrue(tesla.getLockMarks().isEmpty(), "Machines are marked while the area is hidden");
+        var show = new net.minecraft.nbt.CompoundTag();
+        show.putBoolean(dimensionalflux.common.device.TileTeslaBroadcaster.SHOW_AREA, true);
+        tesla.applySettings(show);
+        helper.runAfterDelay(60, () -> {
+            var marks = new java.util.HashSet<>(tesla.getLockMarks());
+            helper.assertTrue(marks.equals(java.util.Set.of(mark(helper, locked, dimensionalflux.common.device.LockMark.Kind.RECEIVER),
+                            mark(helper, stopped, dimensionalflux.common.device.LockMark.Kind.RECEIVER))),
+                    "The area in the world marks the wrong machines: " + marks);
+            var off = new net.minecraft.nbt.CompoundTag();
+            off.putBoolean(dimensionalflux.common.device.TileTeslaBroadcaster.TARGET_ENABLED, false);
+            tesla.editMachine(helper.absolutePos(unlinked), off);
+            var shared = new net.minecraft.nbt.CompoundTag();
+            shared.putBoolean(dimensionalflux.common.device.TileTeslaBroadcaster.TARGET_WITH_RECEIVER, true);
+            tesla.editMachine(helper.absolutePos(stopped), shared);
+            helper.assertTrue(sFree.getAmountAsLong() > 0, "The machine without a Receiver got no energy");
+            helper.assertTrue(sUnlinked.getAmountAsLong() > 0, "A Receiver without a network kept the broadcaster away");
+            helper.assertTrue(sLocked.getAmountAsLong() == 0, "The broadcaster fed a machine with a Receiver of another network: " + sLocked.getAmountAsLong());
+            helper.assertTrue(sStopped.getAmountAsLong() == 0, "The broadcaster fed a machine whose Receiver is stopped: " + sStopped.getAmountAsLong());
+            helper.assertTrue(previewShowsReceiver(tesla, helper.absolutePos(locked)) && previewShowsReceiver(tesla, helper.absolutePos(stopped))
+                    && !previewShowsReceiver(tesla, helper.absolutePos(free)) && !previewShowsReceiver(tesla, helper.absolutePos(unlinked)),
+                    "The machine list marks the wrong machines as fed by a Receiver");
+            var listed = tesla.attachedMachines().stream().map(dimensionalflux.common.connection.AttachedMachine::pos).toList();
+            helper.assertTrue(listed.contains(helper.absolutePos(free)) && !listed.contains(helper.absolutePos(locked)),
+                    "The connections list shows a machine left to its Receiver as powered: " + listed);
+            helper.setBlock(new BlockPos(3, 1, 6), Blocks.AIR);
+        });
+        helper.runAfterDelay(63, () -> {
+            var marks = new java.util.HashSet<>(tesla.getLockMarks());
+            helper.assertTrue(marks.equals(java.util.Set.of(mark(helper, unlinked, dimensionalflux.common.device.LockMark.Kind.OFF),
+                            mark(helper, stopped, dimensionalflux.common.device.LockMark.Kind.SHARED))),
+                    "The marks did not follow the machine switched off, the shared one and the removed Receiver: " + marks);
+            helper.assertTrue(sLocked.getAmountAsLong() > 0, "The broadcaster did not take the machine over once its Receiver was gone");
+            releaseMachines(helper);
+            helper.succeed();
+        });
+    }
+
+    private static dimensionalflux.common.device.LockMark mark(GameTestHelper helper, BlockPos machine, dimensionalflux.common.device.LockMark.Kind kind) {
+        BlockPos pos = helper.absolutePos(machine);
+        return new dimensionalflux.common.device.LockMark(pos, pos, kind);
+    }
+
+    /**
+     * With "Use the Tesla too" on, the Receiver delivers first and the broadcaster completes the rest. Each machine
+     * uses 600 FE every tick. The first Receiver's network gives 100 FE/t, the second has plenty and the third gives
+     * nothing; a fourth machine has a 200 FE/t limit of its own on the broadcaster. The broadcaster's own network gives
+     * 700 FE/t, so its backup network covers what is left.
+     */
+    private static void receiverShared(GameTestHelper helper) {
+        var player = tester(helper, "PortReceiverShared");
+        var data = DimensionalNetworkData.getInstance();
+        var little = data.createNetwork(player, "Shared little", 0xAA8833, SecurityLevel.PUBLIC, "");
+        var plenty = data.createNetwork(player, "Shared plenty", 0x3388AA, SecurityLevel.PUBLIC, "");
+        var nothing = data.createNetwork(player, "Shared nothing", 0x888888, SecurityLevel.PUBLIC, "");
+        var own = data.createNetwork(player, "Shared own", 0x33AA55, SecurityLevel.PUBLIC, "");
+        var backup = data.createNetwork(player, "Shared backup", 0xAA3355, SecurityLevel.PUBLIC, "");
+        var emitter = RegistryBlocks.DIMENSIONAL_EMITTER.get();
+        var receiver = RegistryBlocks.DIMENSIONAL_RECEIVER.get();
+        machine(helper, new BlockPos(1, 1, 1), 10_000_000, 0, 100);
+        connector(helper, new BlockPos(2, 1, 1), emitter, Direction.WEST, TileDimensionalEmitter.class, player, little);
+        helper.setBlock(new BlockPos(1, 1, 3), RegistryBlocks.CREATIVE_DIMENSIONAL_BATTERY.get());
+        connector(helper, new BlockPos(2, 1, 3), emitter, Direction.WEST, TileDimensionalEmitter.class, player, plenty);
+        machine(helper, new BlockPos(1, 1, 8), 10_000_000, 0, 700);
+        connector(helper, new BlockPos(2, 1, 8), emitter, Direction.WEST, TileDimensionalEmitter.class, player, own);
+        helper.setBlock(new BlockPos(1, 3, 8), RegistryBlocks.CREATIVE_DIMENSIONAL_BATTERY.get());
+        connector(helper, new BlockPos(2, 3, 8), emitter, Direction.WEST, TileDimensionalEmitter.class, player, backup);
+        BlockPos[] at = {new BlockPos(5, 1, 6), new BlockPos(6, 1, 4), new BlockPos(8, 1, 6), new BlockPos(6, 1, 8)};
+        dimensionalflux.common.connection.DimensionalNetwork[] nets = {little, plenty, nothing, nothing};
+        SimpleEnergyHandler[] sinks = new SimpleEnergyHandler[at.length];
+        TileDimensionalReceiver[] receivers = new TileDimensionalReceiver[at.length];
+        for (int i = 0; i < at.length; i++) {
+            sinks[i] = new SimpleEnergyHandler(600, 600, 0);
+            machine(helper, at[i], 0, 0, 0);
+            EMITTERS.put(helper.absolutePos(at[i]), sinks[i]);
+            // on top of each machine
+            receivers[i] = connector(helper, at[i].above(), receiver, Direction.DOWN, TileDimensionalReceiver.class, player, nets[i]);
+        }
+        var tesla = broadcaster(helper, new BlockPos(6, 1, 6), player, own);
+        tesla.applySettings(setting(DimensionalConstants.BACKUP_NETWORK, backup.getNetworkID()));
+        for (BlockPos pos : at) {
+            helper.assertTrue(tesla.editMachine(helper.absolutePos(pos),
+                    setting(dimensionalflux.common.device.TileTeslaBroadcaster.TARGET_WITH_RECEIVER, true)), "The broadcaster refused the switch");
+        }
+        var cap = setting(DimensionalConstants.LIMIT, 200L);
+        cap.putBoolean(DimensionalConstants.DISABLE_LIMIT, false);
+        tesla.editMachine(helper.absolutePos(at[3]), cap);
+        helper.assertTrue(tesla.isUsedWithReceiver(helper.absolutePos(at[3])), "Another edit cleared the switch");
+        long start = helper.getTick();
+        List<String> wrong = new java.util.ArrayList<>();
+        helper.onEachTick(() -> {
+            long tick = helper.getTick() - start;
+            long[] got = new long[at.length], fromReceiver = new long[at.length];
+            for (int i = 0; i < at.length; i++) {
+                got[i] = sinks[i].getAmountAsLong();
+                fromReceiver[i] = -receivers[i].getTransferChange();
+                sinks[i].set(0);
+            }
+            if (tick <= 60 || tick > 80) return;
+            String seen = java.util.Arrays.toString(got) + " receivers " + java.util.Arrays.toString(fromReceiver)
+                    + " tesla " + -tesla.getTransferChange();
+            if (!seen.equals("[600, 600, 600, 200] receivers [100, 600, 0, 0] tesla 1300")) wrong.add(seen);
+        });
+        helper.runAfterDelay(85, () -> {
+            DimensionalFlux.LOGGER.info("VALIDATION receiver shared: {} unexpected ticks {}", wrong.size(), wrong);
+            helper.assertTrue(wrong.isEmpty(), "The Receiver did not go first or the broadcaster did not complete the rest: " + wrong);
+            helper.assertTrue(tesla.getBackupState() == dimensionalflux.common.device.TileDimensionalDevice.BACKUP_SHARED,
+                    "The broadcaster does not show that its backup helps: " + tesla.getBackupState());
+            var output = net.minecraft.world.level.storage.TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+            tesla.saveWithoutMetadata(output);
+            var copy = new dimensionalflux.common.device.TileTeslaBroadcaster(tesla.getBlockPos(), tesla.getBlockState());
+            copy.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), output.buildResult()));
+            helper.assertTrue(copy.isUsedWithReceiver(helper.absolutePos(at[0])), "The switch is not saved");
+            // switched off again: the machine goes back to its Receiver alone
+            tesla.editMachine(helper.absolutePos(at[2]), setting(dimensionalflux.common.device.TileTeslaBroadcaster.TARGET_WITH_RECEIVER, false));
+        });
+        helper.runAfterDelay(90, () -> {
+            helper.assertTrue(sinks[2].getAmountAsLong() == 0, "The broadcaster kept feeding the machine after the switch was turned off");
+            releaseMachines(helper);
+            helper.succeed();
+        });
+    }
+
     /** Only the primary can charge items, after it covers the Tesla's machines by itself. */
     private static void teslaWirelessBackup(GameTestHelper helper) {
         var level = helper.getLevel();
@@ -1231,7 +1398,8 @@ final class DimensionalFluxGameTests {
     /**
      * An assembled Bigger Reactors Rework battery is one machine for a Tesla Broadcaster, like the Dimensional Flux
      * Miner: its two input ports become a single target, the battery is listed under its own name with the terminal
-     * as its icon, and the area preview receives every block of it. Switching it off stops every port.
+     * as its icon, and the area preview receives every block of it. A Receiver on one port keeps the broadcaster off the
+     * whole battery until it is removed. Switching it off stops every port.
      * Registered only when Bigger Reactors Rework is present.
      */
     private static void teslaBatteryGroup(GameTestHelper helper) {
@@ -1284,6 +1452,10 @@ final class DimensionalFluxGameTests {
             var attached = receiverOnPort[0].attachedMachines();
             helper.assertTrue(attached.size() == 1 && attached.getFirst().nameKey().equals(dimensionalflux.common.integration.BatteryCompat.BATTERY_NAME),
                     "A Receiver on a battery port does not list the battery: " + attached);
+            // that Receiver keeps the broadcaster off the whole battery, also through its other port
+            helper.assertTrue(battery.getFirst().receiver() && handler.getPoweredTargets().isEmpty() && tesla.getTransferChange() == 0,
+                    "The broadcaster feeds a battery with a Receiver on one of its ports: " + tesla.getTransferChange());
+            helper.setBlock(new BlockPos(4, 2, 5), Blocks.AIR);
         });
         helper.runAfterDelay(62, () -> {
             helper.assertTrue(given[0] > 0, "The battery got no energy while it was on");

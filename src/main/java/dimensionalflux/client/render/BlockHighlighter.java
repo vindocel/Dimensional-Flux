@@ -4,6 +4,7 @@ import dimensionalflux.DimensionalFlux;
 import dimensionalflux.client.ClientCache;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.neoforged.api.distmarker.Dist;
@@ -68,7 +69,7 @@ public final class BlockHighlighter {
         long now = System.currentTimeMillis();
         HIGHLIGHTS.values().removeIf(h -> h.until() <= now);
         int width = mc.getWindow().getGuiScaledWidth(), height = mc.getWindow().getGuiScaledHeight();
-        var matrix = new Matrix4f(camera.projectionMatrix).mul(camera.viewRotationMatrix);
+        var matrix = new Matrix4f(camera.projectionMatrix).mul(cameraShake(camera, mc)).mul(camera.viewRotationMatrix);
         double range = mc.options.getEffectiveRenderDistance() * 16.0;
         float focal = Math.abs(camera.projectionMatrix.m11()) * height * 0.5f;
         // the outline stays opaque so its joined corners do not show overlaps; it pulses in brightness instead
@@ -98,6 +99,35 @@ public final class BlockHighlighter {
         sEdges = List.copyOf(edges);
     }
 
+    /**
+     * The sway of the camera while the player walks and its tilt when hurt. The game adds both to the world after the
+     * camera is extracted, the same way as here, so without them the outline slides over the block while walking.
+     */
+    private static Matrix4f cameraShake(CameraRenderState camera, Minecraft mc) {
+        var shake = new Matrix4f();
+        var entity = camera.entityRenderState;
+        if (entity.isLiving) {
+            if (entity.isDeadOrDying) {
+                shake.rotateZ((float) Math.toRadians(40 - 8000 / (Math.min(entity.deathTime, 20) + 200)));
+            }
+            if (entity.hurtTime >= 0 && entity.hurtDuration > 0 && !entity.preventFlinch) {
+                float hurt = entity.hurtTime / entity.hurtDuration;
+                hurt = (float) Math.sin(hurt * hurt * hurt * hurt * Math.PI);
+                float direction = (float) Math.toRadians(entity.hurtDir);
+                shake.rotateY(-direction)
+                        .rotateZ((float) Math.toRadians(-hurt * 14 * mc.options.damageTiltStrength().get()))
+                        .rotateY(direction);
+            }
+        }
+        if (entity.isPlayer && mc.options.bobView().get()) {
+            float walked = entity.backwardsInterpolatedWalkDistance * (float) Math.PI, bob = entity.bob;
+            shake.translate((float) Math.sin(walked) * bob * 0.5f, -Math.abs((float) Math.cos(walked) * bob), 0)
+                    .rotateZ((float) Math.toRadians(Math.sin(walked) * bob * 3))
+                    .rotateX((float) Math.toRadians(Math.abs(Math.cos(walked - 0.2f) * bob) * 5));
+        }
+        return shake;
+    }
+
     /** Clip before dividing by w, including edges crossing behind the camera. */
     private static void projectEdge(List<Edge> edges, Vector4f a, Vector4f b, int width, int height, float focal, int argb) {
         float from = 0, to = 1;
@@ -116,7 +146,7 @@ public final class BlockHighlighter {
         float ay = (0.5f - start.y / start.w * 0.5f) * height;
         float bx = (end.x / end.w * 0.5f + 0.5f) * width;
         float by = (0.5f - end.y / end.w * 0.5f) * height;
-        float thickness = Math.clamp(0.03f * focal / Math.max(0.05f, (start.w + end.w) * 0.5f), 0.75f, 4f);
+        float thickness = Math.clamp(0.036f * focal / Math.max(0.05f, (start.w + end.w) * 0.5f), 0.75f, 5f);
         if (Float.isFinite(ax) && Float.isFinite(ay) && Float.isFinite(bx) && Float.isFinite(by)) {
             edges.add(new Edge(ax, ay, bx, by, thickness, argb));
         }

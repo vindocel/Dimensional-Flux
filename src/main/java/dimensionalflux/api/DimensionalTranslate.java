@@ -125,6 +125,13 @@ public final class DimensionalTranslate {
     public static final DimensionalTranslate HIGHLIGHT_BLOCK = gui("highlight");
     public static final DimensionalTranslate TESLA_TARGETS_POWERED = gui("tesla_targets.powered");
     public static final DimensionalTranslate TESLA_TARGET_OFF_SHORT = gui("tesla_targets.off_short");
+    public static final DimensionalTranslate TESLA_TARGET_OFF_HELP = gui("tesla_targets.off.help");
+    public static final DimensionalTranslate TESLA_TARGET_RECEIVER = gui("tesla_targets.receiver");
+    public static final DimensionalTranslate TESLA_TARGET_RECEIVER_HELP = gui("tesla_targets.receiver.help");
+    public static final DimensionalTranslate TESLA_TARGET_WITH_RECEIVER = gui("tesla_targets.with_receiver");
+    public static final DimensionalTranslate TESLA_TARGET_SHARED = gui("tesla_targets.shared");
+    public static final DimensionalTranslate TESLA_TARGET_USE_TOO = gui("tesla_targets.use_too");
+    public static final DimensionalTranslate TESLA_TARGET_USE_TOO_HELP = gui("tesla_targets.use_too.help");
     public static final DimensionalTranslate TESLA_TARGETS = gui("tesla_targets");
     public static final DimensionalTranslate TESLA_TARGETS_NONE = gui("tesla_targets.none");
     public static final DimensionalTranslate TESLA_SHARE_EQUALLY = gui("tesla_targets.share_equally");

@@ -75,6 +75,11 @@ public class DimensionalReceiverHandler extends DimensionalConnectorHandler {
         return mLink.isPeer();
     }
 
+    /** Whether the Receiver is mounted on a machine with energy, rather than on nothing or on an Emitter. */
+    boolean isOnMachine() {
+        return mLink.isBound() && !mLink.isPeer();
+    }
+
     void setBridgeBlocked(boolean blocked) {
         mBridgeBlocked = blocked;
     }

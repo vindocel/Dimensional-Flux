@@ -255,7 +255,7 @@ final class ConnectionsWindow {
                     "machine." + source.getGlobalPos() + "." + mp.asLong(), row.getCustomName(),
                     mp.getX() + ", " + mp.getY() + ", " + mp.getZ(), row.getDisplayStack(),
                     TileDimensionalDevice.MACHINE_NAME_KEY, machine.customName(), row.getRawPriority(), row.getRawLimit(),
-                    row.getDisableLimit(), tesla ? null : source.isForcedLoading(), tesla ? Boolean.TRUE : null,
+                    row.getDisableLimit(), tesla ? null : source.isForcedLoading(), tesla ? Boolean.TRUE : null, null,
                     tag -> ClientMessages.editMachine(screen.token(), network().getNetworkID(), source.getGlobalPos(), mp, tag))));
             return;
         }
@@ -264,7 +264,7 @@ final class ConnectionsWindow {
         screen.openWindow(MachineEditWindow.create(screen, new MachineEditWindow.Spec("device." + pos,
                 row.getCustomName().isEmpty() ? row.getDisplayStack().getHoverName().getString() : row.getCustomName(),
                 NetworkNames.position(pos), row.getDisplayStack(), DimensionalConstants.CUSTOM_NAME, row.getCustomName(),
-                row.getRawPriority(), row.getRawLimit(), row.getDisableLimit(), chunk ? row.isForcedLoading() : null, null,
+                row.getRawPriority(), row.getRawLimit(), row.getDisableLimit(), chunk ? row.isForcedLoading() : null, null, null,
                 tag -> ClientMessages.editConnection(screen.token(), network(), List.of(pos), tag))));
     }
 }

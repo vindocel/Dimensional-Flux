@@ -9,6 +9,7 @@ import dimensionalflux.common.block.DeviceShapes;
 import dimensionalflux.common.block.DimensionalBatteryBlock;
 import dimensionalflux.common.block.DimensionalConnectorBlock;
 import dimensionalflux.common.block.DimensionalControllerBlock;
+import dimensionalflux.common.block.DimensionalDeviceBlock;
 import dimensionalflux.common.block.DimensionalEmitterBlock;
 import dimensionalflux.common.block.DimensionalReceiverBlock;
 import dimensionalflux.common.block.TeslaBroadcasterBlock;
@@ -31,6 +32,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -40,6 +42,7 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import java.util.EnumMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
@@ -47,7 +50,8 @@ import java.util.Map;
  * The selection outline of the devices, drawn in place of the game's own: every cuboid of the block model, and the
  * moving parts (the Receiver antenna and the floating crystals) in the pose they are drawn in this frame, so the
  * outline turns and floats with them. Elements that the model itself turns, such as the crystals, are outlined as
- * turned boxes. The hit shapes stay those of {@link DeviceShapes}.
+ * turned boxes. A hidden device gets the simplified outline of its {@link DeviceSilhouette} instead. The hit shapes stay
+ * those of {@link DeviceShapes}.
  */
 @EventBusSubscriber(value = Dist.CLIENT, modid = DimensionalFlux.MODID)
 public final class DeviceOutline {
@@ -55,20 +59,16 @@ public final class DeviceOutline {
     /** The outline segments of each model, in model coordinates: x1, y1, z1, x2, y2, z2 per segment. */
     private static final Map<DeviceModel, float[]> EDGES = new IdentityHashMap<>();
 
+    /** The outline segments of each silhouette, in the same form. */
+    private static final Map<DeviceSilhouette, float[]> SILHOUETTE_EDGES = new EnumMap<>(DeviceSilhouette.class);
+
     private DeviceOutline() {
     }
 
     private static float[] edges(DeviceModel model) {
         return EDGES.computeIfAbsent(model, m -> {
             FloatArrayList out = new FloatArrayList();
-            m.straight().forAllEdges((x1, y1, z1, x2, y2, z2) -> {
-                out.add((float) x1);
-                out.add((float) y1);
-                out.add((float) z1);
-                out.add((float) x2);
-                out.add((float) y2);
-                out.add((float) z2);
-            });
+            addEdges(out, m.straight());
             for (DeviceModel.Element element : m.turned()) {
                 Vector3f[] c = element.corners();
                 for (int i = 0; i < 8; i++) {
@@ -89,9 +89,31 @@ public final class DeviceOutline {
         });
     }
 
+    private static float[] edges(DeviceSilhouette silhouette) {
+        return SILHOUETTE_EDGES.computeIfAbsent(silhouette, s -> {
+            FloatArrayList out = new FloatArrayList();
+            s.shapes().forEach(shape -> addEdges(out, shape));
+            return out.toFloatArray();
+        });
+    }
+
+    private static void addEdges(FloatArrayList out, VoxelShape shape) {
+        shape.forAllEdges((x1, y1, z1, x2, y2, z2) -> {
+            out.add((float) x1);
+            out.add((float) y1);
+            out.add((float) z1);
+            out.add((float) x2);
+            out.add((float) y2);
+            out.add((float) z2);
+        });
+    }
+
     /** Adds the outline of a model placed by {@code matrix}, in block coordinates. */
     private static void add(FloatArrayList lines, DeviceModel model, Matrix4f matrix) {
-        float[] edges = edges(model);
+        add(lines, edges(model), matrix);
+    }
+
+    private static void add(FloatArrayList lines, float[] edges, Matrix4f matrix) {
         Vector3f v = new Vector3f();
         for (int i = 0; i < edges.length; i += 3) {
             matrix.transformPosition(v.set(edges[i], edges[i + 1], edges[i + 2]));
@@ -126,17 +148,25 @@ public final class DeviceOutline {
         Block block = state.getBlock();
         float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
         float seconds = (level.getGameTime() + partialTick) / 20f;
+        boolean hidden = DimensionalDeviceBlock.isHidden(state);
         FloatArrayList lines = new FloatArrayList();
         if (block instanceof DimensionalConnectorBlock) {
             Direction facing = state.getValue(DimensionalConnectorBlock.FACING);
             int rotation = facing.getAxis().isVertical() ? state.getValue(DimensionalConnectorBlock.ROTATION) : 0;
             Matrix4f placed = placement(DeviceShapes.xTurns(facing),
                     facing.getAxis().isVertical() ? rotation : DeviceShapes.yTurns(facing));
-            if (block instanceof DimensionalEmitterBlock) {
+            if (hidden) {
+                boolean emitter = block instanceof DimensionalEmitterBlock;
+                add(lines, edges(emitter ? DeviceSilhouette.EMITTER : DeviceSilhouette.RECEIVER), placed);
+                if (emitter) {
+                    add(lines, DeviceShapes.EMITTER_CRYSTAL_MODEL, DimensionalEmitterRenderer.partMatrix(placed,
+                            EmitterAnimation.Part.CRYSTAL, EmitterAnimation.Pose.REST));
+                }
+            } else if (block instanceof DimensionalEmitterBlock) {
                 add(lines, DeviceShapes.EMITTER_BASE_MODEL, placed);
                 TileDimensionalEmitter emitter = level.getBlockEntity(pos) instanceof TileDimensionalEmitter tile ? tile : null;
                 for (EmitterAnimation.Part part : EmitterAnimation.Part.values()) {
-                    var pose = emitter == null || emitter.isHidden() ? EmitterAnimation.Pose.REST
+                    var pose = emitter == null ? EmitterAnimation.Pose.REST
                             : emitter.animationPose(part, partialTick);
                     var model = part == EmitterAnimation.Part.CRYSTAL ? DeviceShapes.EMITTER_CRYSTAL_MODEL : DeviceShapes.EMITTER_TIP_MODEL;
                     add(lines, model, DimensionalEmitterRenderer.partMatrix(placed, part, pose));
@@ -172,12 +202,17 @@ public final class DeviceOutline {
             float lower = state.getValue(TeslaBroadcasterBlock.HALF) == DoubleBlockHalf.UPPER ? -1 : 0;
             Matrix4f placed = new Matrix4f().translate(0, lower, 0)
                     .mul(placement(0, DeviceShapes.yTurns(state.getValue(TeslaBroadcasterBlock.FACING))));
-            add(lines, DeviceShapes.TESLA_MODEL, placed);
-            Matrix4f crystal = new Matrix4f().translate(0, lower, 0);
-            if (state.getValue(DimensionalConnectorBlock.ACTIVE)) {
-                crystal.mul(CrystalMotion.TESLA.matrix(true, seconds));
+            if (hidden) {
+                add(lines, edges(DeviceSilhouette.TESLA), placed);
+                add(lines, DeviceShapes.TESLA_CRYSTAL_MODEL, new Matrix4f().translate(0, lower, 0));
+            } else {
+                add(lines, DeviceShapes.TESLA_MODEL, placed);
+                Matrix4f crystal = new Matrix4f().translate(0, lower, 0);
+                if (state.getValue(DimensionalConnectorBlock.ACTIVE)) {
+                    crystal.mul(CrystalMotion.TESLA.matrix(true, seconds));
+                }
+                add(lines, DeviceShapes.TESLA_CRYSTAL_MODEL, crystal);
             }
-            add(lines, DeviceShapes.TESLA_CRYSTAL_MODEL, crystal);
         } else {
             return null;
         }

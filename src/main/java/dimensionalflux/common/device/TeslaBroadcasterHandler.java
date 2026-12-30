@@ -23,6 +23,9 @@ import java.util.Map;
 /**
  * Delivers network energy to machines in priority order, with optional equal sharing within a priority, and
  * charges eligible players in the area. The device transfer limit caps the combined delivery per cycle.
+ * <p>
+ * Machines with a Receiver on them stay out of the cycle. Those the player also leaves to the broadcaster are
+ * completed after every network ran, so the Receiver always goes first.
  */
 public class TeslaBroadcasterHandler extends TransferHandler {
     private static final String BACKUP_BUFFER = "backup_buffer";
@@ -57,6 +60,14 @@ public class TeslaBroadcasterHandler extends TransferHandler {
     @Nullable
     private final TileTeslaBroadcaster mDevice;
     private List<Target> mTargets = new ArrayList<>();
+    /** The targets that have a Receiver on them, and the {@link ReceiverLocks} version they were looked up at. */
+    private final java.util.Set<BlockPos> mReceiverMachines = new java.util.HashSet<>();
+    private int mReceiverVersion = -1;
+    /** What the machines with a Receiver took or still wanted after the last cycle; players charge from the rest. */
+    private long mReceiverDemand;
+    /** Ticks left during which players wait, since the network could not complete a machine with a Receiver. */
+    private int mReceiverShortTicks;
+    private static final int RECEIVER_SHORT_TICKS = 20;
     private final List<Ready> mReady = new ArrayList<>();
     private long[] mEqualDemand = new long[0];
     private long[] mEqualShares = new long[0];
@@ -81,6 +92,7 @@ public class TeslaBroadcasterHandler extends TransferHandler {
 
     public void setTargets(@Nonnull List<Target> targets) {
         mTargets = targets;
+        mReceiverVersion = ReceiverLocks.version() - 1;
         java.util.Set<BlockPos> active = new java.util.HashSet<>(targets.size());
         for (Target t : targets) {
             active.add(t.entity().getBlockPos());
@@ -107,6 +119,29 @@ public class TeslaBroadcasterHandler extends TransferHandler {
         return mTargets;
     }
 
+    /** The targets the broadcaster gives energy to: all but those left to the Receiver mounted on them. */
+    public List<Target> getPoweredTargets() {
+        refreshReceiverMachines();
+        return mReceiverMachines.isEmpty() ? mTargets
+                : mTargets.stream().filter(t -> !isLeftToReceiver(t.entity().getBlockPos())).toList();
+    }
+
+    /** Looks up which targets have a Receiver on them, after a Receiver or the targets changed. */
+    private void refreshReceiverMachines() {
+        if (mReceiverVersion == ReceiverLocks.version()) return;
+        mReceiverVersion = ReceiverLocks.version();
+        mReceiverMachines.clear();
+        if (mDevice == null || mDevice.getLevel() == null || mTargets.isEmpty()) return;
+        ReceiverLocks.View receivers = ReceiverLocks.in(mDevice.getLevel());
+        for (Target t : mTargets) {
+            if (receivers.covers(t.entity())) mReceiverMachines.add(t.entity().getBlockPos());
+        }
+    }
+
+    private boolean isLeftToReceiver(BlockPos pos) {
+        return mReceiverMachines.contains(pos) && !(mDevice != null && mDevice.isUsedWithReceiver(pos));
+    }
+
     /** @return the energy a machine received in the last cycle */
     public long getDelivered(BlockPos pos) {
         return mDelivered.getOrDefault(pos, 0L);
@@ -114,13 +149,14 @@ public class TeslaBroadcasterHandler extends TransferHandler {
 
     @Override
     public void onCycleStart() {
+        refreshReceiverMachines();
         if (isHalted()) {
             mDesired = mMachineDemand = 0;
             return;
         }
-        mMachineDemand = sendToMachines(getLimit(), true, false, null);
+        mMachineDemand = sendToMachines(getLimit(), true, false, null, false);
         mDesired = dimensionalflux.common.util.SaturatingMath.add(mMachineDemand,
-                chargePlayers(getLimit() - mMachineDemand, true));
+                mReceiverShortTicks > 0 ? 0 : chargePlayers(getLimit() - mMachineDemand - mReceiverDemand, true));
     }
 
     @Override
@@ -129,11 +165,15 @@ public class TeslaBroadcasterHandler extends TransferHandler {
         long held = getHeldForDemand();
         long primary = Math.min(budget, mBuffer - held);
         var network = primaryNetwork();
-        long sent = sendToMachines(budget, false, false, network == null ? null : network.getStatistics());
+        long sent = sendToMachines(budget, false, false, network == null ? null : network.getStatistics(), false);
         long backupUsed = Math.max(0, sent - primary);
         mBackupBuffer = held - backupUsed;
         // Inventory runs only once the primary supply has covered this tick's machine demand on its own.
-        long inventory = backupUsed == 0 && sent >= mMachineDemand ? chargePlayers(primary - sent, false) : 0;
+        // Machines completed after the cycle keep their part of the limit, and players wait while those fall short.
+        long inventory = backupUsed == 0 && sent >= mMachineDemand && mReceiverShortTicks == 0
+                ? chargePlayers(Math.min(primary, getLimit() - mReceiverDemand) - sent, false) : 0;
+        if (mReceiverShortTicks > 0) mReceiverShortTicks--;
+        mReceiverDemand = 0;
         mBuffer += mChange = -(sent + inventory);
         lastInput = pendingInput;
         pendingInput = 0;
@@ -149,7 +189,36 @@ public class TeslaBroadcasterHandler extends TransferHandler {
         if (isHalted() || shortfall <= 0) return 0;
         long machineShortfall = Math.max(0, mMachineDemand + mChange);
         long budget = Math.min(Math.min(shortfall, machineShortfall), remainingLimit());
-        return sendToMachines(budget, true, true, null);
+        return sendToMachines(budget, true, true, null, false);
+    }
+
+    /** After the cycle: what the machines with a Receiver, among those the player shares, still accept. */
+    long receiverMachineDemand() {
+        if (isHalted() || mReceiverMachines.isEmpty()) return 0;
+        mReceiverDemand = sendToMachines(remainingLimit(), true, true, null, true);
+        return mReceiverDemand;
+    }
+
+    /** Energy in the buffer that belongs to the broadcaster's own network and to no other demand of this tick. */
+    long getSpareBuffer() {
+        return Math.max(0, mBuffer - getHeldForDemand());
+    }
+
+    /**
+     * After the cycle: takes {@code received} into the buffer and delivers up to {@code energy} from it to the
+     * machines with a Receiver. Whatever they leave stays in the buffer. Returns the energy delivered.
+     */
+    long deliverToReceiverMachines(long received, long energy, DimensionalNetwork source) {
+        addToBuffer(received);
+        long sent = sendToMachines(Math.min(energy, remainingLimit()), false, true, source.getStatistics(), true);
+        mBuffer -= sent;
+        mChange -= sent;
+        return sent;
+    }
+
+    /** The broadcaster's own network could not complete the machines with a Receiver: players wait a while. */
+    void onReceiverMachinesShort() {
+        mReceiverShortTicks = RECEIVER_SHORT_TICKS;
     }
 
     @Override
@@ -161,7 +230,7 @@ public class TeslaBroadcasterHandler extends TransferHandler {
     public long deliverFromBackup(long energy, @Nullable DimensionalNetwork source) {
         if (energy <= 0) return 0;
         long budget = isHalted() ? 0 : Math.min(energy, remainingLimit());
-        long sent = sendToMachines(budget, false, true, source == null ? null : source.getStatistics());
+        long sent = sendToMachines(budget, false, true, source == null ? null : source.getStatistics(), false);
         long retained = Math.min(energy - sent, Long.MAX_VALUE - mBuffer);
         mBackupBuffer = getHeldForDemand() + retained;
         mBuffer += retained;
@@ -231,8 +300,12 @@ public class TeslaBroadcasterHandler extends TransferHandler {
     /**
      * Demand is measured without dividing it: sharing is a delivery policy, not a reduction in demand. By default
      * machines take what they accept in priority order. Equal sharing must be enabled on the broadcaster.
+     *
+     * @param adding           whether the energy comes on top of what the machines got in this cycle
+     * @param receiverMachines whether to serve the shared machines with a Receiver, or the machines without one
      */
-    private long sendToMachines(long energy, boolean simulate, boolean adding, @Nullable NetworkStatistics source) {
+    private long sendToMachines(long energy, boolean simulate, boolean adding, @Nullable NetworkStatistics source,
+                                boolean receiverMachines) {
         if (!simulate && !adding) {
             mDelivered.replaceAll((pos, amount) -> 0L);
         }
@@ -243,11 +316,13 @@ public class TeslaBroadcasterHandler extends TransferHandler {
         List<Ready> ready = mReady;
         ready.clear();
         for (Target t : mTargets) {
+            BlockPos pos = t.entity().getBlockPos();
+            if (mReceiverMachines.contains(pos) != receiverMachines || receiverMachines && isLeftToReceiver(pos)) continue;
             var handler = t.entity().isRemoved() ? null : t.handler();
             if (handler != null) {
                 var settings = settings(t);
                 long cap = settings.cap();
-                if (adding) cap -= getDelivered(t.entity().getBlockPos());
+                if (adding) cap -= getDelivered(pos);
                 if (cap > 0) ready.add(new Ready(t, handler, settings.order(), cap));
             }
         }

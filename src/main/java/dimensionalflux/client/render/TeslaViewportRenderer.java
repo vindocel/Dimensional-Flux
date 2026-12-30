@@ -46,27 +46,54 @@ public class TeslaViewportRenderer extends PictureInPictureRenderer<TeslaViewpor
      * @param panY     vertical shift of the scene on the preview, in GUI pixels (down is positive)
      * @param color    network color used for the broadcaster tint and the area outline (RGB)
      * @param scale    GUI pixels per block
+     * @param marks    machines to outline: switched off, or with a Receiver
      */
     public record State(BlockState lower, @Nullable BlockState upper, List<TeslaViewportCache.Machine> machines,
                         BlockPos areaMin, int size, float yaw, float pitch, float panX, float panY, int color,
                         int x0, int y0, int x1, int y1, float scale,
-                        @Nullable ScreenRectangle scissorArea, @Nullable ScreenRectangle bounds)
+                        @Nullable ScreenRectangle scissorArea, List<Mark> marks, @Nullable ScreenRectangle bounds)
             implements PictureInPictureRenderState {
 
         public State(BlockState lower, @Nullable BlockState upper, List<TeslaViewportCache.Machine> machines,
                      BlockPos areaMin, int size, float yaw, float pitch, float panX, float panY, int color,
-                     int x0, int y0, int x1, int y1, float scale, @Nullable ScreenRectangle scissorArea) {
+                     int x0, int y0, int x1, int y1, float scale, @Nullable ScreenRectangle scissorArea,
+                     List<Mark> marks) {
             this(lower, upper, machines, areaMin, size, yaw, pitch, panX, panY, color, x0, y0, x1, y1, scale,
-                    scissorArea,
+                    scissorArea, marks,
                     PictureInPictureRenderState.getBounds(x0, y0, x1, y1, scissorArea));
         }
+    }
+
+    /** The space a machine takes, relative to the broadcaster, the color of its outline and its padlock. */
+    public record Mark(int x0, int y0, int z0, int x1, int y1, int z1, int color,
+                       dimensionalflux.client.gui.DfStyle.Icon icon) {
+
+        public static Mark around(TeslaViewportCache.Machine machine, int color, dimensionalflux.client.gui.DfStyle.Icon icon) {
+            BlockPos min = machine.offset(), max = min;
+            for (TeslaViewportCache.Part part : machine.parts()) {
+                min = BlockPos.min(min, part.offset());
+                max = BlockPos.max(max, part.offset());
+            }
+            return new Mark(min.getX(), min.getY(), min.getZ(), max.getX() + 1, max.getY() + 1, max.getZ() + 1, color, icon);
+        }
+    }
+
+    /**
+     * Where a point of the scene shows on the preview, in blocks from its middle, before the shift of the scene: x to
+     * the right, y down and z towards the camera. The same turns as {@link #submitScene}.
+     */
+    public static org.joml.Vector3f project(float x, float y, float z, float yaw, float pitch) {
+        var point = new org.joml.Vector3f(x - PIVOT_X, y - PIVOT_Y, z - PIVOT_Z)
+                .rotateY((float) Math.toRadians(yaw)).rotateX((float) Math.toRadians(pitch));
+        point.y = -point.y;
+        return point;
     }
 
     /** The camera turns around the middle of the broadcaster, one block above its base. */
     private static final float PIVOT_X = 0.5f, PIVOT_Y = 1.0f, PIVOT_Z = 0.5f;
 
-    /** A light whitish wash inside the area, so its volume reads at a glance; the lightning blend adds it. */
-    private static final int AREA_FILL = 0x1AFFFFFF;
+    /** A light whitish wash inside the area, so its volume reads at a glance; every face is drawn twice, once per winding. */
+    private static final int AREA_FILL = 0x0DFFFFFF;
 
     private final RandomSource mRandom = RandomSource.create();
     private final List<BlockStateModelPart> mParts = new ArrayList<>();
@@ -102,6 +129,7 @@ public class TeslaViewportRenderer extends PictureInPictureRenderer<TeslaViewpor
         // the frame draws solid blocks before the translucent area fill, so the machines inside show through it
         submitScene(state, poseStack, collector);
         submitArea(state, poseStack, collector);
+        submitMarks(state, poseStack, collector);
     }
     *///?} else {
     @Override
@@ -114,6 +142,7 @@ public class TeslaViewportRenderer extends PictureInPictureRenderer<TeslaViewpor
         // blocks first, so the light area fill drawn next lets the machines inside show through it
         dispatcher.renderAllFeatures();
         submitArea(state, poseStack, collector);
+        submitMarks(state, poseStack, collector);
         dispatcher.renderAllFeatures();
     }
     //?}
@@ -154,6 +183,26 @@ public class TeslaViewportRenderer extends PictureInPictureRenderer<TeslaViewpor
         }
     }
 
+    /**
+     * Width of a machine outline in blocks, so it keeps its proportion to the machine at any zoom, and the least it
+     * measures in GUI pixels, so it still shows from far away.
+     */
+    private static final float MARK_WIDTH = 0.07f, MARK_MIN_PIXELS = 0.75f;
+
+    /**
+     * The outlines of the machines the broadcaster gives nothing, hidden only by what stands in front of them. They are
+     * drawn after the fill of the area, so it does not wash their colors out.
+     */
+    private static void submitMarks(State state, PoseStack poseStack, SubmitNodeCollector collector) {
+        if (state.marks().isEmpty()) return;
+        final float thickness = Math.max(MARK_WIDTH, MARK_MIN_PIXELS / state.scale());
+        collector.order(2).submitCustomGeometry(poseStack, RenderTypes.debugQuads(), (pose, buffer) -> {
+            for (Mark mark : state.marks()) {
+                outline(pose, buffer, mark.x0(), mark.y0(), mark.z0(), mark.x1(), mark.y1(), mark.z1(), thickness, mark.color());
+            }
+        });
+    }
+
     /** The outline of the area and its light fill, in the pose the scene left. */
     private static void submitArea(State state, PoseStack poseStack, SubmitNodeCollector collector) {
         // one GUI pixel wide, whatever the zoom
@@ -161,13 +210,16 @@ public class TeslaViewportRenderer extends PictureInPictureRenderer<TeslaViewpor
         final BlockPos min = state.areaMin();
         final int size = state.size();
         final int argb = 0xFF000000 | state.color();
-        collector.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, buffer) -> {
-            // the fill sits a hair inside the edges, so a machine face on the same plane does not flicker through it
+        // the fill leaves the depth alone, or it would hide everything drawn after it inside the area
+        collector.order(1).submitCustomGeometry(poseStack, RenderTypes.debugQuads(), (pose, buffer) -> {
+            // a hair inside the edges, so a machine face on the same plane does not flicker through it
             final float inset = 0.01f;
             bar(pose, buffer, min.getX() + inset, min.getY() + inset, min.getZ() + inset,
                     min.getX() + size - inset, min.getY() + size - inset, min.getZ() + size - inset, AREA_FILL);
-            outline(pose, buffer, min.getX(), min.getY(), min.getZ(), size, thickness, argb);
         });
+        collector.order(1).submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, buffer) ->
+            outline(pose, buffer, min.getX(), min.getY(), min.getZ(),
+                    min.getX() + size, min.getY() + size, min.getZ() + size, thickness, argb));
     }
 
     /**
@@ -258,11 +310,10 @@ public class TeslaViewportRenderer extends PictureInPictureRenderer<TeslaViewpor
         poseStack.popPose();
     }
 
-    /** The twelve edges of the area cube, each drawn as a thin square bar. */
-    private static void outline(PoseStack.Pose pose, VertexConsumer buffer, float x, float y, float z, int size,
-                                float t, int argb) {
+    /** The twelve edges of a box, each drawn as a thin square bar. */
+    private static void outline(PoseStack.Pose pose, VertexConsumer buffer, float x, float y, float z,
+                                float x1, float y1, float z1, float t, int argb) {
         float h = t / 2;
-        float x1 = x + size, y1 = y + size, z1 = z + size;
         // edges along X
         for (float ey : new float[]{y, y1}) {
             for (float ez : new float[]{z, z1}) {

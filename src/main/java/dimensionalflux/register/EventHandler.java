@@ -33,6 +33,12 @@ public final class EventHandler {
                 server.supplyFromBackups();
             }
         }
+        // and last the machines a Receiver feeds first, for the broadcasters allowed to complete what is missing
+        for (DimensionalNetwork network : DimensionalNetworkData.getAllNetworks()) {
+            if (network instanceof dimensionalflux.common.connection.ServerDimensionalNetwork server) {
+                server.supplyReceiverMachines();
+            }
+        }
         // the online rule of chunk loading: soon after the world starts, then twice a minute for membership changes
         if (event.getServer().getTickCount() % 600 == 100) {
             DimensionalChunkLoading.refresh(event.getServer());
@@ -53,6 +59,7 @@ public final class EventHandler {
         DimensionalNetworkData.release();
         DimensionalChunkLoading.reset();
         dimensionalflux.common.device.NetworkBridges.clear();
+        dimensionalflux.common.device.ReceiverLocks.clear();
         dimensionalflux.DimensionalConfig.clearOverrides();
     }
 

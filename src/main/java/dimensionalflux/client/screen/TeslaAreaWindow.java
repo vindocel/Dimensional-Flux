@@ -238,7 +238,7 @@ final class TeslaAreaWindow {
                 .size(VIEW_W, viewH()), VIEW_X, VIEW_Y);
     }
 
-    private static List<Component> wrapped(String text) {
+    static List<Component> wrapped(String text) {
         var font = Minecraft.getInstance().font;
         return font.getSplitter().splitLines(text, 200, net.minecraft.network.chat.Style.EMPTY).stream()
                 //? if >=26.4.1 {
@@ -280,10 +280,57 @@ final class TeslaAreaWindow {
         // the renderer draws in screen pixels: the view's bounds with the window's translation
         var bounds = frame.screenBounds();
         var g = c.graphics();
+        List<TeslaViewportRenderer.Mark> marks = new ArrayList<>();
+        for (TeslaViewportCache.Machine m : inside) {
+            TargetState state = TargetState.of(tesla, m);
+            if (state.marked()) marks.add(TeslaViewportRenderer.Mark.around(m, state.previewColor(), state.icon()));
+        }
         g.submitPictureInPictureRenderState(new TeslaViewportRenderer.State(lower, upper, List.copyOf(inside),
                 min, size, yaw, pitch, panX, panY, color, bounds.left(), bounds.top(), bounds.right(), bounds.bottom(),
-                scale, g.peekScissorStack()));
+                scale, g.peekScissorStack(), marks));
+        padlocks(c, marks, scale, x0 + frame.width() / 2f, y0 + frame.height() / 2f);
         c.scrollingText(DimensionalTranslate.AREA_MACHINES.format(inside.size()), x0 + 4, y0 + 4, frame.width() - 8,
                 c.theme().accent().displayLabel());
+    }
+
+    /** Edge of the padlock box as drawn, before it is scaled with the scene. */
+    private static final int LOCK_BOX = 12;
+    /** The padlock box and the gap under it, as a part of the width of the machine. */
+    private static final float LOCK_SIZE = 0.5f, LOCK_GAP = 0.08f;
+
+    /** Where a padlock goes on the preview, its edge in GUI pixels and how close its machine is to the camera. */
+    private record Padlock(float x, float y, float edge, float depth, int color, DfStyle.Icon icon) {
+    }
+
+    /**
+     * A padlock over every marked machine, in the color of its outline. Its size follows the
+     * machine, so both shrink and grow together with the zoom. It is drawn on top of the scene, so no machine hides it;
+     * the padlocks of the nearest machines cover the others.
+     */
+    private void padlocks(steelframe.api.paint.Canvas c, List<TeslaViewportRenderer.Mark> marks, float scale, float centerX, float centerY) {
+        List<Padlock> padlocks = new ArrayList<>();
+        for (TeslaViewportRenderer.Mark mark : marks) {
+            float top = Float.MAX_VALUE;
+            for (int corner = 0; corner < 8; corner++) {
+                top = Math.min(top, TeslaViewportRenderer.project((corner & 1) == 0 ? mark.x0() : mark.x1(), (corner & 2) == 0 ? mark.y0() : mark.y1(),
+                        (corner & 4) == 0 ? mark.z0() : mark.z1(), yaw, pitch).y());
+            }
+            var middle = TeslaViewportRenderer.project((mark.x0() + mark.x1()) / 2f, (mark.y0() + mark.y1()) / 2f,
+                    (mark.z0() + mark.z1()) / 2f, yaw, pitch);
+            float width = Math.min(mark.x1() - mark.x0(), mark.z1() - mark.z0()) * scale, edge = width * LOCK_SIZE;
+            padlocks.add(new Padlock(centerX + panX + middle.x() * scale - edge / 2,
+                    centerY + panY + top * scale - width * LOCK_GAP - edge, edge, middle.z(), mark.color(), mark.icon()));
+        }
+        padlocks.sort(java.util.Comparator.comparingDouble(Padlock::depth));
+        var pose = c.graphics().pose();
+        for (Padlock lock : padlocks) {
+            pose.pushMatrix();
+            pose.translate(lock.x(), lock.y());
+            pose.scale(lock.edge() / LOCK_BOX, lock.edge() / LOCK_BOX);
+            c.fill(0, 0, LOCK_BOX, LOCK_BOX, 0xE60B1220);
+            c.frame(0, 0, LOCK_BOX, LOCK_BOX, lock.color());
+            DfStyle.icon(c.graphics(), lock.icon(), 2, 2, 8, lock.color());
+            pose.popMatrix();
+        }
     }
 }

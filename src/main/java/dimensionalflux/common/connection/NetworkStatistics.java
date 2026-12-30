@@ -273,9 +273,19 @@ public class NetworkStatistics {
         checkDeficit();
     }
 
+    /** Demand left unmet by deliveries made after the cycle, counted in the next one. */
+    private long mLateUnmet;
+
+    /** Adds demand a delivery after the cycle could not cover. Server only. */
+    public void recordLateUnmet(long unmet) {
+        mLateUnmet = SaturatingMath.add(mLateUnmet, Math.max(0, unmet));
+    }
+
     /** Records the demand the network could not cover in the current tick. Server only. */
     public void recordUnmet(long unmet) {
-        mUnmet = Math.max(0, unmet);
+        // both may count the same machine, asked for by its Receiver and by a broadcaster: the larger one is the demand
+        mUnmet = Math.max(Math.max(0, unmet), mLateUnmet);
+        mLateUnmet = 0;
     }
 
     /**

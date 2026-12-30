@@ -441,7 +441,8 @@ final class StatisticsWindow {
                             c.text("\u203A", bx + 72 - 12, byy + 5 + press, 0xFFFFFFFF);
                             if (hovered) area.tip(List.of(Component.translatable("gui.dimensionalflux.stat.ranking_cycle")));
                         }).onClick((mx, my, button) -> {
-                            int step = button == 0 ? 1 : button == 1 ? -1 : 0;
+                            int step = button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT ? 1
+                                    : button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT ? -1 : 0;
                             if (step == 0) return false;
                             DfStyle.playClick();
                             selected[0] = Math.floorMod(selected[0] + step, NetworkStatistics.RANKING_MINUTES.length + 1);

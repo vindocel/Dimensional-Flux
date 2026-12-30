@@ -250,8 +250,31 @@ public class TileDimensionalReceiver extends TileDimensionalConnector {
     @Override
     protected void onServerTick() {
         super.onServerTick();
+        updateLock();
         if (!isDormant()) {
             updateBridge();
+        }
+    }
+
+    /** Whether this Receiver marks its machine as fed by a Receiver. */
+    private boolean mLocking;
+
+    /**
+     * Keeps Tesla Broadcasters off the machine this Receiver is mounted on while it is linked to a network. Checked
+     * every tick, also in the tick the Receiver goes dormant, so an unlinked Receiver frees its machine at once.
+     */
+    private void updateLock() {
+        boolean locks = getNetwork().isValid() && mHandler.isOnMachine();
+        if (locks != mLocking) {
+            mLocking = locks;
+            ReceiverLocks.update(getGlobalPos(), locks ? worldPosition.relative(getMountingSide()) : null);
+        }
+    }
+
+    private void releaseLock() {
+        if (mLocking) {
+            mLocking = false;
+            ReceiverLocks.update(getGlobalPos(), null);
         }
     }
 
@@ -286,6 +309,7 @@ public class TileDimensionalReceiver extends TileDimensionalConnector {
         super.setRemoved();
         if (level != null && !level.isClientSide()) {
             NetworkBridges.remove(getGlobalPos());
+            releaseLock();
         }
     }
 
@@ -294,6 +318,7 @@ public class TileDimensionalReceiver extends TileDimensionalConnector {
         super.onChunkUnloaded();
         if (level != null && !level.isClientSide()) {
             NetworkBridges.remove(getGlobalPos());
+            releaseLock();
         }
     }
 

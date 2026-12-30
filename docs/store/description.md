@@ -106,8 +106,9 @@ Powers every machine inside its area, with no cables and no connectors.
 
 - 📐 Area from 9 to 32 blocks by default (configurable up to 64 in config), offset on each axis.
 - 🧊 Live 3D preview of the covered machines.
-- 🔦 **Show Area** draws a network-colored outline in the world.
+- 🔦 **Show Area** draws a network-colored outline in the world and marks the machines the Tesla leaves alone.
 - ✅ Turn each machine on or off, rename it, give it its own priority and limit.
+- 🔒 A machine with a Receiver attached is left to that Receiver and marked with a yellow padlock. **Use the Tesla too** lets the Tesla complete what is missing and turns the mark green, with the padlock open.
 - 📋 Sort machines by name or current consumption, and enable **Share equally** when equal sharing is wanted.
 - 🧲 Enable **Player inventory** to charge visitors inside the area. Recipients share the Tesla's inventory budget. A network block excludes that player, and charging pauses whenever the primary network falls short of machine demand.
 - ⚡ Electric arcs while it works.

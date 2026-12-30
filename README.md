@@ -153,9 +153,11 @@ The Tesla powers the machines inside a cube from **9 to 32 blocks** on a side by
 Its area window has a live 3D preview of the covered machines, drawn as idle models:
 
 - 🖱️ Left-drag to orbit, right-drag to pan, scroll to zoom, double-click to reset.
-- 📦 **Show Area** outlines the coverage in the world.
+- 📦 **Show Area** outlines the coverage in the world and marks the machines the Tesla leaves alone.
 
 The **Machines in area** window lists every machine that accepts energy. Each can be renamed, lit up in the world, left out, or given its own priority and limit. Machines are served by priority; **Share equally** (off by default) splits the energy within each priority and passes unused shares on. The Tesla's total limit and the network supply still apply.
+
+A machine with a **Receiver** attached belongs to that Receiver, even when the two devices are on different networks: the Tesla leaves it alone and marks it in yellow with a padlock, in the list and in the 3D preview. Switch on **Use the Tesla too** in that machine's settings to combine them: the Receiver delivers first and the Tesla completes what is missing, and the mark turns green with an open padlock. Machines you switched off are marked in red.
 
 > ⛏️ An assembled **[Dimensional Flux Miner](https://www.curseforge.com/minecraft/mc-mods/dimensional-flux-miner)** counts as one machine, even with several of its energy ports in the area, and shows assembled in the preview. Need resources? The Miner makes the ores of its dimension appear, Dimensional Flux Ore included.
 >

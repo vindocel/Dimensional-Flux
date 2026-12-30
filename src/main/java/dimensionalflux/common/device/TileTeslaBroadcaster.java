@@ -78,6 +78,9 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
     /** Settings key: toggles one machine on or off, by its packed position. */
     public static final String TOGGLE_TARGET = "toggleTarget";
     private final java.util.Set<BlockPos> mDisabled = new java.util.LinkedHashSet<>();
+    /** Settings key: the machines with a Receiver on them that the broadcaster may feed too. */
+    private static final String WITH_RECEIVER = "withReceiver";
+    private final java.util.Set<BlockPos> mWithReceiver = new java.util.LinkedHashSet<>();
     /** Names the player gave machines in the area. */
     private final java.util.Map<BlockPos, String> mMachineNames = new java.util.LinkedHashMap<>();
     private static final String MACHINE_NAMES = "machineNames";
@@ -171,6 +174,14 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
             }
             mRescanTimer = 0;
         }
+        if (tag.contains(TARGET_WITH_RECEIVER)) {
+            if (tag.getBooleanOr(TARGET_WITH_RECEIVER, false)) {
+                mWithReceiver.add(machine.immutable());
+            } else {
+                mWithReceiver.remove(machine);
+            }
+        }
+        mMarkTimer = 0;
         MachineSettings settings = new MachineSettings(priority, limit, bypass);
         if (settings.equals(MachineSettings.DEFAULT)) {
             mMachineSettings.remove(machine);
@@ -183,6 +194,8 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
 
     /** Machine edit key: whether the broadcaster powers the machine. */
     public static final String TARGET_ENABLED = "targetEnabled";
+    /** Machine edit key: whether the broadcaster completes the energy of a machine that has a Receiver on it. */
+    public static final String TARGET_WITH_RECEIVER = "targetWithReceiver";
 
     /** @return the name the player gave a machine, or an empty string */
     public String getMachineName(BlockPos machine) {
@@ -286,8 +299,58 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
         return mHandler.getLastInput();
     }
 
+    /** Client state key: the machines to outline in the world. */
+    private static final String LOCK_MARKS = "lockMarks";
+    private List<LockMark> mLockMarks = List.of();
+    private int mMarkTimer;
+
+    /** The machines in the area with a mark, known while the area is shown: see {@link LockMark.Kind}. */
+    public List<LockMark> getLockMarks() {
+        return mLockMarks;
+    }
+
+    /** Looks the outlined machines up once a second while the area is shown, and sends them only when they change. */
+    private void refreshLockMarks() {
+        if (--mMarkTimer > 0) return;
+        mMarkTimer = RESCAN_TICKS;
+        List<LockMark> marks = mShowArea ? findLockMarks() : List.of();
+        if (!marks.equals(mLockMarks)) {
+            mLockMarks = marks;
+            sendBlockUpdate();
+        }
+    }
+
+    private List<LockMark> findLockMarks() {
+        assert level != null;
+        ReceiverLocks.View receivers = ReceiverLocks.in(level);
+        if (mDisabled.isEmpty() && receivers.isEmpty()) return List.of();
+        AABB area = getArea();
+        List<LockMark> marks = new ArrayList<>();
+        // a multi-block machine is asked about through one of its blocks, so all of them have to be found first
+        for (BlockEntity be : findMachinesInReach(be -> mDisabled.contains(be.getBlockPos()) || receivers.covers(be)
+                || dimensionalflux.common.integration.MultiblockCompat.groupKey(be) != null)) {
+            BlockPos pos = be.getBlockPos();
+            boolean off = mDisabled.contains(pos);
+            if (!off && !receivers.covers(be)) continue;
+            LockMark.Kind kind = off ? LockMark.Kind.OFF
+                    : mWithReceiver.contains(pos) ? LockMark.Kind.SHARED : LockMark.Kind.RECEIVER;
+            BlockPos min = pos, max = pos;
+            boolean inside = area.contains(net.minecraft.world.phys.Vec3.atCenterOf(pos));
+            for (var part : dimensionalflux.common.integration.MultiblockCompat.structure(be)) {
+                min = BlockPos.min(min, part.getKey());
+                max = BlockPos.max(max, part.getKey());
+                inside |= area.contains(net.minecraft.world.phys.Vec3.atCenterOf(part.getKey()));
+            }
+            if (inside) marks.add(new LockMark(min.immutable(), max.immutable(), kind));
+        }
+        // the order of the block entities of a chunk may change on its own
+        marks.sort(java.util.Comparator.comparing(LockMark::min));
+        return List.copyOf(marks);
+    }
+
     @Override
     protected void onServerTick() {
+        refreshLockMarks();
         if (isDormant()) {
             // without a network the broadcaster powers nothing: no machine history and no area scan
             super.onServerTick();
@@ -391,8 +454,9 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
      */
     public List<dimensionalflux.network.s2c.TeslaMachinesPayload.Machine> snapshotMachines(boolean history) {
         List<BlockEntity> machines = history
-                ? mHandler.getTargets().stream().map(TeslaBroadcasterHandler.Target::entity).limit(MAX_PREVIEW_MACHINES).toList()
+                ? mHandler.getPoweredTargets().stream().map(TeslaBroadcasterHandler.Target::entity).limit(MAX_PREVIEW_MACHINES).toList()
                 : findMachinesInReach();
+        ReceiverLocks.View receivers = ReceiverLocks.in(level);
         var snapshots = new ArrayList<dimensionalflux.network.s2c.TeslaMachinesPayload.Machine>(machines.size());
         for (BlockEntity be : machines) {
             BlockPos at = be.getBlockPos();
@@ -407,7 +471,7 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
             String look = parts.isEmpty() ? "" : dimensionalflux.common.integration.MultiblockCompat.stageKey(be);
             snapshots.add(new dimensionalflux.network.s2c.TeslaMachinesPayload.Machine(at.subtract(worldPosition),
                     net.minecraft.world.level.block.Block.getId(dimensionalflux.common.integration.MultiblockCompat.displayState(be)), mHandler.getDelivered(at),
-                    getMachineName(at), getMachineSettings(at), samples, parts, look));
+                    getMachineName(at), getMachineSettings(at), samples, parts, look, receivers.covers(be)));
         }
         return snapshots;
     }
@@ -424,6 +488,11 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
      * uses, so the area preview can show which of them a given size and offset would cover.
      */
     public List<BlockEntity> findMachinesInReach() {
+        return findMachinesInReach(be -> true);
+    }
+
+    /** The machines in reach among the block entities the filter lets through; the filter runs before the energy test. */
+    private List<BlockEntity> findMachinesInReach(java.util.function.Predicate<BlockEntity> filter) {
         assert level != null && !level.isClientSide();
         BlockPos min = worldPosition.offset(-maxReach(), -maxReach(), -maxReach());
         BlockPos max = worldPosition.offset(maxReach(), maxReach(), maxReach());
@@ -442,7 +511,7 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
                         continue;
                     }
                     // a machine being powered stays listed even when its input is full for this tick
-                    if (powered.contains(p) || acceptsOnAnyFace(be)) {
+                    if (filter.test(be) && (powered.contains(p) || acceptsOnAnyFace(be))) {
                         machines.add(be);
                     }
                     if (machines.size() >= MAX_PREVIEW_MACHINES) {
@@ -543,12 +612,14 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
     protected void writeDeviceClientState(net.minecraft.world.level.storage.ValueOutput output) {
         writeWireless(output);
         writeArea(output);
+        output.putIntArray(LOCK_MARKS, LockMark.pack(mLockMarks, worldPosition));
     }
 
     @Override
     protected void readDeviceClientState(net.minecraft.world.level.storage.ValueInput input) {
         readWireless(input);
         readArea(input);
+        mLockMarks = LockMark.unpack(input.getIntArray(LOCK_MARKS).orElse(new int[0]), worldPosition);
     }
 
     private void writeWireless(net.minecraft.world.level.storage.ValueOutput output) {
@@ -569,6 +640,7 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
             output.putInt(AREA_OFFSET[axis], mOffset[axis]);
         }
         output.store(DISABLED_TARGETS, POSITIONS_CODEC, List.copyOf(mDisabled));
+        output.store(WITH_RECEIVER, POSITIONS_CODEC, List.copyOf(mWithReceiver));
     }
 
     private void readArea(net.minecraft.world.level.storage.ValueInput input) {
@@ -580,6 +652,8 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
         mShowArea = input.getBooleanOr(SHOW_AREA, false);
         mDisabled.clear();
         input.read(DISABLED_TARGETS, POSITIONS_CODEC).ifPresent(mDisabled::addAll);
+        mWithReceiver.clear();
+        input.read(WITH_RECEIVER, POSITIONS_CODEC).ifPresent(mWithReceiver::addAll);
     }
 
     private void setAreaSize(int size) {
@@ -605,6 +679,7 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
     /** The area settings from the area window, and one machine toggled on or off from the machine list. */
     @Override
     protected void applyDeviceSettings(CompoundTag tag) {
+        mMarkTimer = 0;
         if (tag.contains(SHARE_EQUALLY)) {
             mShareEqually = tag.getBooleanOr(SHARE_EQUALLY, false);
         }
@@ -636,16 +711,46 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
         return !mDisabled.contains(pos);
     }
 
+    /** Whether the player lets the broadcaster feed this machine also while a Receiver is mounted on it. */
+    public boolean isUsedWithReceiver(BlockPos pos) {
+        return mWithReceiver.contains(pos);
+    }
+
+    /**
+     * Server, after every network ran its cycle and backups helped: completes what the machines with a Receiver
+     * still accept, from this broadcaster's network and then from its backup. Returns whether it delivered anything.
+     */
+    public boolean supplyReceiverMachines(dimensionalflux.common.connection.ServerDimensionalNetwork network) {
+        long wanted = mHandler.receiverMachineDemand();
+        if (wanted <= 0) return false;
+        // what an earlier delivery left in the buffer is used before the network is asked for more
+        long held = Math.min(wanted, mHandler.getSpareBuffer());
+        long primary = wanted > held ? network.lend(wanted - held) : 0;
+        long sent = held + primary > 0 ? mHandler.deliverToReceiverMachines(primary, held + primary, network) : 0;
+        long missing = wanted - held - primary;
+        long helped = 0;
+        if (missing > 0) {
+            network.getStatistics().recordLateUnmet(missing);
+            mHandler.onReceiverMachinesShort();
+            var backup = usableBackup();
+            long lent = backup == null ? 0 : backup.lend(missing);
+            if (lent > 0) helped = mHandler.deliverToReceiverMachines(lent, lent, backup);
+        }
+        noteLateSupply(sent > 0, helped > 0);
+        if (sent + helped > 0 || primary > 0) markEnergyChanged();
+        return sent + helped > 0;
+    }
+
     /**
      * The machines this broadcaster powers, for the network connections list: each with its item, its name, the
-     * energy it received in the last cycle and its own transfer settings. Switched-off machines are not powered, so
-     * they are not listed.
+     * energy it received in the last cycle and its own transfer settings. Machines switched off or left to their
+     * Receiver are not powered, so they are not listed.
      */
     @Nonnull
     @Override
     public List<dimensionalflux.common.connection.AttachedMachine> attachedMachines() {
         var machines = new ArrayList<dimensionalflux.common.connection.AttachedMachine>();
-        for (TeslaBroadcasterHandler.Target target : mHandler.getTargets()) {
+        for (TeslaBroadcasterHandler.Target target : mHandler.getPoweredTargets()) {
             BlockEntity be = target.entity();
             if (be.isRemoved()) {
                 continue;

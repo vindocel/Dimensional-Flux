@@ -375,7 +375,18 @@ public class ServerDimensionalNetwork extends DimensionalNetwork {
         }
     }
 
-    /** Energy held by every device except batteries. */
+    /**
+     * After every network and backup delivered, Receivers included: the broadcasters of this network complete the
+     * machines that have a Receiver on them, where the player lets them. So the Receiver always goes first.
+     */
+    public void supplyReceiverMachines() {
+        for (var device : mReceivers) {
+            if (device instanceof dimensionalflux.common.device.TileTeslaBroadcaster tesla && tesla.supplyReceiverMachines(this)) {
+                mStatistics.recordDeviceActivity(device.getDeviceType());
+            }
+        }
+    }
+
     /** Buffered energy devices hold for the demand of the next ticks, which stays out of the reserve budget. */
     private long heldForDemand() {
         long held = 0;

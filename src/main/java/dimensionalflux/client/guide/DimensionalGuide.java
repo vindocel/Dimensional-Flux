@@ -107,7 +107,7 @@ public final class DimensionalGuide {
         chapter(guide, "tesla", RegistryItems.TESLA_BROADCASTER, c -> c
                 .item(RegistryItems.TESLA_BROADCASTER, "about").crafting("tesla_broadcaster")
                 .heading("area").text("area").heading("preview").text("preview").heading("machines").text("machines")
-                .heading("split").text("split").heading("charging").text("charging").tip("corner"));
+                .heading("receiver").text("receiver").heading("split").text("split").heading("charging").text("charging").tip("corner"));
         chapter(guide, "configurator", RegistryItems.DIMENSIONAL_CONFIGURATOR, c -> c
                 .item(RegistryItems.DIMENSIONAL_CONFIGURATOR, "about").crafting("dimensional_configurator")
                 .heading("copy").text("copy").heading("wrench").text("wrench").heading("hud").text("hud")

@@ -36,9 +36,11 @@ public record TeslaMachinesPayload(BlockPos broadcaster, boolean history, List<M
      * @param history   recent one-second samples of the delivery, empty for the preview
      * @param parts     every block of a multi-block machine, empty for a single block or for the statistics
      * @param look      the visual stage of a multi-block machine, or an empty string
+     * @param receiver  whether a linked Receiver is mounted on the machine
      */
     public record Machine(BlockPos offset, int stateId, long delivered, String name,
-                          TileTeslaBroadcaster.MachineSettings settings, long[] history, List<Part> parts, String look) {
+                          TileTeslaBroadcaster.MachineSettings settings, long[] history, List<Part> parts, String look,
+                          boolean receiver) {
         public static final StreamCodec<ByteBuf, Machine> STREAM_CODEC = StreamCodec.composite(
                 DfCodecs.SMALL_OFFSET, Machine::offset,
                 ByteBufCodecs.VAR_INT, Machine::stateId,
@@ -48,6 +50,7 @@ public record TeslaMachinesPayload(BlockPos broadcaster, boolean history, List<M
                 ByteBufCodecs.LONG_ARRAY, Machine::history,
                 Part.STREAM_CODEC.apply(ByteBufCodecs.<ByteBuf, Part>list(dimensionalflux.common.integration.MultiblockCompat.MAX_PARTS)), Machine::parts,
                 ByteBufCodecs.stringUtf8(64), Machine::look,
+                ByteBufCodecs.BOOL, Machine::receiver,
                 Machine::new);
     }
 

@@ -186,7 +186,8 @@ final class NetworkFormWindow {
                         .append(DimensionalTranslate.DISTRIBUTION_HELP.makeComponent()), 200).stream()
                         .map(line -> (Component) Component.literal(toPlain(line))).toList());
             }).onClick((mx, my, button) -> {
-                if (button != 0 && button != 1) return false;
+                if (button != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT
+                        && button != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) return false;
                 DfStyle.playClick();
                 shareByDemand = !shareByDemand;
                 changed = true;

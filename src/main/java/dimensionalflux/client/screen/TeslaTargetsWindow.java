@@ -31,12 +31,15 @@ import steelframe.api.widget.Toggle;
 
 /**
  * The machines inside a Tesla Broadcaster's area that take energy in, drawn like the connections list: a stripe in the
- * broadcaster color (grey for a machine switched off), the machine, its name and the energy it receives, a button that
- * lights it up in the world and one that opens its edit window; above them Share equally and the display order.
+ * broadcaster color, the machine, its name and the energy it receives, a button that lights it up in the world and one
+ * that opens its edit window; above them Share equally and the display order. A machine with a Receiver or
+ * switched off is outlined with a padlock: yellow when only its Receiver feeds it, green with the padlock open when both
+ * do, red when the player switched it off.
  */
 final class TeslaTargetsWindow {
 
-    private static final int W = 224, H = 214, X = 12, LIST_W = 200, ROW_H = 23, GRID = 24, ROWS = 5, SMALL = 14, LIST_Y = 80;
+    private static final int W = 224, H = 214, X = 12, LIST_W = 200, ROW_H = 23, GRID = 24, ROWS = 5, SMALL = 14, LIST_Y = 80,
+            LOCK_ROOM = 10;
     private static final long REFRESH_MS = 2000;
 
     private final DeviceScreen screen;
@@ -78,7 +81,7 @@ final class TeslaTargetsWindow {
         }
         Comparator<TeslaViewportCache.Machine> nearest = Comparator.comparingInt(m -> m.offset().distManhattan(BlockPos.ZERO));
         inside.sort(order.comparator(nearest.thenComparing(TeslaViewportCache.Machine::offset), TeslaTargetsWindow::displayName,
-                m -> tesla.isTargetEnabled(worldPos(m)) ? Math.max(0, m.delivered()) : 0));
+                m -> TargetState.of(tesla, m).locked() ? 0 : Math.max(0, m.delivered())));
         return inside;
     }
 
@@ -99,7 +102,7 @@ final class TeslaTargetsWindow {
         panel.paint(c -> {
             if (System.currentTimeMillis() - lastRequest > REFRESH_MS) requestMachines();
             var machines = machines();
-            long on = machines.stream().filter(m -> tesla.isTargetEnabled(worldPos(m))).count();
+            long on = machines.stream().filter(m -> !TargetState.of(tesla, m).locked()).count();
             var network = screen.network();
             c.glass(X, 8, LIST_W, 21);
             c.fill(X + 3, 11, X + 6, 26, 0xFF000000 | network.getNetworkColor());
@@ -113,7 +116,7 @@ final class TeslaTargetsWindow {
         });
         panel.add(new Area(52, 21, (area, c, mx, my) -> {
             if (mx >= 0) {
-                long on = machines().stream().filter(m -> tesla.isTargetEnabled(worldPos(m))).count();
+                long on = machines().stream().filter(m -> !TargetState.of(tesla, m).locked()).count();
                 area.tip(List.of(Component.literal(DimensionalTranslate.TESLA_TARGETS_POWERED.get() + ": " + on + " / " + machines().size())));
             }
         }), X + LIST_W - 52, 8);
@@ -159,27 +162,35 @@ final class TeslaTargetsWindow {
         for (int i = 0; i < ROWS && scroll + i < machines.size(); i++) {
             TeslaViewportCache.Machine m = machines.get(scroll + i);
             BlockPos pos = worldPos(m);
-            boolean enabled = tesla.isTargetEnabled(pos);
+            TargetState state = TargetState.of(tesla, m);
+            boolean marked = state.marked();
+            int ink = marked ? state.inkColor(c.theme()) : muted;
             int x = X, y = rowY(i);
             if ((scroll + i) % 2 == 1) c.fill(x, y, x + LIST_W, y + ROW_H, dark ? 0x14FFFFFF : 0x14000000);
-            c.fill(x + 1, y + 2, x + 3, y + ROW_H - 2, enabled ? 0xFF000000 | DimensionalDeviceType.BROADCASTER.mColor : 0xFF8A8A8A);
+            if (marked) {
+                c.fill(x, y, x + LIST_W, y + ROW_H, state.frameColor() & 0x00FFFFFF | 0x28000000);
+                c.frame(x, y, LIST_W, ROW_H, state.frameColor());
+            }
+            c.fill(x + 1, y + 2, x + 3, y + ROW_H - 2, marked ? state.frameColor() : 0xFF000000 | DimensionalDeviceType.BROADCASTER.mColor);
             g.item(new ItemStack(m.state().getBlock().asItem()), x + 5, y + (ROW_H - 16) / 2);
             int by = y + (ROW_H - SMALL) / 2;
             var gp = globalPos(pos);
             action(c, DfStyle.Icon.HIGHLIGHT, highlightX(), by, mouseX, mouseY, gp != null && BlockHighlighter.isHighlighted(gp));
             action(c, DfStyle.Icon.EDIT, editX(), by, mouseX, mouseY, false);
             int textX = x + 24, right = highlightX() - 4;
-            c.scrollingText(displayName(m), textX, y + 3, right - textX, enabled ? text : muted);
-            if (enabled) {
-                String label = DimensionalTranslate.OUTPUT.get();
-                int labelWidth = Math.min(c.font().width(label), (right - textX) / 2);
-                c.scrollingText(label, textX, y + 13, labelWidth, muted);
+            c.scrollingText(displayName(m), textX, y + 3, right - textX - (marked ? LOCK_ROOM : 0), state == TargetState.OFF ? muted : text);
+            if (marked) DfStyle.icon(g, state.icon(), right - 8, y + 3, 8, ink);
+            if (state.locked()) {
+                c.scrollingText((state == TargetState.OFF ? DimensionalTranslate.TESLA_TARGET_OFF_SHORT
+                        : DimensionalTranslate.TESLA_TARGET_RECEIVER).get(), textX, y + 13, right - textX, ink);
+            } else {
+                String label = (state == TargetState.WITH_RECEIVER ? DimensionalTranslate.TESLA_TARGET_WITH_RECEIVER
+                        : DimensionalTranslate.OUTPUT).get();
                 String value = EnergyFormat.rate(-Math.max(0, m.delivered()));
                 int color = m.delivered() > 0 ? (dark ? 0xFFE07A66 : 0xFFB0412E) : muted;
-                int valueWidth = Math.min(c.font().width(value), right - textX - labelWidth - 4);
+                int valueWidth = Math.min(c.font().width(value), (right - textX) * 2 / 3);
+                c.scrollingText(label, textX, y + 13, Math.min(c.font().width(label), right - textX - valueWidth - 4), ink);
                 c.scrollingText(value, right - valueWidth, y + 13, valueWidth, color);
-            } else {
-                c.scrollingText(DimensionalTranslate.TESLA_TARGET_OFF_SHORT.get(), textX, y + 13, right - textX, muted);
             }
             if (mouseX < 0) continue;
             if (inside(mouseX, mouseY, highlightX(), by, SMALL, SMALL)) {
@@ -205,7 +216,7 @@ final class TeslaTargetsWindow {
     }
 
     private boolean click(double mouseX, double mouseY, int button) {
-        if (button != 0) return false;
+        if (button != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return false;
         var machines = machines();
         for (int i = 0; i < ROWS && scroll + i < machines.size(); i++) {
             TeslaViewportCache.Machine m = machines.get(scroll + i);
@@ -228,11 +239,18 @@ final class TeslaTargetsWindow {
     private List<Component> details(TeslaViewportCache.Machine m) {
         BlockPos pos = worldPos(m);
         var s = m.settings();
-        return List.of(Component.literal(displayName(m)).withStyle(ChatFormatting.BOLD),
+        List<Component> lines = new ArrayList<>(List.of(Component.literal(displayName(m)).withStyle(ChatFormatting.BOLD),
                 Component.literal(DimensionalTranslate.PRIORITY.get() + ": " + s.priority()),
                 Component.literal(DimensionalTranslate.TRANSFER_LIMIT.get() + ": " + (s.bypass()
                         ? DimensionalTranslate.UNLIMITED.get() : EnergyFormat.rate(s.limit()))),
-                Component.literal(pos.getX() + ", " + pos.getY() + ", " + pos.getZ()).withStyle(ChatFormatting.GRAY));
+                Component.literal(pos.getX() + ", " + pos.getY() + ", " + pos.getZ()).withStyle(ChatFormatting.GRAY)));
+        switch (TargetState.of(tesla, m)) {
+            case LEFT_TO_RECEIVER -> lines.addAll(TeslaAreaWindow.wrapped(DimensionalTranslate.TESLA_TARGET_RECEIVER_HELP.get()));
+            case WITH_RECEIVER -> lines.addAll(TeslaAreaWindow.wrapped(DimensionalTranslate.TESLA_TARGET_USE_TOO_HELP.get()));
+            case OFF -> lines.add(DimensionalTranslate.TESLA_TARGET_OFF_HELP.getComponent());
+            default -> { }
+        }
+        return lines;
     }
 
     private void openEditor(TeslaViewportCache.Machine m) {
@@ -241,7 +259,7 @@ final class TeslaTargetsWindow {
         screen.openWindow(MachineEditWindow.create(screen, new MachineEditWindow.Spec("tesla." + pos.asLong(), displayName(m),
                 pos.getX() + ", " + pos.getY() + ", " + pos.getZ(), new ItemStack(m.state().getBlock().asItem()),
                 TileDimensionalDevice.MACHINE_NAME_KEY, m.name(), s.priority(), s.limit(), s.bypass(), null,
-                tesla.isTargetEnabled(pos),
+                tesla.isTargetEnabled(pos), m.receiver() ? tesla.isUsedWithReceiver(pos) : null,
                 tag -> ClientMessages.editMachine(screen.token(), tesla.getNetworkID(), tesla.getGlobalPos(), pos, tag))));
     }
 }

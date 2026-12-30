@@ -138,7 +138,7 @@ public final class ClientPayloads {
                 parts.add(new TeslaViewportCache.Part(part.offset(), Block.stateById(part.stateId())));
             }
             machines.add(new TeslaViewportCache.Machine(machine.offset(), state, machine.delivered(), machine.name(),
-                    machine.settings(), machine.history(), List.copyOf(parts), machine.look()));
+                    machine.settings(), machine.history(), List.copyOf(parts), machine.look(), machine.receiver()));
         }
         if (msg.history()) {
             TeslaViewportCache.updateStatistics(msg.broadcaster(), machines);

@@ -17,19 +17,14 @@ public final class TeslaViewportCache {
      * @param delivered energy the machine received from the broadcaster in the last cycle
      * @param name      name the player gave the machine, or an empty string
      * @param settings  transfer settings of the machine
+     * @param history   recent one-second samples of the delivery, empty for the preview
+     * @param parts     every block of a multi-block machine, empty for a single block
+     * @param look      the visual stage of a multi-block machine, or an empty string
+     * @param receiver  whether a linked Receiver is mounted on the machine
      */
     public record Machine(BlockPos offset, BlockState state, long delivered, String name,
                           dimensionalflux.common.device.TileTeslaBroadcaster.MachineSettings settings, long[] history,
-                          List<Part> parts, String look) {
-        public Machine(BlockPos offset, BlockState state, long delivered, String name,
-                       dimensionalflux.common.device.TileTeslaBroadcaster.MachineSettings settings) {
-            this(offset, state, delivered, name, settings, new long[0], List.of(), "");
-        }
-
-        public Machine(BlockPos offset, BlockState state, long delivered, String name,
-                       dimensionalflux.common.device.TileTeslaBroadcaster.MachineSettings settings, long[] history) {
-            this(offset, state, delivered, name, settings, history, List.of(), "");
-        }
+                          List<Part> parts, String look, boolean receiver) {
     }
 
     /** One block of a machine made of several blocks (a Dimensional Flux Miner), relative to the broadcaster. */
