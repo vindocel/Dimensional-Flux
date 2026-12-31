@@ -313,6 +313,11 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
     private void refreshLockMarks() {
         if (--mMarkTimer > 0) return;
         mMarkTimer = RESCAN_TICKS;
+        MachineScans.schedule(this::updateLockMarks);
+    }
+
+    private void updateLockMarks() {
+        if (level == null || isRemoved()) return;
         List<LockMark> marks = mShowArea ? findLockMarks() : List.of();
         if (!marks.equals(mLockMarks)) {
             mLockMarks = marks;
@@ -364,14 +369,14 @@ public class TileTeslaBroadcaster extends TileDimensionalDevice {
             } else {
                 mRescanTimer = RESCAN_TICKS;
             }
-            rescanArea();
+            MachineScans.schedule(this::rescanArea);
         }
         super.onServerTick();
     }
 
     /** Collects the block entities in loaded chunks inside the area that accept Forge Energy. */
     private void rescanArea() {
-        assert level != null && !level.isClientSide();
+        if (level == null || isRemoved()) return;
         BlockPos min = getAreaMin(), max = getAreaMax();
         // the face each machine was powered through, so a machine whose input is full for this tick stays a target
         java.util.Map<BlockPos, TeslaBroadcasterHandler.Target> previous = new java.util.HashMap<>();

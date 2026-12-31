@@ -220,7 +220,7 @@ Any FE generator, energy store or machine connects through its energy faces, suc
 
 The server configuration sets network ownership limits, administrative access, chunk loading, energy limits, battery capacity, ore generation and blacklists. **Mods → Dimensional Flux → Config** opens the editor for client preferences and local-world server rules. Remote-server rules and script-owned values are read-only.
 
-**Modpack creators and server administrators:** the [Customization Guide](docs/CUSTOMIZATION.md) lists every option, default and range, with complete TOML, KubeJS and datapack examples, supported changes, fixed mechanics and troubleshooting. KubeJS is optional; its server events override configuration in memory without rewriting TOML files.
+**Modpack creators and server administrators:** the [Customization Guide](docs/CUSTOMIZATION.md) lists every option, default and range, with complete TOML, KubeJS and datapack examples, supported changes, fixed mechanics and troubleshooting. KubeJS is optional and currently supported on Minecraft 26.1.2 only; its server events override configuration in memory without rewriting TOML files.
 
 | Setting | Default |
 |---|---|

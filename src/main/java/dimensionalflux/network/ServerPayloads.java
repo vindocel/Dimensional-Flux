@@ -475,8 +475,11 @@ public final class ServerPayloads {
         ServerPlayer player = player(context);
         if (screenDevice(player, msg.token(), msg.pos()) instanceof TileTeslaBroadcaster tesla
                 && tesla.canPlayerAccess(player)) {
-            PacketDistributor.sendToPlayer(player,
-                    new TeslaMachinesPayload(msg.pos(), msg.history(), tesla.snapshotMachines(msg.history())));
+            dimensionalflux.common.device.MachineScans.schedule(() -> {
+                if (tesla.isRemoved() || player.hasDisconnected()) return;
+                PacketDistributor.sendToPlayer(player,
+                        new TeslaMachinesPayload(msg.pos(), msg.history(), tesla.snapshotMachines(msg.history())));
+            });
         }
     }
 

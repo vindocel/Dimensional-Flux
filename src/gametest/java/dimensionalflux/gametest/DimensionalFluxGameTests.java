@@ -110,6 +110,7 @@ final class DimensionalFluxGameTests {
     private static final Identifier HOME_MACHINE_NAME = DimensionalFlux.location("port_home_machine_name");
     private static final Identifier TESLA_BACKUP = DimensionalFlux.location("port_tesla_backup");
     private static final Identifier RECEIVER_LOCK = DimensionalFlux.location("port_receiver_lock");
+    private static final Identifier RECEIVER_FULL_INPUT = DimensionalFlux.location("port_receiver_full_input");
     private static final Identifier RECEIVER_SHARED = DimensionalFlux.location("port_receiver_shared");
     private static final Identifier TESLA_WIRELESS_BACKUP = DimensionalFlux.location("port_tesla_wireless_backup");
     private static final Identifier SHARED_INVENTORY = DimensionalFlux.location("shared_inventory");
@@ -206,6 +207,7 @@ final class DimensionalFluxGameTests {
             registry.register(LOGISTICS_NODE, DimensionalFluxGameTests::logisticsNode);
             registry.register(TESLA_BACKUP, DimensionalFluxGameTests::teslaBackup);
             registry.register(RECEIVER_LOCK, DimensionalFluxGameTests::receiverLock);
+            registry.register(RECEIVER_FULL_INPUT, DimensionalFluxGameTests::receiverFullInput);
             registry.register(RECEIVER_SHARED, DimensionalFluxGameTests::receiverShared);
             registry.register(TESLA_WIRELESS_BACKUP, DimensionalFluxGameTests::teslaWirelessBackup);
             registry.register(SHARED_INVENTORY, DimensionalFluxGameTests::sharedInventory);
@@ -246,7 +248,7 @@ final class DimensionalFluxGameTests {
         event.registerTest(TESLA_VISITORS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TESLA_VISITORS), data));
         event.registerTest(PLAYER_ACCESS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, PLAYER_ACCESS), data));
         event.registerTest(MEMBER_CHARGING_SLOTS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MEMBER_CHARGING_SLOTS), data));
-        for (Identifier id : List.of(TELEMETRY, TRANSFER, STORAGE, SECURITY, CELL, MATERIALS, PLUG_PRIORITY, POINT_PRIORITY, PLACEMENT_ACCESS, CONFIGURATOR_PASTE, PASTE_BATTERY_ENERGY, PASTE_DENIED_ATOMIC, BACKUP_UNDERFLOW, DELETE_QUEUED, MEMBERS_MASK_SUPER, WIPE_ENERGY, DORMANT_BATTERY, OFFHAND_CONFIGURATOR, TESLA_UPPER_CONFIGURE, BACKUP_BRIDGE_LOOP, BATTERY_ZERO_CLAMP, PASSWORD_HASH_MIGRATION, CONFIGURATOR_WAND, DEVICE_RECIPES, MONITORING, ORE_GENERATION, MAP_COLORS, SATURATION, SHARD_RECIPES, MOUNTING_FACE, CONNECTOR_ORIENTATION, ACTIVE_STATE, TESLA_AREA, TESLA_OFFSET, TESLA_PREVIEW, HIDE_BLOCK, TESLA_TARGETS, TESLA_INPUTS, MACHINE_EDIT, STAGING_CEILING, REDSTONE_MODE, SHARE_BY_DEMAND, SCOREBOARD_TEAM, RECEIVER_PULL, NETWORK_BRIDGE, BRIDGE_LOOP, STEADY_PULL, GREEDY_PULL, BATTERY_POOL, CHUNK_ONLINE_RULE, WRENCH_PICKUP, SPACED_PULL, TESLA_BACKUP, RECEIVER_LOCK, RECEIVER_SHARED, HOME_MACHINE_NAME, BACKUP_PULL, BACKUP_ACCESS, DEVICE_SHAPES, DEVICE_REQUESTS)) {
+        for (Identifier id : List.of(TELEMETRY, TRANSFER, STORAGE, SECURITY, CELL, MATERIALS, PLUG_PRIORITY, POINT_PRIORITY, PLACEMENT_ACCESS, CONFIGURATOR_PASTE, PASTE_BATTERY_ENERGY, PASTE_DENIED_ATOMIC, BACKUP_UNDERFLOW, DELETE_QUEUED, MEMBERS_MASK_SUPER, WIPE_ENERGY, DORMANT_BATTERY, OFFHAND_CONFIGURATOR, TESLA_UPPER_CONFIGURE, BACKUP_BRIDGE_LOOP, BATTERY_ZERO_CLAMP, PASSWORD_HASH_MIGRATION, CONFIGURATOR_WAND, DEVICE_RECIPES, MONITORING, ORE_GENERATION, MAP_COLORS, SATURATION, SHARD_RECIPES, MOUNTING_FACE, CONNECTOR_ORIENTATION, ACTIVE_STATE, TESLA_AREA, TESLA_OFFSET, TESLA_PREVIEW, HIDE_BLOCK, TESLA_TARGETS, TESLA_INPUTS, MACHINE_EDIT, STAGING_CEILING, REDSTONE_MODE, SHARE_BY_DEMAND, SCOREBOARD_TEAM, RECEIVER_PULL, NETWORK_BRIDGE, BRIDGE_LOOP, STEADY_PULL, GREEDY_PULL, BATTERY_POOL, CHUNK_ONLINE_RULE, WRENCH_PICKUP, SPACED_PULL, TESLA_BACKUP, RECEIVER_LOCK, RECEIVER_FULL_INPUT, RECEIVER_SHARED, HOME_MACHINE_NAME, BACKUP_PULL, BACKUP_ACCESS, DEVICE_SHAPES, DEVICE_REQUESTS)) {
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
         // the deficit alert waits 30 seconds, so its test runs longer
@@ -864,6 +866,47 @@ final class DimensionalFluxGameTests {
             helper.assertTrue(sLocked.getAmountAsLong() > 0, "The broadcaster did not take the machine over once its Receiver was gone");
             releaseMachines(helper);
             helper.succeed();
+        });
+    }
+
+    /**
+     * A machine with an input limit per tick, whose Receiver fills that limit every tick, still belongs to the area of
+     * the broadcaster, with its yellow mark: between the delivery and its own tick it accepts nothing.
+     */
+    private static void receiverFullInput(GameTestHelper helper) {
+        var player = tester(helper, "PortReceiverFullInput");
+        var network = DimensionalNetworkData.getInstance().createNetwork(player, "Full input", 0xAA8833, SecurityLevel.PUBLIC, "");
+        helper.setBlock(new BlockPos(1, 1, 1), RegistryBlocks.CREATIVE_DIMENSIONAL_BATTERY.get());
+        connector(helper, new BlockPos(2, 1, 1), RegistryBlocks.DIMENSIONAL_EMITTER.get(), Direction.WEST, TileDimensionalEmitter.class, player, network);
+        BlockPos at = new BlockPos(4, 1, 6);
+        machine(helper, at, 0, 0, 0);
+        long[] tickStart = new long[1];
+        var limited = new SimpleEnergyHandler(Integer.MAX_VALUE, Integer.MAX_VALUE, 0) {
+            @Override
+            public int insert(int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
+                int room = (int) Math.max(0, tickStart[0] + 500 - getAmountAsLong());
+                return room == 0 ? 0 : super.insert(Math.min(amount, room), transaction);
+            }
+        };
+        EMITTERS.put(helper.absolutePos(at), limited);
+        // the machine's own tick: its input opens again after the block entities of the world ticked
+        helper.onEachTick(() -> tickStart[0] = limited.getAmountAsLong());
+        connector(helper, new BlockPos(3, 1, 6), RegistryBlocks.DIMENSIONAL_RECEIVER.get(), Direction.EAST, TileDimensionalReceiver.class, player, network);
+        helper.runAfterDelay(10, () -> {
+            helper.assertTrue(limited.getAmountAsLong() >= 2500, "The Receiver does not fill the input: " + limited.getAmountAsLong());
+            var tesla = broadcaster(helper, new BlockPos(6, 1, 6), player, network);
+            var show = new net.minecraft.nbt.CompoundTag();
+            show.putBoolean(dimensionalflux.common.device.TileTeslaBroadcaster.SHOW_AREA, true);
+            tesla.applySettings(show);
+            helper.runAfterDelay(45, () -> {
+                var targets = ((dimensionalflux.common.device.TeslaBroadcasterHandler) tesla.getTransferHandler()).getTargets();
+                helper.assertTrue(targets.stream().anyMatch(t -> t.entity().getBlockPos().equals(helper.absolutePos(at))),
+                        "A machine whose Receiver fills its input is missing from the area");
+                helper.assertTrue(tesla.getLockMarks().equals(List.of(mark(helper, at, dimensionalflux.common.device.LockMark.Kind.RECEIVER))),
+                        "A machine whose Receiver fills its input has no mark: " + tesla.getLockMarks());
+                releaseMachines(helper);
+                helper.succeed();
+            });
         });
     }
 

@@ -24,6 +24,8 @@ public final class EventHandler {
     /** Every network moves its energy once a tick, after the world ticked. */
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
+        // the broadcasters look for machines first, while every machine can still take energy this tick
+        dimensionalflux.common.device.MachineScans.run();
         for (DimensionalNetwork network : DimensionalNetworkData.getAllNetworks()) {
             network.onEndServerTick();
         }
@@ -60,6 +62,7 @@ public final class EventHandler {
         DimensionalChunkLoading.reset();
         dimensionalflux.common.device.NetworkBridges.clear();
         dimensionalflux.common.device.ReceiverLocks.clear();
+        dimensionalflux.common.device.MachineScans.clear();
         dimensionalflux.DimensionalConfig.clearOverrides();
     }
 
