@@ -7,7 +7,7 @@ This guide is for modpack creators, server administrators and modders. The serve
 | Target | Value |
 | --- | --- |
 | Minecraft | 26.1.2, 26.3 and 26.4.1 |
-| NeoForge | 26.1.2.126 (Minecraft 26.1.2), 26.3.0.115 (Minecraft 26.3), 26.4.1.7-beta (Minecraft 26.4.1) |
+| NeoForge | 26.1.2.132 (Minecraft 26.1.2), 26.3.0.122 (Minecraft 26.3), 26.4.1.14-beta (Minecraft 26.4.1) |
 | Java | 25 |
 | Mod ID | `dimensionalflux` |
 | Data pack version | 101.1 (Minecraft 26.1.2), 121.0 (Minecraft 26.3 and 26.4.1) |
